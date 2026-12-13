@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Edit"
+  short_description: "Inspect models, make test parts and arrange print plates"
+  default_prompt: "Use $print-edit to inspect or check this 3D model / Bambu Studio project and show what needs fixing or changed."

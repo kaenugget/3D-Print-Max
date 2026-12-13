@@ -1,0 +1,175 @@
+"""Exercise the real dispatcher with temporary outputs and synthetic, owned inputs."""
+
+import json, subprocess, sys, shutil, unittest, tempfile, struct, math, collections
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EX = ROOT / "examples/workshop"
+
+
+def run(*args, fail=False):
+    res = subprocess.run(
+        [sys.executable, "-B", ROOT / "printmax", *map(str, args)], capture_output=True, text=True
+    )
+    if fail != bool(res.returncode) or "Traceback" in res.stderr:
+        raise AssertionError((args, res.stderr, res.stdout[:500]))
+    if not fail:
+        return json.loads(res.stdout)
+
+
+def vertices(path):
+    raw = path.read_bytes()
+    count = struct.unpack_from("<I", raw, 80)[0]
+    assert len(raw) == 84 + count * 50
+    edges = collections.Counter()
+    points = set()
+    for i in range(count):
+        f = struct.unpack_from("<12fH", raw, 84 + i * 50)
+        a, b, c = f[3:6], f[6:9], f[9:12]
+        points.update([a, b, c])
+        edges.update([(a, b), (b, c), (c, a)])
+    assert all(a != b and n == edges[b, a] == 1 for (a, b), n in edges.items())
+    return points
+
+
+@unittest.skipUnless(shutil.which("uv"), "Install uv to test the optional mesh stack")
+class Geometry(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.d = Path(t.name)
+        self.out = self.d / "out"
+
+    def test_samples(self):
+        for kind, count in (("hooks", 3), ("slide", 4), ("support", 1)):
+            folder = self.d / kind
+            run("sample", kind, "--out", folder)
+            self.assertEqual(len(list(folder.glob("*.stl"))), count)
+            for f in folder.glob("*.stl"):
+                self.assertAlmostEqual(min(v[2] for v in vertices(f)), 0)
+            run("sample", kind, "--out", folder, fail=True)
+
+    def test_calibration(self):
+        for k in ("fit", "thread", "snap", "colour"):
+            folder = self.d / k
+            receipt = run("calibrate", k, "--out", folder)
+            for item in folder.glob("*.stl"):
+                self.assertTrue(vertices(item))
+            if k == "thread":
+                self.assertEqual([t["radial_clearance_mm"] for t in receipt["trials"]], [0.15, 0.25, 0.35])
+                vs = vertices(folder / "screw.stl")
+                r = [math.hypot(x, y) for x, y, z in vs if z > 4]
+                self.assertAlmostEqual(max(r), 3, 4)
+                self.assertAlmostEqual(min(r), 2.4, 4)
+            if k == "colour":
+                back = vertices(folder / "backing.stl")
+                art = vertices(folder / "artwork.stl")
+                self.assertEqual([x["colour_layers"] for x in receipt["trials"]], [2, 3, 4])
+                self.assertEqual(sorted(set(round(v[2], 2) for v in art)), [1.28, 1.4, 1.52, 1.76])
+                self.assertTrue(all(p in back for p in art if p[2] < 1.7))
+                self.assertTrue((folder / "colour.3mf").is_file())
+
+    def test_inputs(self):
+        for args in [
+            ("calibrate", "snap", "--clearances", "1.5"),
+            ("calibrate", "thread", "--pitch", "nan"),
+            ("assemble", "screw", EX / "trace/traced.stl", "--diameter", 3, "--at", 2, 2),
+            ("calibrate", "colour", "--layer", 0),
+        ]:
+            run(*args, "--out", self.out, fail=True)
+            self.assertFalse(self.out.exists())
+        self.out.mkdir()
+        run("calibrate", "snap", "--out", self.out, fail=True)
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_trace(self):
+        args = [
+            "trace",
+            EX / "outline-fixture.png",
+            "--thickness",
+            6,
+            "--reference",
+            60,
+            360,
+            660,
+            360,
+            60,
+            "--out",
+            self.out,
+        ]
+        run(*args, "--check-height", 32, fail=True)
+        self.assertFalse(self.out.exists())
+        result = run(*args, "--check-height", 30)
+        self.assertEqual(result["holes"], 2)
+        self.assertEqual(result["file"]["size_mm"], [60, 30, 6])
+
+    def test_hardware(self):
+        for k in ("split", "screw", "insert", "hinge"):
+            args = (
+                []
+                if k == "hinge"
+                else [EX / "trace/traced.stl", "--at", 29, 6, "--diameter", 3]
+                + ([] if k == "screw" else ["--depth", 3])
+            )
+            r = run("assemble", k, *args, "--out", self.d / k)
+            for f in r["files"]:
+                self.assertTrue(vertices(self.d / k / f["file"]))
+            if k == "split":
+                self.assertEqual([f["size_mm"][2] for f in r["files"]], [6, 6, 5.7])
+            if k == "hinge":
+                self.assertEqual(r["diametral_gap_mm"], 0.3)
+
+    def test_diagnostics(self):
+        r = run("analyze", EX / "fit/fit.stl", "--wall", 1.1)
+        self.assertEqual(sorted(f["diameter_mm"] for f in r["round_features"]), [5.9, 6, 6.1, 6.2])
+        self.assertGreater(r["walls"]["below_threshold"], 0)
+        self.assertEqual(len(r["orientations"]), 6)
+        self.assertEqual(r["orientations"][0]["up"], "+Z")
+
+    def test_plate(self):
+        args = [
+            "layout",
+            EX / "fit/fit.stl",
+            EX / "snap/arm.stl",
+            "--groups",
+            "red",
+            "blue",
+            "--copies",
+            4,
+            "--upright",
+            "--out",
+            self.out,
+        ]
+        run(*args, "--bed", 12, 12, 12, fail=True)
+        r = run(*args, "--bed", 80, 80, 80)
+        self.assertEqual(sum(len(p["placements"]) for p in r["plates"]), 8)
+        for p in r["plates"]:
+            rects = []
+            for m in p["placements"]:
+                self.assertEqual(m["source"], int(p["group"] == "blue"))
+                x, y = m["xy_mm"]
+                w, h = m["footprint_mm"]
+                self.assertTrue(x >= 5 and y >= 5 and x + w <= 75.0001 and y + h <= 75.0001)
+                for a, b, c, d in rects:
+                    self.assertTrue(
+                        x >= c + 5.999 or y >= d + 5.999 or x + w <= a - 5.999 or y + h <= b - 5.999
+                    )
+                rects.append((x, y, x + w, y + h))
+
+
+class Coverage(unittest.TestCase):
+    def test_colour_measurement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "colour.gcode"
+            f.write_text(
+                "; total layer number: 3\nM83\nM109 S190\n; LINE_WIDTH: 0.4\n"
+                + "".join(
+                    f"; CHANGE_LAYER\n; Z_HEIGHT: {z}\n; FEATURE: Top surface\nT{tool}\nG0 X0 Y2\nG1 X10 Y2 E1\n"
+                    for z, tool in [(0.2, 0), (0.32, 1), (0.48, 1)]
+                )
+            )
+            args = ["coverage", f, "--filament", 2, "--top", 0.48]
+            r = run(*args, "--xy", 5, 2)
+            self.assertEqual(r["points"][0]["assigned_mm"], 0.28)
+            run(*args, "--xy", 5, 2, "--min-mm", 0.29, fail=True)
+            run(*args, "--xy", 5, 8, fail=True)

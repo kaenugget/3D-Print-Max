@@ -1,0 +1,43 @@
+{
+  "files": [
+    {
+      "file": "outer.stl",
+      "size_mm": [
+        23.8,
+        7.3,
+        24.0
+      ],
+      "shells": 1,
+      "sha256": "61ab222978b00aa2a219b823bf6906b4878ed8eca1dd11af87b3cf7a73d81d51"
+    },
+    {
+      "file": "inner.stl",
+      "size_mm": [
+        23.8,
+        7.3,
+        24.0
+      ],
+      "shells": 1,
+      "sha256": "6e99b10cf967bfee4dc94f2520cc0cde08ee63d4fcb77f60ba4203691da5160a"
+    },
+    {
+      "file": "pin.stl",
+      "size_mm": [
+        3.0,
+        3.0,
+        26.0
+      ],
+      "shells": 1,
+      "sha256": "6b61ed0490f61cded45cc9879a9a43080f97c8c982cd9e45dcb2531be943bc7f"
+    }
+  ],
+  "instructions": "Saved in open assembly coordinates. Separate the three parts before slicing. Check support under upper knuckles and clear the bores. The loose pin has no end retention.",
+  "diametral_gap_mm": 0.3,
+  "axial_gap_mm": 0.3,
+  "command": [
+    "assemble",
+    "hinge",
+    "--out",
+    "examples/workshop/hinge"
+  ]
+}

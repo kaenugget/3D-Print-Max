@@ -1,0 +1,30 @@
+{
+  "file": {
+    "file": "traced.stl",
+    "size_mm": [
+      60.0,
+      30.0,
+      12.0
+    ],
+    "shells": 1,
+    "sha256": "f3b606156de45eb4e6d73763085424608fcbd20d719150d348f22b2b6b8a05b3"
+  },
+  "photo_sha256": "312948035a952fac2cb616941c06fb1506ed9ff0453f492f91bee5ec973beb3e",
+  "mm_per_pixel": 0.1,
+  "holes": 2,
+  "ignored_contours": 0,
+  "height_error_mm": 0.0,
+  "instructions": "Review outline.png against the original. Verify all holes, lengths and thickness with calipers. Perspective, hidden geometry and subpixel features remain unknown.",
+  "command": [
+    "trace",
+    "examples/workshop/outline-fixture.png",
+    "--width",
+    "60",
+    "--check-height",
+    "30",
+    "--thickness",
+    "12",
+    "--out",
+    "examples/workshop/trace"
+  ]
+}

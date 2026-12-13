@@ -1,0 +1,68 @@
+{
+  "files": [
+    {
+      "file": "arm.stl",
+      "size_mm": [
+        27.0,
+        7.6,
+        5.0
+      ],
+      "shells": 1,
+      "sha256": "6ac31f88da970c7529c9b0ad83dd3fd59028a0bd49ee4559b09add2b8859627a"
+    },
+    {
+      "file": "catch-1.stl",
+      "size_mm": [
+        11.0,
+        9.75,
+        5.0
+      ],
+      "shells": 1,
+      "sha256": "21e8433c2b4e11c66b8fd3506cd47c807f81d8b7b377ed7524f2765e32a4fe8f"
+    },
+    {
+      "file": "catch-2.stl",
+      "size_mm": [
+        11.0,
+        9.85,
+        5.0
+      ],
+      "shells": 1,
+      "sha256": "d3ed4d20fd2f25df51295c74e35e68f0c9b88d8a44bde5dff8954c07e8f6965e"
+    },
+    {
+      "file": "catch-3.stl",
+      "size_mm": [
+        11.0,
+        9.95,
+        5.0
+      ],
+      "shells": 1,
+      "sha256": "8402def22d001abe379f7d4494557b992be9bac6ca3fbd5432bc053579a07247"
+    }
+  ],
+  "trials": [
+    {
+      "part": "catch-1",
+      "clearance_mm": 0.15,
+      "nominal_arm_deflection_mm": 0.85
+    },
+    {
+      "part": "catch-2",
+      "clearance_mm": 0.25,
+      "nominal_arm_deflection_mm": 0.75
+    },
+    {
+      "part": "catch-3",
+      "clearance_mm": 0.35,
+      "nominal_arm_deflection_mm": 0.65
+    }
+  ],
+  "instructions": "Print flat, keeping catches in order. Hold the root and align the free end with each catch opening. Check engagement, release and permanent set after repeated cycles. Repeat with the actual root and mating wall.",
+  "command": [
+    "calibrate",
+    "snap",
+    "--out",
+    "examples/workshop/snap"
+  ]
+}

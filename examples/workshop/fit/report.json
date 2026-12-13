@@ -1,0 +1,46 @@
+{
+  "from_pointed_end": [
+    {
+      "diameter_mm": 5.9,
+      "offset_mm": -0.1,
+      "x_mm": 7.65,
+      "y_mm": 5.1
+    },
+    {
+      "diameter_mm": 6.0,
+      "offset_mm": 0.0,
+      "x_mm": 17.85,
+      "y_mm": 5.1
+    },
+    {
+      "diameter_mm": 6.1,
+      "offset_mm": 0.1,
+      "x_mm": 28.05,
+      "y_mm": 5.1
+    },
+    {
+      "diameter_mm": 6.2,
+      "offset_mm": 0.2,
+      "x_mm": 38.25,
+      "y_mm": 5.1
+    }
+  ],
+  "depth_mm": 2.0,
+  "floor_mm": 1.0,
+  "size_mm": [
+    43.35,
+    10.2,
+    3.0
+  ],
+  "segments": 128,
+  "max_chord_loss_mm": 0.001867,
+  "note": "Nominal diameters across the full hole. Slice upright at 100% in mm. Check bed size, floor layers and paths. Confirm the selected fit again in the final wall, chamfer and flex geometry.",
+  "file": "fit.stl",
+  "sha256": "fb75aff13089f23b79bef0e57fa92e9b8ec494569631e2b64a5146d2fc6db090",
+  "command": [
+    "calibrate",
+    "fit",
+    "--out",
+    "examples/workshop/fit"
+  ]
+}

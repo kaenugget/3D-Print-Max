@@ -1,0 +1,78 @@
+"""Find local test models, compare support evidence and triage observed print failures."""
+
+from pathlib import Path
+import hashlib
+import json
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+EX = ROOT / "examples/workshop"
+MODELS = {
+    "support": "Overhang ledge for support release and sag",
+    "slide": "Dovetail rail with three sliding fits",
+    "hooks": "Open J hooks for loose cable routing",
+    "snap": "Spring arm with three catches",
+    "fit": "Magnet and pin pocket gauge",
+    "hinge": "Two leaves and a removable pin",
+    "thread": "Screw and three threaded fits",
+    "verified-colour": "Stepped artwork and backing for opacity",
+    "insert": "Insert pocket sample",
+    "screw": "Screw clearance sample",
+    "split": "Dowel-aligned split part",
+}
+
+
+def configure(sub):
+    p = sub.add_parser("library", help="List original printable test models and verify selected files")
+    p.add_argument("kind", nargs="?", choices=MODELS)
+    p = sub.add_parser("supports", help="Inspect measured slicer gaps on the reference ledge")
+    p.add_argument("material", type=str.lower, choices=("pla", "petg", "tpu"))
+    p = sub.add_parser("diagnose", help="Rank possible causes from visible symptoms")
+    p.add_argument("symptom", nargs="+")
+
+
+def run(a):
+    if a.cmd == "diagnose":
+        sys.path.insert(0, str(ROOT / "skills/print-guide/scripts"))
+        import guide
+
+        rows = guide.search(" ".join(a.symptom), ["problems"], 3)
+        return dict(
+            hypotheses=[row for _, _, row in rows],
+            scope="Text matches only. Compare the actual photo with Preview at the first affected layer. Test one change.",
+        )
+    if a.cmd == "supports":
+        data = json.loads((EX / "support/trials.json").read_text())
+        if data["model_sha256"] != digest(EX / "support/ledge.stl"):
+            raise ValueError("Support test model differs from the sliced reference")
+        return dict(
+            material=a.material,
+            process=data["process"],
+            machine=data["machine"],
+            first_trial_mm=0.24 if a.material == "tpu" else 0.20,
+            trials=[r for r in data["trials"] if r["filament"] == "Generic " + a.material.upper()],
+            evidence="Factory CLI slices only. Owner reports easy PLA removal on a separate print. Verify actual Preview, cooling, removal and sag.",
+        )
+    if not a.kind:
+        return dict(models=MODELS)
+    folder = EX / a.kind
+    if not folder.is_dir():
+        raise ValueError("This skills-only installation needs the full release archive for sample files")
+    doc = json.loads((folder / "report.json").read_text())
+    files = []
+    for entry in doc.get("files", [doc]) + ([doc["project"]] if "project" in doc else []):
+        p = folder / entry["file"]
+        if p.resolve().parent != folder.resolve() or p.is_symlink() or digest(p) != entry["sha256"]:
+            raise ValueError("Sample checksum mismatch")
+        files.append(str(p))
+    return dict(
+        purpose=MODELS[a.kind],
+        files=files,
+        report=str(folder / "report.json"),
+        instructions=doc.get("instructions", doc.get("note")),
+        scope="Millimetres. Inspect orientation and fit before use. Separate parts can overlap on import.",
+    )
+
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()

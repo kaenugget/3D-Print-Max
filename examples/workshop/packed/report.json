@@ -1,0 +1,460 @@
+{
+  "plates": [
+    {
+      "group": "default",
+      "file": {
+        "file": "plate-1.stl",
+        "size_mm": [
+          62.0,
+          39.3,
+          5.0
+        ],
+        "shells": 8,
+        "sha256": "150b4194e1c51fb3c3d474f24b07de0ff5b44e3a2f01886714d1fb2af0fab783"
+      },
+      "placements": [
+        {
+          "source": 0,
+          "source_sha256": "6ac31f88da970c7529c9b0ad83dd3fd59028a0bd49ee4559b09add2b8859627a",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              27.0,
+              7.599999904632568,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 76.19999969005585,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 7.658031065400525,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            5,
+            5
+          ],
+          "footprint_mm": [
+            27.0,
+            7.599999904632568
+          ]
+        },
+        {
+          "source": 0,
+          "source_sha256": "6ac31f88da970c7529c9b0ad83dd3fd59028a0bd49ee4559b09add2b8859627a",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              27.0,
+              7.599999904632568,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 76.19999969005585,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 7.658031065400525,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            38.0,
+            5
+          ],
+          "footprint_mm": [
+            27.0,
+            7.599999904632568
+          ]
+        },
+        {
+          "source": 3,
+          "source_sha256": "8402def22d001abe379f7d4494557b992be9bac6ca3fbd5432bc053579a07247",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.949999809265137,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.39999747276306,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.812086133799462,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            5,
+            18.59999990463257
+          ],
+          "footprint_mm": [
+            11.0,
+            9.949999809265137
+          ]
+        },
+        {
+          "source": 3,
+          "source_sha256": "8402def22d001abe379f7d4494557b992be9bac6ca3fbd5432bc053579a07247",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.949999809265137,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.39999747276306,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.812086133799462,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            22.0,
+            18.59999990463257
+          ],
+          "footprint_mm": [
+            11.0,
+            9.949999809265137
+          ]
+        },
+        {
+          "source": 2,
+          "source_sha256": "d3ed4d20fd2f25df51295c74e35e68f0c9b88d8a44bde5dff8954c07e8f6965e",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.849999904632568,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.1999996304512,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.799833880665859,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            39.0,
+            18.59999990463257
+          ],
+          "footprint_mm": [
+            11.0,
+            9.849999904632568
+          ]
+        },
+        {
+          "source": 2,
+          "source_sha256": "d3ed4d20fd2f25df51295c74e35e68f0c9b88d8a44bde5dff8954c07e8f6965e",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.849999904632568,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.1999996304512,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.799833880665859,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            56.0,
+            18.59999990463257
+          ],
+          "footprint_mm": [
+            11.0,
+            9.849999904632568
+          ]
+        },
+        {
+          "source": 1,
+          "source_sha256": "21e8433c2b4e11c66b8fd3506cd47c807f81d8b7b377ed7524f2765e32a4fe8f",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.75,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.0,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.7875,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            5,
+            34.549999713897705
+          ],
+          "footprint_mm": [
+            11.0,
+            9.75
+          ]
+        },
+        {
+          "source": 1,
+          "source_sha256": "21e8433c2b4e11c66b8fd3506cd47c807f81d8b7b377ed7524f2765e32a4fe8f",
+          "orientation": {
+            "up": "+Z",
+            "fits": true,
+            "size_mm": [
+              11.0,
+              9.75,
+              5.0
+            ],
+            "stability_risk": false,
+            "bed_mm2": 59.0,
+            "projected_overhang_mm2": 0.0,
+            "unsupported_column_proxy_mm3": 0.0,
+            "score": 6.7875,
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "turn_90": false,
+          "xy_mm": [
+            22.0,
+            34.549999713897705
+          ],
+          "footprint_mm": [
+            11.0,
+            9.75
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": "Geometry-only STLs for simultaneous printing. Keep each input rigid. Groups separate colours and materials. Recheck supports, brim, keep-outs, layer strength and finishes in the destination slicer. The column score is a proxy, not a material estimate.",
+  "command": [
+    "layout",
+    "examples/workshop/snap/arm.stl",
+    "examples/workshop/snap/catch-1.stl",
+    "examples/workshop/snap/catch-2.stl",
+    "examples/workshop/snap/catch-3.stl",
+    "--bed",
+    "80",
+    "80",
+    "80",
+    "--copies",
+    "2",
+    "--upright",
+    "--out",
+    "examples/workshop/packed"
+  ]
+}

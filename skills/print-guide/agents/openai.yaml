@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Guide"
+  short_description: "Plan fit and finish trials and learn from previous prints"
+  default_prompt: "Use $print-guide to review my print goal, identify what could go wrong, and show me the smallest useful test before I print the whole thing."

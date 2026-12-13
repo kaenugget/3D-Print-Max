@@ -1,0 +1,62 @@
+{
+  "files": [
+    {
+      "file": "lower.stl",
+      "size_mm": [
+        60.0,
+        30.0,
+        6.0
+      ],
+      "shells": 1,
+      "sha256": "6794d11bb7c6c321a84169baa83efa368dfda02e65b9f8b1c06b560e9e204276"
+    },
+    {
+      "file": "upper.stl",
+      "size_mm": [
+        60.0,
+        30.0,
+        6.0
+      ],
+      "shells": 1,
+      "sha256": "219d9a7e9d29f3095f5c50acd9b96d43283ea21b29bc3d194efcbe2f55a04853"
+    },
+    {
+      "file": "dowel.stl",
+      "size_mm": [
+        3.0,
+        3.0,
+        5.7
+      ],
+      "shells": 1,
+      "sha256": "d4339e909f6b8f67c7c077b18100e7bbe8821a0eda426dde42ff2a56eb660239"
+    }
+  ],
+  "source_sha256": "f3b606156de45eb4e6d73763085424608fcbd20d719150d348f22b2b6b8a05b3",
+  "centres_mm": [
+    [
+      29.0,
+      6.0
+    ],
+    [
+      30.0,
+      23.0
+    ]
+  ],
+  "bore_mm": 3.3,
+  "instructions": "Split at Z 6. Print 2 dowel(s) separately. Dry-fit both seams, confirm alignment and depth before bonding.",
+  "command": [
+    "assemble",
+    "split",
+    "examples/workshop/trace/traced.stl",
+    "--at",
+    "29",
+    "6",
+    "--at",
+    "30",
+    "23",
+    "--depth",
+    "3",
+    "--out",
+    "examples/workshop/split"
+  ]
+}

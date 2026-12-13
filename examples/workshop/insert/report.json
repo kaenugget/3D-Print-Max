@@ -1,0 +1,44 @@
+{
+  "files": [
+    {
+      "file": "edited.stl",
+      "size_mm": [
+        60.0,
+        30.0,
+        12.0
+      ],
+      "shells": 1,
+      "sha256": "c6ac07e2fea83241516ca23db161cdaf84e063475f000671ae22fc3e8ec7701a"
+    }
+  ],
+  "source_sha256": "f3b606156de45eb4e6d73763085424608fcbd20d719150d348f22b2b6b8a05b3",
+  "centres_mm": [
+    [
+      29.0,
+      6.0
+    ],
+    [
+      30.0,
+      23.0
+    ]
+  ],
+  "bore_mm": 3.0,
+  "instructions": "Straight top-entry pilot only. Use the insert maker's specified bore, depth and boss profile. Trial before installation.",
+  "command": [
+    "assemble",
+    "insert",
+    "examples/workshop/trace/traced.stl",
+    "--at",
+    "29",
+    "6",
+    "--at",
+    "30",
+    "23",
+    "--diameter",
+    "3",
+    "--depth",
+    "3",
+    "--out",
+    "examples/workshop/insert"
+  ]
+}

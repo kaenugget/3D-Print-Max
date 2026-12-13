@@ -1,0 +1,390 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "skills" / skill / "scripts") for skill in ("print-send", "print-edit")]
+import adhesion
+import profiles
+
+MACHINE = "Bambu Lab A1 0.4 nozzle"
+BLACK = "Generic PLA @BBL A1 - black"
+BASE = "Generic PLA @BBL A1"
+PRIVATE = "secret-192.168.1.2-12345"
+
+
+def save(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data))
+
+
+def plate(layers=2, duration="14m 58s", grams=2.29, actual=190):
+    header = f"""; total layer number: {layers}
+; model printing time: 12m; total estimated time: {duration}
+; total filament weight [g] : {grams}
+; printer_settings_id = {MACHINE}
+; filament_settings_id = "{BLACK}"
+; filament_type = PLA
+; filament_colour = #000000
+; nozzle_temperature_initial_layer = 190
+; nozzle_temperature = 190
+; nozzle_diameter = 0.4
+; layer_height = 0.2
+; initial_layer_print_height = 0.2
+; curr_bed_type = PEI
+M104 S220
+M109 S{actual}
+M83
+"""
+    return header + "".join(
+        f"""; CHANGE_LAYER
+; Z_HEIGHT: {i / 5}
+; FEATURE: Outer wall
+; LINE_WIDTH: 0.4
+G0 X0 Y0
+G1 X0 Y10 E1
+G0 X5 Y0
+G1 X5 Y10 E1
+"""
+        for i in range(1, layers + 1)
+    )
+
+
+class Max(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        self.env = dict(
+            os.environ,
+            PRINTMAX_HOME=d.name,
+            PRINTMAX_FACTORY=d.name,
+            PRINTMAX_STUDIO=d.name,
+            PYTHONDONTWRITEBYTECODE="1",
+            PRINTMAX_CAMERA_URL="",
+            PRINTPROOF_CAMERA_URL="",
+        )
+        self.pref = self.root / "preferences.json"
+        save(
+            self.pref,
+            [dict(model="Bambu Lab A1", material="PLA", colour="black", preset=BLACK, temperature=190)],
+        )
+        self.user = self.root / "user/me/filament"
+        self.cli = self.root / "cli.gcode"
+        self.gui = self.root / "gui.gcode"
+        self.project = self.root / "job.3mf"
+        self.cli.write_text(plate())
+        self.gui.write_text(plate())
+        save(self.root / "machine/template.json", {"machine_start_gcode": "factory"})
+        save(self.root / "machine/parent.json", {k: "factory" for k in profiles.MACHINE[1:]})
+        save(self.root / "machine" / f"{MACHINE}.json", dict(inherits="parent", include=["template"]))
+        save(
+            self.root / "filament" / f"{BASE}.json",
+            dict(
+                compatible_printers=[MACHINE],
+                filament_type=["PLA"],
+                nozzle_temperature=["220"],
+                nozzle_temperature_initial_layer=["220"],
+                filament_start_gcode=["factory"],
+                filament_end_gcode=["factory"],
+            ),
+        )
+        for suffix, temp in [("", 190), (" copy", 215), (" 2", 190)]:
+            save(
+                self.user / (BLACK + suffix + ".json"),
+                dict(
+                    inherits=BASE,
+                    nozzle_temperature=[str(temp)],
+                    nozzle_temperature_initial_layer=[str(temp)],
+                ),
+            )
+        self.settings = dict(
+            printer_settings_id=MACHINE,
+            filament_settings_id=[BLACK],
+            nozzle_temperature=["190"],
+            nozzle_temperature_initial_layer=["190"],
+            curr_bed_type="PEI",
+            **{k: "factory" for k in profiles.MACHINE},
+            **{k: ["factory"] for k in profiles.FILAMENT},
+        )
+        self.store()
+        self.context = ["--printer", PRIVATE, "--model", "A1", "--nozzle", "0.4"]
+        self.before = [
+            "preflight",
+            *self.context,
+            "--job",
+            PRIVATE,
+            "--project",
+            self.project,
+            "--gui",
+            self.gui,
+            "--cli",
+            self.cli,
+            "--map",
+            "0:A1:PLA:black",
+        ]
+        self.query = ["presets", *self.context, "--slot", "A1", "--material", "PLA", "--colour", "black"]
+
+    def store(self):
+        with zipfile.ZipFile(self.project, "w") as z:
+            z.writestr("Metadata/project_settings.config", json.dumps(self.settings))
+
+    def call(self, *args, rc=0):
+        p = subprocess.run(
+            [sys.executable, ROOT / "printmax", *args], env=self.env, capture_output=True, text=True
+        )
+        self.assertEqual(p.returncode, rc, p.stdout[:450] + p.stderr)
+        return json.loads(p.stdout) if p.stdout else p.stderr
+
+    def test_spool_exception_requires_selection_even_after_success(self):
+        rule = json.loads(self.pref.read_text())[0]
+        chosen = self.call(*self.query)["selected"]
+        save(self.pref, [dict(rule, manual_only=True)])
+        (self.root / "printlog.jsonl").write_text(
+            json.dumps(dict(printer=PRIVATE, outcome="ok", mappings=[chosen])) + "\n"
+        )
+        report = self.call(*self.query, rc=2)
+        self.assertIsNone(report["selected"])
+        self.assertTrue(report["manual_exceptions"])
+        self.assertEqual(self.call(*self.query, "--confirm", BLACK)["selected"]["reason"], "confirmed")
+
+    def test_pick(self):
+        result = self.call(*self.query)
+        self.assertEqual(len(result["candidates"]), 3)
+        self.assertTrue(result["selected"]["temperature_only"])
+        self.assertEqual(result["selected"]["temperatures"], [190, 190])
+        self.assertFalse(self.call(*self.query, "--nozzle", "0.6", rc=2)["selected"])
+        self.pref.unlink()
+        self.assertFalse(self.call(*self.query, rc=2)["selected"])
+
+    def test_missing_or_cyclic(self):
+        save(self.user / (BLACK + ".json"), {"inherits": BLACK})
+        self.assertIn(BLACK, self.call(*self.query, rc=2)["unresolved"])
+        self.assertEqual(self.call("audit", self.project, rc=2)["status"], "review")
+
+    def test_all_eight(self):
+        audit = self.call("audit", self.project)
+        self.assertEqual(len(audit["checks"]), 16)
+        self.assertTrue(audit["installed_changes"]["filament0"]["temperature_only"])
+        self.settings["machine_start_gcode"] = "factory\nG1 X123"
+        self.store()
+        self.assertEqual(
+            self.call("audit", self.project, rc=2)["checks"]["machine0.project.machine_start_gcode"],
+            "changed",
+        )
+
+    def test_installed_script_changed(self):
+        save(self.user / (BLACK + ".json"), dict(inherits=BASE, filament_start_gcode=["changed"]))
+        audit = self.call("audit", self.project, rc=2)
+        self.assertEqual(audit["checks"]["filament0.installed.filament_start_gcode"], "changed")
+        self.assertFalse(audit["installed_changes"]["filament0"]["temperature_only"])
+
+    def test_failed_does_not_teach(self):
+        job = self.call(*self.before)["job"]["id"]
+        self.call("clear", job, "clear")
+        self.call(
+            "reserve",
+            job,
+            "--gui",
+            self.gui,
+            "--leveling",
+            "on",
+            "--flow-cal",
+            "auto",
+            "--bed-temp",
+            "60",
+            "--idle",
+            "--go",
+        )
+        self.call("active", job, "--observed-job", PRIVATE, "--device-state", "preparing")
+        self.call("finish", job, "failed")
+        self.pref.unlink()
+        self.assertIsNone(self.call(*self.query, rc=2)["selected"])
+
+    def test_duplicate_profile(self):
+        save(self.root / "user/other/filament" / f"{BLACK}.json", dict(inherits=BASE))
+        self.assertIn("preset-unconfirmed", self.call(*self.before, rc=2)["issues"])
+
+    def test_physical_print_targets(self):
+        self.gui.write_text(plate(actual=220))
+        result = self.call(*self.before, rc=2)
+        self.assertIn("deposition-temperature", result["issues"])
+        self.assertIn("targets", result["differences"])
+        self.assertEqual(result["job"]["state"], "hold")
+
+    def test_missing_temperature(self):
+        self.gui.write_text(plate().replace("M104 S220", "").replace("M109 S190", ""))
+        self.assertIn("unknown-deposition-state", self.call(*self.before, rc=2)["issues"])
+
+    def test_grip(self):
+        self.cli.write_text(plate(40))
+        self.gui.write_text(plate(66, "19m 6s", 2.19))
+        diff = self.call(*self.before, rc=2)
+        self.assertEqual(diff["differences"], ["layers", "seconds", "grams", "layer_schedule"])
+        self.assertEqual(diff["gui"]["seconds"], 1146)
+        self.assertEqual(diff["cli"]["seconds"], 898)
+        self.assertNotIn(PRIVATE, json.dumps(self.call("feedback", "--last-job")))
+
+    def test_zip_override(self):
+        for i, path in enumerate([self.cli, self.gui]):
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("Metadata/plate_1.gcode", plate())
+                z.writestr(
+                    "Metadata/model_settings.config",
+                    f'<config><object id="1"><metadata key="wall_loops" value="{i + 1}"/></object></config>',
+                )
+        self.assertEqual(self.call(*self.before, rc=2)["differences"], ["overrides"])
+
+    def test_send(self):
+        job = self.call(*self.before)["job"]["id"]
+        reserve = [
+            "reserve",
+            job,
+            "--gui",
+            self.gui,
+            "--leveling",
+            "on",
+            "--flow-cal",
+            "auto",
+            "--bed-temp",
+            "60",
+            "--idle",
+            "--go",
+        ]
+        self.call(*reserve, rc=1)
+        self.call("clear", job, "clear")
+        self.call("event", job, "file-picker-failed")
+        self.assertTrue(self.call(*self.before)["job"]["plate_confirmation_current"])
+        self.gui.write_text(plate() + "; change")
+        self.call(*reserve, rc=1)
+        self.gui.write_text(plate())
+        self.call(*reserve)
+        self.call(*reserve, rc=1)
+        self.call(*self.before, rc=1)
+        self.call("active", job, "--observed-job", "other", "--device-state", "printing", rc=1)
+        self.call("active", job, "--observed-job", PRIVATE, "--device-state", "printing")
+        self.call("finish", job, "ok")
+        result = self.call("feedback", "--last-job")
+        self.assertNotIn(PRIVATE, json.dumps(result))
+        self.assertIn("file-picker-failed", result["interventions_and_failures"])
+        self.pref.unlink()
+        found = self.call(*self.query)
+        self.assertEqual(found["selected"]["reason"], "successful-slot")
+        self.assertEqual(found["previous_calibration"]["flow_cal"], "auto")
+        self.call(*self.query, "--slot", "A2", rc=2)
+        self.assertFalse(self.call(*self.before)["job"]["plate_confirmation_current"])
+
+    def test_profile_changed_after_clear(self):
+        job = self.call(*self.before)["job"]["id"]
+        self.call("clear", job, "clear")
+        save(self.user / (BLACK + ".json"), dict(inherits=BASE, nozzle_temperature=["220"]))
+        self.call(
+            "reserve",
+            job,
+            "--gui",
+            self.gui,
+            "--leveling",
+            "on",
+            "--flow-cal",
+            "off",
+            "--bed-temp",
+            "60",
+            "--idle",
+            "--go",
+            rc=1,
+        )
+
+    def test_history_expiry(self):
+        job = self.call(*self.before)["job"]["id"]
+        self.call("clear", job, "clear")
+        path = self.root / "jobs.json"
+        records = json.loads(path.read_text())
+        records[-1]["clear_until"] = 1
+        save(path, records)
+        self.assertFalse(self.call("status", "--printer", PRIVATE)["plate_confirmation_current"])
+        self.call(*self.before, "--job", "other")
+        self.call("clear", job, "clear", rc=1)
+
+    def test_camera_stream_fallback(self):
+        executable = self.root / "ffmpeg"
+        executable.write_text("""#!/bin/sh
+for arg in "$@"; do
+ case "$arg" in
+  *stream1) echo secret >&2; exit 1 ;;
+ esac
+done
+echo data > "$arg"
+""")
+        executable.chmod(0o700)
+        self.env["PATH"] = str(self.root) + os.pathsep + self.env["PATH"]
+        save(self.root / "camera.json", dict(host=PRIVATE, user="person", password="secret"))
+        p = subprocess.run(
+            [sys.executable, ROOT / "skills/print-watch/scripts/camera.py", "snapshot"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("fallback stream 2", p.stdout)
+        self.assertNotIn("secret", p.stdout + p.stderr)
+
+    def test_tool_specific(self):
+        self.gui.write_text(plate().replace("G1 X5", "T1\nM104 S211\nG1 X5"))
+        targets = self.call("inspect", self.gui)["targets"]
+        self.assertEqual(targets["0"], [[190], []])
+        self.assertEqual(targets["1"], [[211], [211]])
+
+    def test_archived_custom_events(self):
+        with zipfile.ZipFile(self.project, "a") as z:
+            z.writestr(
+                "Metadata/custom_gcode_per_layer.xml", '<custom_gcodes><layer top_z="1" /></custom_gcodes>'
+            )
+        self.assertEqual(self.call("audit", self.project, rc=2)["checks"]["custom_layer_events"], "review")
+
+    def test_fit(self):
+        spec = self.root / "spec.json"
+        probe = dict(axis="x", at=5, z=0.2, centre=2, kind="gap", min=4.59, max=4.61)
+        bump = dict(probe, kind="material", centre=5, min=0.39, max=0.41)
+        save(spec, dict(probes=[probe, bump]))
+        self.call("fit", self.gui, "--spec", spec)
+        save(spec, dict(probes=[probe, dict(bump, centre=3)], simplified=True))
+        result = self.call("fit", self.gui, "--spec", spec, rc=2)
+        self.assertIn("stiffness", result["warning"])
+        self.assertEqual(result["probes"][1]["status"], "missing-or-blocked")
+
+    def test_adhesion(self):
+        report = dict(
+            summary=dict(size_mm=[20, 20, 90], bed_contact_mm2=383.5, height_to_base_ratio=4.5), issues=[]
+        )
+        adhesion.assess(report, "PLA", "Textured PEI")
+        self.assertFalse(report["issues"])
+        adhesion.assess(report, "PLA", "Textured PEI", "poor", "observed")
+        self.assertTrue(report["issues"])
+        report["summary"]["bed_contact_mm2"] = 150
+        adhesion.assess(report, "PLA", "Textured PEI", "unknown", "configured")
+        self.assertTrue(report["issues"])
+        adhesion.assess(report, "PLA", "Textured PEI", "unknown", "observed")
+        self.assertFalse(report["issues"])
+
+    def test_camera(self):
+        (self.root / "printlog.jsonl").write_text(json.dumps({"note": "room camera " + PRIVATE}))
+        (self.root / "camera.json").write_text("{")
+        p = subprocess.run(
+            [sys.executable, ROOT / "skills/print-watch/scripts/camera.py", "snapshot"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("history", p.stdout)
+        self.assertNotIn(PRIVATE, p.stdout + p.stderr)
+        self.assertIn("invalid JSON", p.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

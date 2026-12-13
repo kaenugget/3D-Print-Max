@@ -1,0 +1,77 @@
+# Slicing and job receipts
+
+Use `printmax` from the repository or `python3 <print-send>/scripts/printmax.py`. The scripts use Python 3.10+ on macOS with the standard library. The CLI reads files and records observations locally. It cannot send, change a project, grant consent, read Studio's live status or check a physical bed. The operator or agent verifies those in Studio.
+
+## Reading the receipt
+
+Report `studio_estimate` first for the actual GUI plate. Keep CLI estimates and the discrepancy list alongside it. A missing or invalid Studio value stays unverified. Estimates do not measure runtime or consumption. Follow the [physical review workflow](LEARNING.md) to recall observations before the next run.
+
+For a local cross-check record the Studio PID and Unix time at slice start. Use `printmax discover --pid PID --since START --job JOB_ID`. The search under `bamboo_model` selects by modification time within the process directories. Any numeric suffix can occur, including `.PID.11.gcode`. A tie, changing file, parse errors or mismatched job digest leaves the result unresolved. `--root` accepts another Studio temp directory. A short stability check cannot prove that a writer has finished. Always verify in Studio and preserve the explicit GUI export for preflight.
+
+## Before slicing
+
+Run once per intended slot. Substitute the actual printer name, model, nozzle, material, slot and colour. The slot is a physical AMS position. The tool index in a slice is a separate, zero-based number.
+
+```sh
+printmax presets --printer Desk --model A1 --nozzle 0.4 --slot A1 --material PLA --colour black
+printmax audit working-copy.3mf
+```
+
+Use the actual colour code for other shades. Only pure black and pure white have built-in name aliases. Preset names alone provide hints. Match by explicit local preference, successful slot history with the same resolved preset fingerprint, or an unambiguous compatible colour. Older unstructured log entries provide counts only. An explicit selection can be checked with `--confirm "Exact preset name"`. Duplicate identities, missing parents and conflicts with a saved owner rule require resolution. Check both temperature values, compatibility, script results and any other settings. Review prior calibration alongside current printlog advice. A spool, nozzle, plate or condition change can require recalibration.
+
+When the project disagrees, explain the mismatch and use the approved editing workflow on a new copy. Check the result again. The send skill never changes a temperature. For a custom warning, show the difference between installed and project settings and the factory templates. Script equality covers normalized line endings, six machine sections, two sections per filament and detected extras. The comparison cannot establish that all conditional expansions, macros or inserted commands are safe. Stop for unmatched or missing sections, per-layer custom events, or an unacknowledged warning.
+
+Files are local to `PRINTMAX_HOME`, then `PRINTPROOF_HOME`, then `~/.3d-print-max`. An optional `preferences.json` is an array of owner rules. Each rule uses `model` (e.g. Bambu Lab A1), `material`, `colour`, `preset` and numeric `temperature`. Optional `first`, `printer`, `machine` (full setting ID with nozzle) and `slot` narrow the match. Keep these private. Studio data comes from `PRINTMAX_STUDIO` or ~/Library/Application Support/BambuStudio. Factory profiles come from the active system/BBL folder, with bundled profiles as a fallback. `PRINTMAX_FACTORY` selects an explicit BBL directory.
+
+## Before presenting a send summary
+
+Preserve any existing project. In Studio, export the exact plate being considered to a fresh sliced 3MF. Prefer a sliced archive so object overrides can be compared. Use the corresponding project copy and the same plate number. Never pass a CLI slice off as GUI evidence.
+
+```sh
+printmax preflight --project working-copy.3mf --gui studio.gcode.3mf --plate 1 \
+  --printer Desk --model A1 --nozzle 0.4 --job Grip --map 0:A1:PLA:black
+```
+
+Repeat `--map` for every depositing tool. For an explicitly confirmed preset, append its exact name as a fifth field and quote the whole mapping. A fresh isolated CLI slice is the default. Supply `--cli plate_1.gcode` to reuse a known same-project slice. Use `printmax compare --cli cli.gcode.3mf --gui studio.gcode.3mf --plate 1` for a standalone check. Raw G-code input always means a single plate. Keep the project, export, settings, Preview and slot mapping in sync. A filename or matching metrics cannot prove that the exports came from the same model.
+
+Any layer count or schedule difference, tracked settings, observed targets or available object override differences trigger review. Duration differences above both 60 seconds and 5%, and weight differences above both 0.05 g and 3%, also trigger review. These are product heuristics. Missing overrides on a raw export remain unassessed. Inspect them in Studio. A hold cannot be reserved. Resolve differences and rerun preflight.
+
+`printmax inspect plate_1.gcode` returns commanded targets at positive XY extrusion on the first and subsequent layers for each depositing tool. It handles Bambu feature comments, M82/M83, G92, T selections and M104/M109 for a single hotend. It excludes custom warmup and purge features. Heater readings, firmware behavior and arbitrary G-code dialects are outside scope. Exit 0 means the requested checks passed, 2 requests review, and 1 indicates an unavailable result or refused operation.
+
+## Track a single job
+
+Use the actual preflight ID instead of JOB_ID. Recover it with `printmax status --printer Desk`. Confirm the plate from fresh evidence or the user. Reuse it during troubleshooting for up to 15 minutes on the same job. Invalidate with `clear JOB_ID unknown` on any possible disturbance. Verify current printer state and the exact Studio summary again. A new job requires fresh evidence and fresh consent.
+
+```sh
+printmax clear JOB_ID clear
+printmax event JOB_ID file-picker-failed
+# Only after explicit go and current idle observation, immediately before the single Send click
+printmax reserve JOB_ID --gui studio.gcode.3mf --idle --go --bed-temp 60 --leveling on --flow-cal auto
+# Only after seeing the matching job leave idle on Device
+printmax active JOB_ID --observed-job Grip --device-state printing
+# Only after verifying the outcome
+printmax finish JOB_ID ok
+printmax feedback --last-job
+```
+
+Reservation consumes the confirmation. If Send may have happened, leave it reserved and investigate. Never retry on uncertainty. Use `finish JOB_ID never-sent --verified-unsent` only with positive evidence that nothing was sent. Other terminal outcomes are `failed` and `stopped`. Only `ok` teaches the next slot recommendation. The guard is local to this data directory and printer name. It cannot prevent direct sends or sends from another computer.
+
+Log encountered warnings, manual actions and failed automation via `printmax event JOB_ID --help`. Feedback covers the most recent preflight and recorded events. It only includes fixed categories and numeric slice metrics. It excludes job names, paths, camera details, raw log text, profiles, IDs and toolpaths. Review before sharing. No automatic upload.
+
+## Functional fit
+
+Use bed coordinates in mm from Preview. Put one or more probes in a JSON file. For an X probe, `at` fixes Y and `centre` locates the feature on X. Swap the axes for Y. Use the exact sliced Z top of each layer.
+
+```json
+{"simplified": true, "probes": [
+  {"kind":"gap", "axis":"x", "at":100, "centre":125, "z":0.4, "min":5.9, "max":6.1},
+  {"kind":"material", "axis":"y", "at":128, "centre":104, "z":0.4, "min":0.4, "max":0.7}
+]}
+```
+
+Run `printmax fit studio.gcode.3mf --plate 1 --spec fit.json`. Check magnet pockets and snap clearances in both directions over relevant layers. For a bump, probe where only the bump should be present, then compare the clear span against adjacent layers. The checker intersects round-ended line beads using annotated widths. It approximates XY I/J arcs with short chords. Overlapping lines merge. Supports and adjoining material count. Missing coverage, blocked gaps, unsupported paths and missing features need review. Probe checks cannot prove dimensions between sections, press fit, stiffness or retention. For a simplified coupon compare its wall loops, unsupported length, ribs, orientation and infill with the full model. Test physically before relying on the fit.
+
+
+## Spool exceptions
+
+Set `"manual_only": true` on an exceptional local rule. A previous successful job cannot silently reactivate it. Use `--confirm` for the current spool only after checking its condition. Never carry a temperature workaround for damp filament into a shared profile.

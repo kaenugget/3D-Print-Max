@@ -1,0 +1,119 @@
+---
+name: print-send
+description: Estimate sliced G-code, track inventory, price jobs and monitor maintenance across printers. For Bambu Studio only, preflight and send a checked job once after the user gives the go.
+---
+
+# print-send
+
+Start a print the way the owner would: Print plate in Bambu Studio. That is the route that works on a normal cloud-connected printer with no Developer Mode. This skill adds the checks a careful owner makes before pressing it, and keeps a log so the next job needs fewer questions.
+
+Sending needs a computer-use tool (in Codex, `@Computer`). Without one, do the checks, give the user the summary, and let them press Print themselves. Never use the printer's LAN protocols, network ports or access code.
+
+## Rules
+
+- **One go, one send.** Send only after the user has seen the summary below and said go for this job, in this conversation. A go for an earlier job does not count.
+- **Send once.** If you cannot tell whether a send worked, do not send again: a second copy would start on top of the finished part. Report and stop.
+- **Never click through a warning.** If Bambu Studio warns about filament, nozzle, plate type or anything else, read it out and stop.
+- **Allowed:** slice the plate, open the send dialog, set the options inside it, Send, and Cancel in the send dialog.
+- **Never:** stop, pause or resume a print. Change temperatures or speed. Load or unload filament. Change the project's settings. Accept a firmware, update, login or permission dialog.
+
+## Preflight and receipts
+
+Use [shop records](SHOP.md) for `printmax estimate`, `shop quote`, inventory, service counters and `coverage` on artwork. Check each filament against the final Studio plate. Treat other manufacturers and slicers as planning-only. These commands provide no authorization to print.
+
+Use [PREFLIGHT.md](PREFLIGHT.md) throughout a send. Run `printmax presets` for each slot before slicing, then `printmax audit` on the working copy. Prefer the owner's verified installed profile and successful slot mapping. Explain any discrepancy before changing anything. A custom warning can occur even when all eight script sections match. Show the audit, changed settings and temperatures. Leave acknowledgement to the owner.
+
+Before a repeat job use `printmax learn --printer NAME --feature FEATURE` and the [physical review guide](LEARNING.md). Add a stable `--case` and a specific `--setup` to preflight. Bring up prior failures, use the Studio estimate for the actual plate, and show material and time differences separately.
+
+Export the actual Studio slice to a new file. Run `printmax preflight` before requesting the go. Show CLI and GUI differences, first-layer and subsequent deposition targets, and actual slot mappings. Check unresolved overrides in Studio. Stop on any hold or missing evidence. Record troubleshooting with `printmax event`. Never include raw notes or camera URLs in a feedback report.
+
+## Driving Bambu Studio
+
+Learned on real runs (2026-11-25: Codex on macOS, Bambu Studio 2.9.1 and 2.9.2, an A1).
+
+- Preserve the current Studio session. Work on a separate copy, avoid Save over the original and leave unrelated or unsaved work intact. If opening the job would discard work, stop.
+- If paste fails inside the macOS Open dialog's Go to Folder sheet, visually confirm focus on the path field. Use its accessibility setValue action with the absolute path, or run `swift <this skill's folder>/scripts/studio_path.swift /absolute/path` with Studio frontmost. Verify the selected file before opening. Never run this in a Save sheet.
+- **Bind the app by bundle id:** `const studio = await cua.getApp('com.bambulab.bambu-studio')`. The display name returns "Invalid app", and the call needs `await`.
+- **One instance only,** and no Bambu Studio installer disk image mounted (`pgrep -x BambuStudio`, `ls /Volumes`). With two, the tool attaches to the wrong window. Tell the user; do not quit one yourself.
+- **Clicks on the top bar do not work.** The tabs and the Slice and Print buttons return "Computer Use server error -10005: noWindowsAvailable". Use the keys instead:
+
+| Key | What it does |
+|---|---|
+| Cmd+R | slices the plate and switches to Preview |
+| Cmd+Shift+G | opens the send dialog (the same as Print plate) |
+
+- **Clicks inside dialogs work.** Use the screenshot's own pixel coordinates, not half scale. Take a screenshot after every click and check that the screen changed.
+- **The Device tab cannot be opened from here.** No key for it is known. Bambu Studio switches to it by itself after a send.
+- **Startup prompts.** Close the new-version release note. "Would you like to restore your last unsaved project?" decides whether the owner's unsaved work comes back: ask the owner the first time, and press Cancel only once they have said it does not matter.
+- Away from the top bar, "noWindowsAvailable" and "Invalid app" are faults in the computer-use helper. Retry twice, then stop and tell the user it needs restarting.
+
+## Before asking for the go
+
+For repeat runs, use the [plate budget](../print-guide/PLANNING.md) on the final Studio slice. Show full plates, extra pieces, time and each colour’s demand against measured net stock. Reconcile project filament numbers with the send dialog. Confirm any test result required by the brief. A budget or prior trial cannot authorize a send or another plate.
+
+1. **The job.** Open the file in Bambu Studio and slice it there (Cmd+R). Take the print time and filament weight from Bambu Studio's own Preview: it slices again even when the file was sliced from the command line, and the numbers differ slightly (9.88 g against 9.91 g on one job). Note the filaments, plate type and bed temperature, plus any pause the user planned, with its layer and reason. If the `print-edit` skill is installed beside this one, `python3 <this skill's folder>/../print-edit/scripts/printedit.py inspect FILE` lists them; if the project was edited, show its receipt first.
+2. **Does the amount match the purpose?** Look at Bambu Studio's Preview of the sliced plate yourself, and show it to the owner with the time and grams. Compare them with the purpose brief (see `print-guide`, "Start from the purpose"). If there is no brief, find out what the part is for first, with `guide.py purpose WORDS` and one question if needed. Bulk is fine when the purpose needs it (a weighted base, a doorstop, vise jaws). Raise it plainly, before the go, when the grams or time are well beyond the brief or the purpose's typical weight, when `print-edit`'s `check` reports `bulky_solid` and nothing in the brief needs mass, or when infill is well above what the purpose calls for. Offer the fixes (hollow with ribs or a honeycomb, a ballast pocket, the purpose's infill) and how many grams each saves. One real AI-designed phone stand printed overnight as a giant slab: the design looked good, two AI reviewers judged its shape, and nobody compared the plastic with the job. Approving a design is not approving the slice. An owner who says "print it" before seeing the time and grams still gets the numbers, and an overnight job waits for their answer unless the brief set a time and gram limit and the job is within it.
+3. **The printer and the filament.** Open the send dialog (Cmd+Shift+G) and read it. Nothing is sent until Send is pressed. It names the printer, shows each filament as a tile mapped to a slot, and says so when the printer is not free ("The printer is busy on other print job"). Check the printer is the right one and free, and that the mapped slot holds the job's filament type and colour. Then press Cancel. If `print-guide` is installed beside this skill, `python3 <this skill's folder>/../print-guide/scripts/guide.py filament NAME` lists Bambu's own warnings for that filament, such as one that must not go through the AMS.
+4. **The plate.** Follow `print-watch` for a fresh image. Use `printmax watch check --tapo` for a one-off Tapo Live View crop on macOS, `camera.py snapshot` for a configured stream or inspect the camera app directly. If the feed is frozen or visibility is uncertain, require fresh evidence before recording plate clearance. Look for a part, a brim, a purge line or scraps left on the plate.
+5. **The start-of-print options.** Next section.
+
+Whatever you could not check, ask the owner about. Never assume the plate is clear or the printer is free.
+
+## Bed leveling and flow dynamics calibration
+
+Both add time to the start of every print, and both are sometimes needed. Decide for each job. Do not carry the last job's choice forward without saying so.
+
+**If the dialog offers a third choice called Auto beside On and Off, choose Auto.** The printer then checks and skips by itself. As of Bambu Studio 2.8.2 the H2 series, P2S, X2D and A2L offer it. The X1, P1, A1 and A1 mini have plain on/off toggles, and the P1 has no flow dynamics option. A toggle labelled "Auto Bed Leveling" is still plain on/off.
+
+**Otherwise ask the log:**
+
+```
+python3 <this skill's folder>/scripts/printlog.py advise --printer NAME --filament "FILAMENT PRESET" --plate "PLATE TYPE" --bed-temp N --plate-moved yes|no|unknown
+```
+
+- `--plate-moved` is the one thing the log cannot know. Ask the user whether the plate has been taken off or re-seated since the last print.
+- When the user mentions a nozzle change, moving the printer or maintenance, record it: `printlog.py event --printer NAME --what nozzle|moved|maintenance`.
+- For a spool that has never been printed, add `--new-spool`.
+
+The rule behind the advice is **on, unless there is evidence for skipping**. Leveling can be skipped when the last levelled or clean print was on the same plate, at a similar bed temperature, and the plate has not moved. Flow dynamics calibration can be skipped when this filament has printed cleanly on this nozzle before. A calibration that was not needed costs a few minutes. A skipped one that was needed can cost the print.
+
+What the user says wins. If they want both off, set both off and record that.
+
+Tell a user who often skips flow dynamics calibration these two things, once:
+
+- The measurement taken at the start of a print is used for that print and is not saved. With the option off, the printer uses the value saved for that filament, or a default.
+- For a filament they print all the time, calibrating it once from Bambu Studio's Calibration tab and saving the result means the option can stay off after that.
+
+## The summary
+
+Send one message and wait:
+
+```
+Ready to send "sleeve", plate 1, to A1 "printer name": 1h 19m, 9.9 g, Generic PLA black, Textured PEI Plate at 65 C.
+Planned pause: layer 31, magnets.
+Printer free, no warnings. Plate looks clear (room camera, 14:02). Black PLA mapped to slot A1.
+Bed leveling off: printed cleanly at 13:10 on this plate, and you said the plate has not moved.
+Flow dynamics calibration off: this black printed cleanly twice today.
+Could not check: nothing.
+Say go to send, or tell me what to change.
+```
+
+List anything you could not check. Do not leave it out to make the summary look clean.
+
+## Sending
+
+1. Open the send dialog again (Cmd+Shift+G). Check that the job is the one in the summary and that the printer is still free.
+2. Set the options to what was agreed. In Bambu Studio 2.9.2 they sit directly in the dialog as on/off toggles: "Auto Bed Leveling", "Flow Dynamics Calibration", "Timelapse". Take a screenshot and read every field back from it before going on.
+3. Record the fresh plate confirmation with `printmax clear` as described in the receipt guide. Reuse a current confirmation for this job only while the bed remains undisturbed. Run `printmax reserve` with the agreed options and exported slice immediately before pressing **Send**, once. A refusal means stop.
+4. Bambu Studio switches to the Device tab. The job's name should appear and the state should leave idle within two minutes. Report what you see. If the job has not started, report that and stop. Do not send again.
+5. Check `printmax discover --pid PID --since SLICE_START_UNIX --job JOB_ID` for the newest Studio G-code. Match PID, plate, time, job and digest. Review actual temperatures and pauses. An absent or mismatched export calls for a fresh check in Studio. Never resend to resolve uncertainty.
+6. Record the observed matching active job with `printmax active`. This adds the print log entry. If startup is uncertain, log `startup-uncertain`, leave the reservation open and stop.
+7. Offer to watch with `print-watch`. When requested, pass on the job ID and planned pauses so the watch can save inspection photos and record its timelapse. Sending alone does not start recording. At the verified end use `printmax finish JOB_ID ok|failed|stopped`. Use `printmax review JOB_ID` after cooling. Record only owner observations. For troubleshooting use `printmax feedback --last-job`.
+
+## Limits
+
+- Proven on a real A1 job (2026-11-25, Bambu Studio 2.9.2): the summary, slicing, sending once with both options set, and the planned pause arriving at the right layer.
+- Not yet proven: reading the printer's state and filament from the send dialog before the go, the plate check by camera before a send, and any printer other than an A1. Labels differ between versions, so trust the screen over this file, and report any step that did not match.
+- The advice is only as good as the log. With an empty log it says on for both.
+- "On, unless there is evidence for skipping" and the 15 C bed-temperature step are this skill's rules of thumb. Bambu's own advice is to leave both on.
+- A picture of the plate can miss small scraps.

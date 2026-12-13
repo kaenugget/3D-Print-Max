@@ -1,0 +1,109 @@
+{
+  "files": [
+    {
+      "file": "backing.stl",
+      "size_mm": [
+        60.0,
+        20.0,
+        1.52
+      ],
+      "shells": 1,
+      "sha256": "2fab53f08f186ed5c0c8cb39a1f37f0c48fe8a285acc5ab57d33389e9d635dee"
+    },
+    {
+      "file": "artwork.stl",
+      "size_mm": [
+        60.0,
+        20.0,
+        0.48
+      ],
+      "shells": 1,
+      "sha256": "220231d1a9c35cacfc118a24075ebebc32f4af37f45bdfa11541599b95cdda29"
+    }
+  ],
+  "trials": [
+    {
+      "x_range_mm": [
+        0,
+        20
+      ],
+      "colour_layers": 2,
+      "colour_depth_mm": 0.24
+    },
+    {
+      "x_range_mm": [
+        20,
+        40
+      ],
+      "colour_layers": 3,
+      "colour_depth_mm": 0.36
+    },
+    {
+      "x_range_mm": [
+        40,
+        60
+      ],
+      "colour_layers": 4,
+      "colour_depth_mm": 0.48
+    }
+  ],
+  "instructions": "Open colour.3mf with two filaments or import both STLs together as parts of ONE object, preserving XYZ. Assign backing and artwork. First layer 0.2 mm, then 0.12 mm throughout. Disable adaptive heights. Step through Filament preview at each centre. Clipped corner is thinnest. Check the cooled colours over solid backing.",
+  "project": {
+    "file": "colour.3mf",
+    "sha256": "a40ddfd76a9cffc3296aaebe5f906bf72325077c2f05da1ab746a199502ee7b5"
+  },
+  "reference_slice": {
+    "factory": {
+      "process": "0.20mm Standard @BBL A1",
+      "machine": "Bambu Lab A1 0.4 nozzle",
+      "filament": "Generic PLA @BBL A1"
+    },
+    "coverage": {
+      "gcode_sha256": "5a7426f699f62d7306307d1127aa56080690694aeb68f9b5332c246b937e1288",
+      "errors": [],
+      "points": [
+        {
+          "xy": [
+            108,
+            128
+          ],
+          "assigned_mm": 0.24,
+          "layers": 2,
+          "base_unknown": false,
+          "status": "meets-target"
+        },
+        {
+          "xy": [
+            128,
+            128
+          ],
+          "assigned_mm": 0.36,
+          "layers": 3,
+          "base_unknown": false,
+          "status": "meets-target"
+        },
+        {
+          "xy": [
+            148,
+            128
+          ],
+          "assigned_mm": 0.48,
+          "layers": 4,
+          "base_unknown": false,
+          "status": "meets-target"
+        }
+      ],
+      "top": 1.76,
+      "filament": 2,
+      "target_mm": 0.24,
+      "limits": "Point samples of nominal bead widths and tool selections. Missing or mixed coverage stops the count. Check the actual print for opacity and the full design for narrow strokes."
+    }
+  },
+  "command": [
+    "calibrate",
+    "colour",
+    "--verify-a1",
+    "--out",
+    "examples/workshop/verified-colour"
+  ]
+}

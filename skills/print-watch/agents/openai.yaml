@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Watch"
+  short_description: "Watch Bambu prints with Tapo Live View and timelapses"
+  default_prompt: "Use $print-watch to check my print now. Observe only: do not pause or stop anything."

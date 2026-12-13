@@ -1,0 +1,139 @@
+{
+  "plates": [
+    {
+      "group": "default",
+      "file": {
+        "file": "plate-1.stl",
+        "size_mm": [
+          24.0,
+          7.3,
+          23.8
+        ],
+        "shells": 1,
+        "sha256": "8b40a9c6874d87308cb6a62f5e3e3be464e84a49ff5730cf86ea8bc9dbcd03c0"
+      },
+      "placements": [
+        {
+          "source": 0,
+          "source_sha256": "61ab222978b00aa2a219b823bf6906b4878ed8eca1dd11af87b3cf7a73d81d51",
+          "orientation": {
+            "up": "-X",
+            "fits": true,
+            "size_mm": [
+              24.0,
+              7.300000190734863,
+              23.799999713897705
+            ],
+            "stability_risk": false,
+            "bed_mm2": 48.0,
+            "projected_overhang_mm2": 85.72717609672623,
+            "unsupported_column_proxy_mm3": 1627.3404292845648,
+            "score": 1826.1702914894179,
+            "rotation": [
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                -1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "benchmark": {
+              "selected": {
+                "up": "-X",
+                "support": "tree(auto)",
+                "grams": 1.84,
+                "seconds": 1487,
+                "slice_sha256": "ea77a84430f6efeb536038bef61bb8ca346d962d3be67a5c4d2e62905300cd82"
+              },
+              "trials": [
+                {
+                  "up": "-Z",
+                  "support": "normal(auto)",
+                  "grams": 2.16,
+                  "seconds": 1514,
+                  "slice_sha256": "54acb62d9aef786784970c6e5f15b21eceaf40d96703a3f4b743877b71f12652"
+                },
+                {
+                  "up": "-Z",
+                  "support": "tree(auto)",
+                  "grams": 1.91,
+                  "seconds": 1466,
+                  "slice_sha256": "67bb2d9e43d0c217c89d3b8ddc214af0acb31ee43b71be0fbfd59aa1f5e2a39e"
+                },
+                {
+                  "up": "+Z",
+                  "support": "normal(auto)",
+                  "grams": 2.14,
+                  "seconds": 1508,
+                  "slice_sha256": "4951409742877b0ee457256a42f828547ab3b1783668ae39b08e619156b043e9"
+                },
+                {
+                  "up": "+Z",
+                  "support": "tree(auto)",
+                  "grams": 1.99,
+                  "seconds": 1483,
+                  "slice_sha256": "92bf7b17f089c1080326aa93b6e7c0cf34c967378afdc69a26c83f860a470bbe"
+                },
+                {
+                  "up": "-X",
+                  "support": "normal(auto)",
+                  "grams": 2.44,
+                  "seconds": 1626,
+                  "slice_sha256": "f691d5708c0c732917fd470b62b7d56fcff2ee13136c31e99bd0f92edccfe048"
+                },
+                {
+                  "up": "-X",
+                  "support": "tree(auto)",
+                  "grams": 1.84,
+                  "seconds": 1487,
+                  "slice_sha256": "ea77a84430f6efeb536038bef61bb8ca346d962d3be67a5c4d2e62905300cd82"
+                }
+              ],
+              "factory": {
+                "process": "0.20mm Standard @BBL A1",
+                "machine": "Bambu Lab A1 0.4 nozzle",
+                "filament": "Generic PLA @BBL A1"
+              },
+              "scope": "Single-item factory comparison by total grams then time. Both automatic support styles enabled separately. Reapply selected settings and re-slice the packed plate."
+            }
+          },
+          "turn_90": false,
+          "xy_mm": [
+            5,
+            5
+          ],
+          "footprint_mm": [
+            24.0,
+            7.300000190734863
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": "Geometry-only STLs for simultaneous printing. Keep each input rigid. Groups separate colours and materials. Recheck supports, brim, keep-outs, layer strength and finishes in the destination slicer. The column score is a proxy, not a material estimate.",
+  "command": [
+    "layout",
+    "examples/workshop/hinge/outer.stl",
+    "--benchmark-a1",
+    "--out",
+    "examples/workshop/support-comparison"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "files": [
+    {
+      "file": "screw.stl",
+      "size_mm": [
+        8.4,
+        8.4,
+        7.7
+      ],
+      "shells": 1,
+      "sha256": "3dea92f210512cce28d2ba18634011e8352364325c4fb8cf6c075ccdb730b1eb"
+    },
+    {
+      "file": "nut-1.stl",
+      "size_mm": [
+        11.3,
+        11.3,
+        3.6
+      ],
+      "shells": 1,
+      "sha256": "1710f44564180d40028572072ec5e89b5c9e36b8d948b09def0dc30dfee1f3bd"
+    },
+    {
+      "file": "nut-2.stl",
+      "size_mm": [
+        11.5,
+        11.5,
+        3.6
+      ],
+      "shells": 1,
+      "sha256": "e82eadad0d793a4a1f67f88a913653b146db627d019fcfca978926d8f613cbcb"
+    },
+    {
+      "file": "nut-3.stl",
+      "size_mm": [
+        11.7,
+        11.7,
+        3.6
+      ],
+      "shells": 1,
+      "sha256": "53e6842b5811da3e64bd6b1f98f048933d59ba3c215af6ad4a86df6c30c09eeb"
+    }
+  ],
+  "trials": [
+    {
+      "part": "nut-1",
+      "radial_clearance_mm": 0.15
+    },
+    {
+      "part": "nut-2",
+      "radial_clearance_mm": 0.25
+    },
+    {
+      "part": "nut-3",
+      "radial_clearance_mm": 0.35
+    }
+  ],
+  "instructions": "Arrange separately, axes upright. Keep nuts in order. Check for binding over three turns after cooling. Custom right-hand profile for printed pairs only. No standard fastener or load rating.",
+  "command": [
+    "calibrate",
+    "thread",
+    "--out",
+    "examples/workshop/thread"
+  ]
+}

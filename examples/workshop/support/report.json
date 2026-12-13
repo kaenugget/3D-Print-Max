@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "ledge.stl",
+      "size_mm": [
+        26.0,
+        18.0,
+        19.0
+      ],
+      "shells": 1,
+      "sha256": "48bbe6bf3c5b4cafc4f155b2261fdcc44f271057209308bfe067f736c8331127"
+    }
+  ],
+  "instructions": "Keep the tall web on the bed. Support the 18 mm cantilever. Compare release effort, scars and sag.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "support",
+    "--out",
+    "examples/workshop/support"
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Send"
+  short_description: "Plan stock and costs, then check Bambu jobs before sending"
+  default_prompt: "Use $print-send to get this job ready to print. Run the checks and show me the summary. Do not send until I say go."

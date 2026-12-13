@@ -1,0 +1,520 @@
+#!/usr/bin/env python3
+"""Local Bambu preflight, job receipts and redacted feedback. Never operates a printer."""
+
+import argparse
+import hashlib
+import json
+import math
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+import printlog
+import profiles
+import settings as slicer_settings
+import slices
+import lessons
+import studio_files
+import workbench
+import trials
+import estimates
+import shop
+
+HOME = Path(printlog.HOME)
+STATE = HOME / "jobs.json"
+WATCH = Path(__file__).resolve().parents[2] / "print-watch/scripts/watch.py"
+EVENTS = {
+    "preset-picked": "Check installed profile compatibility and the previous successful slot.",
+    "studio-warning": "Review the factory script audit and the Studio warning with the owner.",
+    "file-picker-failed": "Use the focused path field and verify its value.",
+    "camera-failed": "Check local camera status and use Studio Live View if available.",
+    "manual-reslice": "Compare the exported plate with the headless slice.",
+    "startup-uncertain": "Verify the active job on Device before doing anything else.",
+    "bed-contact": "Check contact area and the sliced brim.",
+    "fit-warning": "Recheck critical sections against the final toolpaths.",
+    "manual-override": "Review the intervention before reusing these settings.",
+}
+
+
+def machine(a):
+    if not math.isfinite(a.nozzle) or a.nozzle <= 0:
+        raise ValueError("Invalid nozzle")
+    return f"Bambu Lab {a.model} {a.nozzle:g} nozzle"
+
+
+def headless(project, plate):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "print-edit/scripts"))
+    import printedit
+
+    ok, _, _, out = printedit.run_slice(project)
+    try:
+        if not ok:
+            raise ValueError("Studio CLI slice failed")
+        result = Path(out) / "sliced.gcode.3mf"
+        return slices.inspect(result if result.exists() else Path(out) / f"plate_{plate}.gcode", plate)
+    finally:
+        if out:
+            shutil.rmtree(out)
+
+
+def checksum(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def preflight(a, catalog):
+    project_sha = checksum(a.project)
+    audit = catalog.audit(a.project)
+    gui_sha = checksum(a.gui)
+    gui = slices.inspect(a.gui, a.plate)
+    settings = gui["settings"]
+    cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
+    report = slices.compare(cli, gui)
+    report["project_sha"] = project_sha
+    report["gui_sha"] = gui_sha
+    report["audit"] = audit
+    issues = list(gui["errors"])
+    if audit["status"] != "match":
+        issues.append("script-review")
+    if zipfile.is_zipfile(a.gui):
+        with zipfile.ZipFile(a.gui) as z:
+            if "Metadata/project_settings.config" in z.namelist():
+                report["export_audit"] = catalog.audit(a.gui)
+                if report["export_audit"]["status"] != "match":
+                    issues.append("export-script-review")
+    if cli["errors"] or set(report["unassessed"]) - {"overrides"}:
+        issues.append("incomplete-comparison")
+    if report["differences"]:
+        issues.append("slice-discrepancy")
+    if settings.get("printer_settings_id") != [machine(a)] or settings.get("nozzle_diameter") != [
+        f"{a.nozzle:g}"
+    ]:
+        issues.append("machine-nozzle")
+    with zipfile.ZipFile(a.project) as z:
+        project = json.loads(z.read("Metadata/project_settings.config"))
+        report["project_overrides"] = slices.overrides(z)
+    for k in slices.SETTINGS:
+        if k in project and k in settings and list(map(str, profiles.items(project[k]))) != settings[k]:
+            issues.append("project-" + k)
+    if project.get("printer_settings_id") != machine(a):
+        issues.append("project-machine")
+    mappings = {}
+    for arg in a.mapping:
+        tool, slot, material, shade, *preset = arg.split(":", 4)
+        if (
+            not tool.isdecimal()
+            or tool in mappings
+            or not all((slot, material, shade))
+            or tool not in gui["targets"]
+        ):
+            raise ValueError("Provide one mapping per depositing tool")
+        result = catalog.choose(a.printer, machine(a), material, shade, slot, preset[0] if preset else None)
+        report.setdefault("profiles", {})[tool] = result
+        choice = result["selected"]
+        mappings[tool] = choice
+        if not choice:
+            issues.append("preset-unconfirmed")
+            continue
+        index = int(tool)
+        for k, expected in [
+            ("filament_settings_id", choice["preset"]),
+            ("filament_type", material.upper()),
+            ("filament_colour", profiles.colour(shade)),
+            *zip(profiles.TEMPS, map(str, choice["temperatures"])),
+        ]:
+            actual = profiles.at(settings.get(k), index)
+            if k == "filament_colour" and actual:
+                actual = profiles.colour(actual)
+            if actual != expected:
+                issues.append("mapping-" + k)
+        if any(
+            actual and actual != [expected]
+            for actual, expected in zip(gui["targets"][tool], choice["temperatures"])
+        ):
+            issues.append("deposition-temperature")
+    if not gui["targets"] or set(mappings) != set(gui["targets"]):
+        issues.append("unmapped-tools")
+    if len({m["key"][-1] for m in mappings.values() if m}) < sum(bool(m) for m in mappings.values()):
+        issues.append("duplicate-slot")
+    if checksum(a.gui) != gui_sha:
+        issues.append("changed-export")
+    if checksum(a.project) != project_sha:
+        issues.append("changed-project")
+    report["issues"] = sorted(set(issues))
+    report["mappings"] = [mappings[k] for k in sorted(mappings, key=int) if mappings[k]]
+    return report
+
+
+def metrics(slice_info):
+    return {k: slice_info[k] for k in ("layers", "seconds", "grams")}
+
+
+def feedback(job):
+    suggestions = [EVENTS[k] for k in sorted(set(job["events"])) if k in EVENTS]
+    if "slice-discrepancy" in job["issues"]:
+        suggestions.append("Compare layer schedules, settings inheritance and object overrides.")
+    if any("temperature" in k or "preset" in k for k in job["issues"]):
+        suggestions.append("Check preferred preset and actual deposition targets before sending.")
+    if any("script" in k for k in job["issues"]):
+        suggestions.append(EVENTS["studio-warning"])
+    # Construct from numeric and enumerated fields only. Never serialize the job, notes or profiles.
+    return dict(
+        state=job["state"],
+        slices=job["metrics"],
+        differences=job["differences"],
+        warnings=job["issues"],
+        interventions_and_failures=job["events"],
+        unassessed=job["unassessed"],
+        suggestions=suggestions,
+    )
+
+
+def jobs():
+    return json.loads(STATE.read_text()) if STATE.exists() else []
+
+
+def update(a, report=None):
+    with printlog.locked():
+        history = jobs()
+        if a.cmd in ("review", "learn"):
+            return lessons.run(a, history)
+        if a.cmd == "status":
+            current = next((j for j in reversed(history) if j["printer"] == a.printer), None)
+            if not current:
+                raise ValueError("No known job for that printer")
+            return dict(
+                id=current["id"],
+                job=current["name"],
+                state=current["state"],
+                plate_confirmation_current=current["clear_until"] > time.time(),
+            )
+        if a.cmd == "feedback":
+            if not history:
+                raise ValueError("No preflight recorded yet")
+            return feedback(history[-1])
+        if report is not None:
+            gui = report["gui"]
+            key = profiles.fingerprint(
+                [a.printer, a.job, a.plate, gui["sha256"], report["project_sha"], report["mappings"]]
+            )
+            job = next((j for j in reversed(history) if j["printer"] == a.printer), None)
+            if job and job["state"] in ("reserved", "active"):
+                raise ValueError("Existing send unresolved. Verify Device and finish that job first.")
+            if job and job["key"] == key and job["state"] in ("ready", "hold"):
+                history.remove(job)
+            else:
+                job = dict(
+                    id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
+                )
+            job.update(
+                gui_sha=report["gui_sha"],
+                metrics={k: metrics(report[k]) for k in ("cli", "gui")},
+                differences=report["differences"],
+                issues=report["issues"],
+                unassessed=report["unassessed"],
+                mappings=report["mappings"],
+                plate=a.plate,
+                sha=gui["sha256"],
+                project=str(Path(a.project).resolve()),
+                project_sha=report["project_sha"],
+                state="hold" if report["issues"] else "ready",
+                bed=profiles.at(gui["settings"].get("curr_bed_type")),
+            )
+            lessons.context(job, gui, a)
+            report["learning"] = lessons.recall(job, history)
+        else:
+            job = next((j for j in reversed(history) if j["id"] == a.id), None)
+            if not job or any(j["printer"] == job["printer"] for j in history[history.index(job) + 1 :]):
+                raise ValueError("Unknown or superseded job")
+            history.remove(job)
+            state = job["state"]
+            if a.cmd == "event":
+                job["events"].append(a.reason)
+            elif a.cmd == "clear" and state in ("ready", "hold"):
+                job["clear_until"] = time.time() + 900 if a.observed == "clear" else 0
+            elif a.cmd == "reserve" and state == "ready":
+                if not a.go or job["clear_until"] <= time.time() or not a.idle:
+                    raise ValueError("Requires a current plate check, idle printer and explicit go")
+                if (
+                    checksum(a.gui) != job["gui_sha"]
+                    or slices.inspect(a.gui, job["plate"])["sha256"] != job["sha"]
+                ):
+                    raise ValueError("Slice changed. Repeat preflight and plate check.")
+                if checksum(job["project"]) != job["project_sha"]:
+                    raise ValueError("Project changed. Repeat preflight.")
+                current = profiles.Catalog()
+                if current.audit(job["project"])["status"] != "match":
+                    raise ValueError("Factory audit changed. Repeat preflight.")
+                for m in job["mappings"]:
+                    selected = current.choose(*m["key"], confirm=m["preset"])["selected"]
+                    if not selected or selected["digest"] != m["digest"]:
+                        raise ValueError("Installed preset changed. Repeat preflight.")
+                job.update(
+                    state="reserved",
+                    leveling=a.leveling,
+                    flow_cal=a.flow_cal,
+                    bed_temp=a.bed_temp,
+                    clear_until=0,
+                )
+            elif a.cmd == "active" and state == "reserved":
+                if a.observed_job != job["name"] or a.device_state not in (
+                    "preparing",
+                    "printing",
+                    "running",
+                ):
+                    raise ValueError("No matching active job. Do not resend.")
+                job["state"] = "active"
+                entries = printlog.read()
+                if not any(e.get("job_id") == job["id"] for e in entries):
+                    entries.append(
+                        dict(
+                            time=printlog.now(),
+                            job=job["name"],
+                            job_id=job["id"],
+                            printer=job["printer"],
+                            filaments=[m["preset"] for m in job["mappings"]],
+                            mappings=job["mappings"],
+                            plate=job["bed"],
+                            bed_temp=job["bed_temp"],
+                            leveling=job["leveling"],
+                            flow_cal=job["flow_cal"],
+                            outcome="sent",
+                            note="",
+                        )
+                    )
+                    printlog.write(entries)
+            elif a.cmd == "finish" and state == "active" and a.outcome != "never-sent":
+                entries = printlog.read()
+                entry = next(e for e in entries if e.get("job_id") == job["id"])
+                entry["outcome"] = job["state"] = a.outcome
+                job["finished_at"] = printlog.now()
+                printlog.write(entries)
+            elif (
+                a.cmd == "finish" and state == "reserved" and a.outcome == "never-sent" and a.verified_unsent
+            ):
+                job["state"] = "never-sent"
+            else:
+                raise ValueError("Transition refused. Verify printer status. Never retry an uncertain send.")
+        history.append(job)
+        printlog.atomic(STATE, json.dumps(history))
+        response = dict(
+            id=job["id"], state=job["state"], plate_confirmation_current=job["clear_until"] > time.time()
+        )
+        if a.cmd == "finish" and job["state"] in lessons.TERMINAL:
+            response["physical_review"] = lessons.record(job, [])
+            response["studio_estimate"] = job.get("metrics", {}).get("gui")
+        return response
+
+
+WORKSHOP = Path(__file__).resolve().parents[2] / "print-edit/scripts/workshop"
+DESIGN = {
+    "sample": "Generate an original support ledge, dovetail slide or J hooks",
+    "calibrate": "Generate colour, fit, thread and snap test pieces",
+    "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
+    "trace": "Rebuild a flat part from a calibrated silhouette",
+    "analyze": "Locate functional risks in a mesh",
+    "layout": "Orient and pack models onto printable plates",
+}
+
+
+def parser():
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def context(p):
+        for name in ("printer", "model", "nozzle"):
+            p.add_argument("--" + name, required=True, type=float if name == "nozzle" else str)
+
+    p = sub.add_parser("presets", help="Find installed filament and successful slot settings")
+    context(p)
+    for k in ("material", "colour", "slot", "confirm"):
+        p.add_argument("--" + k, required=k != "confirm")
+    sub.add_parser("audit", help="Compare embedded and installed scripts with factory").add_argument(
+        "project"
+    )
+    for verb in ("compare", "preflight", "fit", "inspect"):
+        p = sub.add_parser(verb)
+        p.add_argument("--plate", type=int, default=1)
+        if verb in ("compare", "preflight"):
+            p.add_argument("--gui", required=True)
+            p.add_argument(
+                "--cli", required=verb == "compare", help="Omit for fresh headless preflight slice"
+            )
+        else:
+            p.add_argument("file")
+        if verb == "preflight":
+            context(p)
+            p.add_argument("--job", required=True)
+            p.add_argument("--case", help="Reusable design or test name for physical feedback")
+            p.add_argument("--setup", help="Spool lot, hardware, orientation and conditions")
+            p.add_argument(
+                "--feature", action="append", choices=lessons.QUESTIONS, help="Checks to ask after cooling"
+            )
+            p.add_argument("--project", required=True)
+            p.add_argument(
+                "--map",
+                dest="mapping",
+                required=True,
+                action="append",
+                help="Tool:Slot:Material:Colour[:OwnerConfirmedPreset]",
+            )
+        if verb == "fit":
+            p.add_argument("--spec", required=True)
+    for cmd in ("event", "clear", "reserve", "active", "finish"):
+        p = sub.add_parser(cmd)
+        p.add_argument("id")
+        if cmd == "event":
+            p.add_argument("reason", choices=EVENTS)
+        elif cmd == "clear":
+            p.add_argument("observed", choices=["clear", "unknown"])
+        elif cmd == "reserve":
+            p.add_argument("--gui", required=True)
+            p.add_argument("--go", action="store_true")
+            p.add_argument("--idle", action="store_true")
+            p.add_argument("--leveling", choices=["on", "off", "auto"], required=True)
+            p.add_argument("--flow-cal", choices=["on", "off", "auto", "none"], required=True)
+            p.add_argument("--bed-temp", type=int, required=True)
+        elif cmd == "active":
+            p.add_argument("--observed-job", required=True)
+            p.add_argument("--device-state", required=True)
+        else:
+            p.add_argument("outcome", choices=["ok", "failed", "stopped", "never-sent"])
+            p.add_argument("--verified-unsent", action="store_true")
+    for name, help_text in DESIGN.items():
+        sub.add_parser(name, help=help_text)
+    p = sub.add_parser("coverage", help="Measure contiguous artwork depth at selected sliced XY points")
+    p.add_argument("file", type=Path)
+    p.add_argument("--plate", type=int, default=1)
+    p.add_argument("--top", type=float, required=True)
+    p.add_argument("--min-mm", type=float, default=0.24)
+    p.add_argument("--xy", nargs=2, type=float, action="append", required=True)
+    p.add_argument("--filament", type=int, required=True)
+    workbench.configure(sub)
+    slicer_settings.configure(sub)
+    studio_files.configure(sub)
+    lessons.configure(sub)
+    trials.configure(sub)
+    estimates.configure(sub)
+    shop.configure(sub)
+    sub.add_parser("plan", help="Plan tests, design checks and a plate budget. See plan --help.")
+    sub.add_parser("gauge", help="Make a dimensioned bore test strip. See gauge --help.")
+    sub.add_parser("watch", help="Record timestamped checks and a local timelapse. See watch --help.")
+    sub.add_parser("status").add_argument("--printer", required=True)
+    sub.add_parser("feedback").add_argument("--last-job", action="store_true", required=True)
+    return ap
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in DESIGN:
+        uv = shutil.which("uv")
+        runner = (
+            [
+                uv,
+                "run",
+                "--no-project",
+                "--python",
+                "3.11",
+                "--with-requirements",
+                str(WORKSHOP / "requirements.txt"),
+                "python",
+            ]
+            if uv
+            else [sys.executable]
+        )
+        return subprocess.call([*runner, "-B", str(WORKSHOP / "main.py"), *sys.argv[1:]])
+    if sys.argv[1:2] in (["plan"], ["gauge"]):
+        script = Path(__file__).resolve().parents[2] / "print-guide/scripts" / (sys.argv[1] + ".py")
+        return subprocess.call([sys.executable, "-B", str(script), *sys.argv[2:]])
+    if sys.argv[1:2] == ["watch"]:
+        return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
+    a = parser().parse_args()
+    ok = True
+    if a.cmd in ("library", "diagnose", "supports"):
+        result = workbench.run(a)
+    elif a.cmd == "settings":
+        result = slicer_settings.run(a)
+        ok = "unresolved" not in result
+    elif a.cmd == "discover":
+        result = studio_files.discover(a, jobs())
+        ok = not result["gui"]["errors"] and result["job_matches"] is not False
+    elif a.cmd == "coverage":
+        result = slices.coverage_depth(a)
+        ok = all(v["status"] == "meets-target" for v in result["points"])
+    elif a.cmd == "estimate":
+        result = estimates.read(a.file, a.plate, a.density, a.diameter)
+        ok = result["status"] == "estimate"
+    elif a.cmd == "shop":
+        result = shop.run(a)
+    elif a.cmd == "trial":
+        result = trials.run(a)
+    elif a.cmd == "presets":
+        result = profiles.Catalog().choose(a.printer, machine(a), a.material, a.colour, a.slot, a.confirm)
+        ok = bool(result["selected"])
+    elif a.cmd == "audit":
+        result = profiles.Catalog().audit(a.project)
+        ok = result["status"] == "match"
+    elif a.cmd == "compare":
+        result = slices.compare(slices.inspect(a.cli, a.plate), slices.inspect(a.gui, a.plate))
+        ok = (
+            not result["differences"]
+            and not result["cli"]["errors"]
+            and not result["gui"]["errors"]
+            and not set(result["unassessed"]) - {"overrides"}
+        )
+    elif a.cmd == "preflight":
+        result = preflight(a, profiles.Catalog())
+        result["job"] = update(a, result)
+        ok = not result["issues"]
+    elif a.cmd in ("fit", "inspect"):
+        spec = json.loads(Path(a.spec).read_text()) if a.cmd == "fit" else None
+        result = slices.inspect(a.file, a.plate, spec)
+        ok = not result["errors"]
+        if spec is not None:
+            if not result["probes"]:
+                raise ValueError("Provide at least one fit probe")
+            ok = ok and all(p["status"] == "within-range" for p in result["probes"])
+            if spec.get("simplified"):
+                result["warning"] = (
+                    "Check wall loops, flex length, ribs and infill. Simplification may change stiffness and retention."
+                )
+                ok = False
+    else:
+        result = update(a)
+        if a.cmd == "finish" and (HOME / "watches" / a.id / "state.json").is_file():
+            # Finish after the print log is durable and outside its lock. Media failures
+            # must never change the print outcome or invite another send.
+            try:
+                movie = subprocess.run(
+                    [sys.executable, "-B", str(WATCH), "finish", a.id], capture_output=True, text=True
+                )
+                result["watch"] = json.loads(movie.stdout)
+            except (OSError, ValueError):
+                result["watch"] = {"notice": f"Print logged. Retry printmax watch finish {a.id}."}
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0 if ok else 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        IndexError,
+        AttributeError,
+        StopIteration,
+        OverflowError,
+        zipfile.BadZipFile,
+        ET.ParseError,
+    ) as error:
+        sys.exit(f"Unassessed. {error}")

@@ -1,0 +1,356 @@
+"""Stream Bambu sliced plates. Report commanded targets, never measured hotend temperatures."""
+
+import csv
+import hashlib
+import math
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+from contextlib import ExitStack
+
+SETTINGS = (
+    "printer_settings_id",
+    "print_settings_id",
+    "filament_settings_id",
+    "filament_colour",
+    "filament_type",
+    "nozzle_temperature",
+    "nozzle_temperature_initial_layer",
+    "nozzle_diameter",
+    "layer_height",
+    "initial_layer_print_height",
+    "brim_type",
+    "brim_width",
+    "sparse_infill_density",
+    "wall_loops",
+    "curr_bed_type",
+)
+PARAM = re.compile(r"([A-Z])([-+]?(?:\d+(?:\.\d*)?|\.\d+))")
+
+
+def overrides(z):
+    if "Metadata/model_settings.config" not in z.namelist():
+        return None
+    root = ET.fromstring(z.read("Metadata/model_settings.config"))
+    rows = []
+    for obj in root.findall("object"):
+        for i, part in enumerate([obj] + obj.findall("part") + obj.findall("layer_config_range")):
+            for m in part.findall("metadata"):
+                key = m.get("key", "")
+                if key and key not in ("name", "matrix", "face_count") and not key.startswith("source_"):
+                    rows.append((obj.get("id"), i, key, m.get("value")))
+    for n in z.namelist():
+        if "layer_heights_profile" in n or "layer_config_ranges" in n:
+            rows.append((None, None, n, hashlib.sha256(z.read(n)).hexdigest()))
+    return rows
+
+
+def segment_hit(a, b, radius, probe):
+    """Exact section of a constant-width straight bead, including round caps."""
+    if probe["axis"] == "y":
+        a, b = a[::-1], b[::-1]
+    x, y = a
+    u, v = b
+    cut = probe["at"]
+    points = []
+    for px, py in (a, b):
+        if abs(py - cut) <= radius:
+            d = math.sqrt(max(0, radius**2 - (py - cut) ** 2))
+            points.extend([px - d, px + d])
+    length = math.hypot(u - x, v - y)
+    if v != y:
+        for side in [-radius, radius]:
+            t = (cut - y - side * (u - x) / length) / (v - y)
+            if 0 <= t <= 1:
+                points.append(x + t * (u - x) - side * (v - y) / length)
+    if points:
+        probe["hits"].append((min(points), max(points)))
+
+
+def measure(probe):
+    spans = []
+    for start, end in sorted(probe["hits"]):
+        if spans and start <= spans[-1][1] + 1e-8:
+            spans[-1][1] = max(spans[-1][1], end)
+        else:
+            spans.append([start, end])
+    c = probe["centre"]
+    inside = next((r - l for l, r in spans if l <= c <= r), None)
+    gap = next((b[0] - a[1] for a, b in zip(spans, spans[1:]) if a[1] < c < b[0]), None)
+    width = inside if probe["kind"] == "material" else gap
+    if probe.get("unknown") or not spans:
+        state = "unassessed"
+    elif width is None:
+        state = "missing-or-blocked"
+    elif probe["min"] <= width <= probe["max"]:
+        state = "within-range"
+    else:
+        state = "out-of-range"
+    return dict(status=state, width_mm=round(width, 4) if width is not None else None, z=probe["z"])
+
+
+def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
+    probes = (spec or {}).get("probes", [])
+    for p in probes:
+        if (
+            p["axis"] not in ("x", "y")
+            or p["kind"] not in ("gap", "material")
+            or not all(math.isfinite(p[k]) for k in ("z", "at", "centre", "min", "max"))
+            or not 0 < p["min"] <= p["max"]
+        ):
+            raise ValueError("Invalid fit probe")
+        p["hits"] = []
+    digest = hashlib.sha256()
+    config, targets, errors = {}, {}, set()
+    count = 0
+    feature = ""
+    x = y = width = target = z = None
+    absolute, relative_e, e, tool = True, None, 0, 0
+    heights = []
+    layer_probes = []
+    obj = None
+    stats = dict(layers=None, seconds=None, grams=None)
+    with ExitStack() as stack:
+        if zipfile.is_zipfile(path):
+            archive = stack.enter_context(zipfile.ZipFile(path))
+            obj = overrides(archive)
+            f = stack.enter_context(archive.open(f"Metadata/plate_{plate}.gcode"))
+        else:
+            f = stack.enter_context(open(path, "rb"))
+        for raw in f:
+            digest.update(raw)
+            line = raw.decode("utf-8", "replace").strip()
+            if line.startswith(";"):
+                text = line[1:].strip()
+                if text == "CHANGE_LAYER":
+                    count += 1
+                    z = None
+                elif text.startswith("FEATURE:"):
+                    feature = text.split(":", 1)[1].strip()
+                elif text.startswith("Z_HEIGHT:"):
+                    z = float(text.split(":")[1])
+                    heights.append(z)
+                    if coverage:
+                        layer_probes = []
+                        for point in coverage:
+                            probe = dict(
+                                axis="x", z=z, at=point["xy"][1], centre=point["xy"][0], hits=[], tools=set()
+                            )
+                            layer_probes.append(probe)
+                            point["samples"].append(probe)
+                elif text.startswith("LINE_WIDTH:"):
+                    width = float(text.split(":")[1])
+                elif text.startswith("total layer number:"):
+                    stats["layers"] = int(text.split(":")[1])
+                elif text.startswith("total filament weight [g]"):
+                    weights = list(map(float, text.split(":")[1].split(",")))
+                    if budget:
+                        if stats["grams"] is not None:
+                            errors.add("ambiguous-weight")
+                        if any(not math.isfinite(w) or w < 0 for w in weights):
+                            errors.add("invalid-weight")
+                        stats["filament_grams"] = weights
+                    stats["grams"] = round(sum(weights), 4)
+                elif "total estimated time:" in text:
+                    duration = text.split("total estimated time:")[1].split(";")[0]
+                    if budget and (
+                        stats["seconds"] is not None or not re.fullmatch(r"\s*(?:\d+\s*[dhms]\s*)+", duration)
+                    ):
+                        errors.add("ambiguous-duration")
+                    stats["seconds"] = (
+                        sum(
+                            int(n) * dict(d=86400, h=3600, m=60, s=1)[unit]
+                            for n, unit in re.findall(r"(\d+)\s*([dhms])", duration)
+                        )
+                        or None
+                    )
+                elif " = " in text:
+                    key, val = text.split(" = ", 1)
+                    if key in SETTINGS:
+                        sep = "," if key.startswith("nozzle_temperature") and ";" not in val else ";"
+                        config[key] = next(csv.reader([val], delimiter=sep, skipinitialspace=True))
+                continue
+            command = line.split(";", 1)[0].strip().upper()
+            if not command:
+                continue
+            op = command.split()[0]
+            if op.startswith("N") and op[1:].isdigit():
+                errors.add("line-numbered-code")
+            if op == "G28":
+                x = y = None
+            if op in ("M104", "M109"):
+                fields = dict(PARAM.findall(command))
+                target = float(fields.get("S", fields.get("R", "0")))
+                if "T" in fields:
+                    errors.add("explicit-heater-selection")
+            elif re.fullmatch(r"T\d+", op):
+                if int(op[1:]) < 255:
+                    tool = int(op[1:])
+            elif op in ("M82", "M83"):
+                relative_e = op == "M83"
+            elif op in ("G90", "G91"):
+                absolute = op == "G90"
+            elif op == "G92":
+                args = dict(PARAM.findall(command))
+                if "E" in args:
+                    e = float(args["E"])
+                if "X" in args or "Y" in args:
+                    x = y = None
+            elif op in ("G0", "G1", "G2", "G3"):
+                args = {k: float(v) for k, v in PARAM.findall(command)}
+                prev = (x, y)
+                if "X" in args:
+                    x = args["X"] if absolute else x + args["X"] if x is not None else None
+                if "Y" in args:
+                    y = args["Y"] if absolute else y + args["Y"] if y is not None else None
+                if "E" not in args:
+                    continue
+                delta = args["E"] if relative_e else args["E"] - e
+                e += delta
+                if delta <= 0 or not ("X" in args or "Y" in args or op in ("G2", "G3")):
+                    continue
+                if not count or feature in ("Custom", "Prime tower", "Purge"):
+                    continue
+                active = targets.setdefault(str(tool), [set(), set()])
+                if not feature or relative_e is None or target is None or target <= 0:
+                    errors.add("unknown-deposition-state")
+                else:
+                    active[int(count > 1)].add(target)
+                for p in probes if not coverage else layer_probes:
+                    if coverage:
+                        p["hits"].clear()
+                    if z is None or not math.isclose(p["z"], z, abs_tol=1e-5):
+                        continue
+                    if not width or width <= 0 or None in (*prev, x, y):
+                        p["unknown"] = True
+                    elif op in ("G0", "G1"):
+                        segment_hit(prev, (x, y), width / 2, p)
+                    elif "I" in args or "J" in args:
+                        cx, cy = prev[0] + args.get("I", 0), prev[1] + args.get("J", 0)
+                        radius = math.dist(prev, (cx, cy))
+                        if radius <= 0 or abs(math.dist((x, y), (cx, cy)) - radius) > 0.02:
+                            p["unknown"] = True
+                            continue
+                        start = math.atan2(prev[1] - cy, prev[0] - cx)
+                        sign = 1 if op == "G3" else -1
+                        sweep = sign * ((sign * (math.atan2(y - cy, x - cx) - start)) % math.tau or math.tau)
+                        n = math.ceil(abs(sweep) * math.sqrt(radius / 0.016))
+                        if n > 20000:
+                            p["unknown"] = True
+                            continue
+                        a = prev
+                        for j in range(1, n + 1):
+                            t = start + sweep * j / n
+                            b = (cx + radius * math.cos(t), cy + radius * math.sin(t)) if j < n else (x, y)
+                            segment_hit(a, b, width / 2, p)
+                            a = b
+                    else:
+                        p["unknown"] = True
+                    if coverage and any(l <= p["centre"] <= r for l, r in p["hits"]):
+                        p["tools"].add(tool + 1)
+            elif count and (
+                op in ("G18", "G19", "G20", "G90.1", "M6")
+                or op.startswith(("M104", "M109"))
+                or op.startswith("G")
+                and "E" in dict(PARAM.findall(command))
+            ):
+                errors.add("unsupported-motion-or-heating")
+    if len(heights) != count:
+        errors.add("incomplete-layer-schedule")
+    if not targets or not count or stats["layers"] != count:
+        errors.add("missing-or-inconsistent-layers")
+    if probes and errors:
+        for p in probes:
+            p["unknown"] = True
+    return dict(
+        **stats,
+        sha256=digest.hexdigest(),
+        layer_schedule=hashlib.sha256(str(heights).encode()).hexdigest() if heights else None,
+        settings=config,
+        overrides=obj,
+        errors=sorted(errors),
+        targets={k: list(map(sorted, v)) for k, v in targets.items()},
+        probes=list(map(measure, probes)),
+    )
+
+
+def compare(a, b):
+    differences = []
+    unknown = []
+    for key, floor, fraction in [("layers", 0, 0), ("seconds", 60, 0.05), ("grams", 0.05, 0.03)]:
+        if None in (a[key], b[key]):
+            unknown.append(key)
+        elif abs(a[key] - b[key]) > max(floor, b[key] * fraction):
+            differences.append(key)
+    for key in SETTINGS:
+        if a["settings"].get(key) != b["settings"].get(key):
+            differences.append(key)
+    for key in ("layer_schedule", "overrides", "targets"):
+        if a[key] is None or b[key] is None:
+            unknown.append(key)
+        elif a[key] != b[key]:
+            differences.append(key)
+    return dict(
+        differences=differences,
+        unassessed=unknown,
+        cli=a,
+        gui=b,
+        studio_estimate={k: b[k] for k in ("layers", "seconds", "grams")},
+        estimate_source="gui",
+    )
+
+
+def coverage_depth(a):
+    if not (
+        0 < a.top <= 5000
+        and 0 < a.min_mm <= 5000
+        and 1 <= a.filament <= 255
+        and a.plate > 0
+        and 1 <= len(a.xy) <= 50
+        and all(math.isfinite(n) for pair in a.xy for n in pair)
+    ):
+        raise ValueError("Use a positive height, target, filament and 1–50 finite XY points")
+    if a.plate != 1 and not zipfile.is_zipfile(a.file):
+        raise ValueError("Plate selection requires a sliced archive")
+    points = [dict(xy=xy, samples=[]) for xy in a.xy]
+    info = inspect(a.file, a.plate, coverage=points)
+    for p in points:
+        samples = p.pop("samples")
+        zs = [0] + [s["z"] for s in samples]
+        index = next((i for i, z in enumerate(zs[1:], 1) if abs(z - a.top) < 1e-5), None)
+        if (
+            not index
+            or info["errors"]
+            or any(not math.isfinite(z) or z <= prev for prev, z in zip(zs, zs[1:]))
+        ):
+            p.update(status="unassessed", reason="Check top Z, layer schedule and parser coverage")
+            continue
+        depth = 0
+        uncertain = False
+        count = 0
+        for i in range(index, 0, -1):
+            s = samples[i - 1]
+            if s.get("unknown") or len(s["tools"]) != 1:
+                uncertain = True
+                break
+            if a.filament not in s["tools"]:
+                break
+            depth += zs[i] - zs[i - 1]
+            count += 1
+        p.update(
+            assigned_mm=round(depth, 6),
+            layers=count,
+            base_unknown=uncertain,
+            status="meets-target"
+            if depth >= a.min_mm - 1e-6
+            else ("unassessed" if uncertain else "thin-or-wrong-colour"),
+        )
+    return dict(
+        gcode_sha256=info["sha256"],
+        errors=info["errors"],
+        points=points,
+        top=a.top,
+        filament=a.filament,
+        target_mm=a.min_mm,
+        limits="Point samples of nominal bead widths and tool selections. Missing or mixed coverage stops the count. Check the actual print for opacity and the full design for narrow strokes.",
+    )

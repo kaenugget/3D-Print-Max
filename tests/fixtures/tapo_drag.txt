@@ -1,0 +1,24 @@
+        // Simulated drag delivered directly to our panel, never to another application.
+        func mouse(_ type: NSEvent.EventType,_ x: CGFloat,_ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with:type, location:NSPoint(x:x,y:465-y),
+                modifierFlags:[],timestamp:0,windowNumber:panel.windowNumber,
+                context:nil,eventNumber:1,clickCount:1,pressure:1)!
+        }
+        view.mouseDown(with:mouse(.leftMouseDown,100,100))
+        view.mouseDragged(with:mouse(.leftMouseDragged,580,370))
+        if let preview = ProcessInfo.processInfo.environment["FIXTURE_PREVIEW"] {
+            // Render the actual selection view over the same synthetic fixture in memory.
+            let bounds = view.bounds
+            let image = NSImage(size:bounds.size)
+            image.lockFocusFlipped(true)
+            Demo(frame:bounds).draw(bounds)
+            let overlay = NSImage(size:bounds.size)
+            overlay.lockFocusFlipped(true)
+            view.draw(bounds)
+            overlay.unlockFocus()
+            overlay.draw(in:bounds,from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
+            image.unlockFocus()
+            let png = NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try! png.write(to:URL(fileURLWithPath:preview))
+        }
+        view.mouseUp(with:mouse(.leftMouseUp,580,370))

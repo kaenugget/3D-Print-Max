@@ -1,0 +1,205 @@
+{
+  "model_sha256": "48bbe6bf3c5b4cafc4f155b2261fdcc44f271057209308bfe067f736c8331127",
+  "machine": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard @BBL A1",
+  "trials": [
+    {
+      "filament": "Generic PLA",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.2",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.5214,
+        15.8
+      ],
+      "nominal_roof_gap_mm": 0.2,
+      "seconds": 1448,
+      "grams": 3.15,
+      "sha256": "67d454cb068d5143e4ea687290365939d22910f7da07bba71eafe55c9ed87587"
+    },
+    {
+      "filament": "Generic PLA",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.24",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4821,
+        15.76
+      ],
+      "nominal_roof_gap_mm": 0.24,
+      "seconds": 1446,
+      "grams": 3.14,
+      "sha256": "647056849905b4791264f39f518850efb13d86e158b0bb0ed672cf25b9179558"
+    },
+    {
+      "filament": "Generic PLA",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.28",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4429,
+        15.72
+      ],
+      "nominal_roof_gap_mm": 0.28,
+      "seconds": 1449,
+      "grams": 3.14,
+      "sha256": "c49b95a5fad880a64edf40ae24ea3e9548073d883d15b177083b9a35c28852f8"
+    },
+    {
+      "filament": "Generic PETG",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.2",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.5214,
+        15.8
+      ],
+      "nominal_roof_gap_mm": 0.2,
+      "seconds": 1711,
+      "grams": 3.13,
+      "sha256": "1354a746ef55bc00b61feb3cc7fac9f06f30f65e18d8be6f00d2dbf55b971bdb"
+    },
+    {
+      "filament": "Generic PETG",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.24",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4821,
+        15.76
+      ],
+      "nominal_roof_gap_mm": 0.24,
+      "seconds": 1709,
+      "grams": 3.12,
+      "sha256": "9c7de82bf605ec403b7110263bdbc98c31c1375a35e00eddaf39a76dfa8c710c"
+    },
+    {
+      "filament": "Generic PETG",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_slim",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.28",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4429,
+        15.72
+      ],
+      "nominal_roof_gap_mm": 0.28,
+      "seconds": 1713,
+      "grams": 3.12,
+      "sha256": "8a7b3553665c2c4c5e140af1aca30dcaa392f6b3e16d0f2577d478a2fcb62548"
+    },
+    {
+      "filament": "Generic TPU",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_strong",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.2",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.5214,
+        15.8
+      ],
+      "nominal_roof_gap_mm": 0.2,
+      "seconds": 1780,
+      "grams": 3.4,
+      "sha256": "d41054b6097c438442e9924319b16b301dbd73d6e6b1bd8201c33296fedeba20"
+    },
+    {
+      "filament": "Generic TPU",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_strong",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.24",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4821,
+        15.76
+      ],
+      "nominal_roof_gap_mm": 0.24,
+      "seconds": 1785,
+      "grams": 3.4,
+      "sha256": "cdc4f9ed831a469fcddf262dddf57bc5a96d112dc6120c46dd0024542995ae42"
+    },
+    {
+      "filament": "Generic TPU",
+      "plate": "Textured PEI Plate",
+      "settings": {
+        "enable_support": "1",
+        "support_interface_top_layers": "2",
+        "support_object_xy_distance": "0.35",
+        "support_on_build_plate_only": "1",
+        "support_style": "tree_strong",
+        "support_threshold_angle": "35",
+        "support_top_z_distance": "0.28",
+        "support_type": "tree(auto)"
+      },
+      "interface_z_mm": [
+        15.4429,
+        15.72
+      ],
+      "nominal_roof_gap_mm": 0.28,
+      "seconds": 1781,
+      "grams": 3.4,
+      "sha256": "1c835baa3691b329ed8babbb41b4bd049f503b28a66a7b4579785c545007c34c"
+    }
+  ]
+}

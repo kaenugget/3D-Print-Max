@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "file": "hook-4.stl",
+      "size_mm": [
+        10.0,
+        21.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "89aa80721521f3c336721508873b442ed27528175b05483d2befc6eb950b8ddc"
+    },
+    {
+      "file": "hook-6.stl",
+      "size_mm": [
+        12.0,
+        21.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "069f377edbdf9ff1b2ad54e893c75a89120226674910053961fe6b0e5d93ce23"
+    },
+    {
+      "file": "hook-8.stl",
+      "size_mm": [
+        14.0,
+        21.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "20aead6561da54edde5e304cb18e662f20d9e327552ade410a079a050f24860b"
+    }
+  ],
+  "instructions": "Print flat and arrange separately. The open J channels have 4, 6 and 8 mm nominal gaps. Check a loose cable or sample rod. No load rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "hooks",
+    "--out",
+    "examples/workshop/hooks"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "files": [
+    {
+      "file": "rail.stl",
+      "size_mm": [
+        18.0,
+        7.0,
+        26.0
+      ],
+      "shells": 1,
+      "sha256": "1fce8d6e7afc6bf61559d727fba6145545733a55b1052cc54f2f74d6c8a0c54a"
+    },
+    {
+      "file": "jaw-15.stl",
+      "size_mm": [
+        18.0,
+        7.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "03d1e2e7a095ec189532d0111b0583bfeb6c299bb3b6772652f69726e30f31ea"
+    },
+    {
+      "file": "jaw-25.stl",
+      "size_mm": [
+        18.0,
+        7.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "d630aa349a49fb937b486ffb89e7e2c302ed55e8459517f16ca76fcd5fe4a603"
+    },
+    {
+      "file": "jaw-35.stl",
+      "size_mm": [
+        18.0,
+        7.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "427421ab1e9fa780bc5e9476407c40c03dcb9089e51c693a791c294d732708f4"
+    }
+  ],
+  "instructions": "Print standing as supplied. Arrange separately. Slide each jaw along the rail from the end. Try 0.35 mm first, then 0.25 and 0.15. Check play and binding.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "slide",
+    "--out",
+    "examples/workshop/slide"
+  ]
+}
