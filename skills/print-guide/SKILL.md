@@ -5,6 +5,12 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+For visible vertical joins, [compare placement and contour scarf](SLICING.md#hide-a-visible-seam). Carry the selected `--seam` through preparation and final preflight. Inspect the intended surface in Preview.
+
+For glow artwork, look up “glow insert depth” and “solid fine artwork”. Compare the thin surface with a separate, deeper test insert. Check the narrowest channel, every loose loop and the actual colour depth. Review how often the owner would need to swap spools during an integrated print.
+
+For a new spool or calibration request, follow [filament onboarding](ONBOARDING.md). Read the label and existing passport, choose the smallest useful mode, prepare the packet, guide each supported slicer test and collect physical results. Leave unclear settings pending.
+
 For slicer recommendations read [SLICING.md](SLICING.md). Run `printmax settings --material pla` to list trials, then `printmax settings GOAL --material PRODUCT`. Add `--model A1 --nozzle 0.4` only for matching hardware. Distinguish factory references, owner presets and proposed experiments. Never assume generic, high-flow and flexible AMS products share settings.
 
 For calibration, replacement parts or joining parts, use the [workshop](../print-edit/WORKSHOP.md). For sanding, paint, texture and bonded seams, use [finishing trials](FINISHING.md). For remaining stock, quoting, printer selection and maintenance, use the [local shop](../print-send/SHOP.md). Before recommending a dimension, use `printmax learn --feature FEATURE` for [owner observations](../print-send/LEARNING.md) and `printmax trial --summary` for measured tests. Check opacity across colours and designs, retention across fits and any changed hardware. Keep unknowns open. Treat reports as historical observations.
@@ -33,6 +39,8 @@ python3 <this skill's folder>/scripts/guide.py printer A1                 # buil
 python3 <this skill's folder>/scripts/guide.py preset list                # named groups of exact settings
 python3 <this skill's folder>/scripts/guide.py preset args NAME           # the same, as arguments for printedit.py set
 ```
+
+For colour artwork record the intended region and spool before palette matching. A pale pink render can map to white. Confirm whether the owner wants pastel pink or their loaded magenta. Preserve distinct assignments for the fill and background. Have print-send [sample the actual GUI slice](../print-send/PREFLIGHT.md#check-top-artwork-against-the-intended-spool) separately from checking opacity.
 
 ## Start with a practical test
 

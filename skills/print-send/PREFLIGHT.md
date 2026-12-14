@@ -38,6 +38,24 @@ Any layer count or schedule difference, tracked settings, observed targets or av
 
 `printmax inspect plate_1.gcode` returns commanded targets at positive XY extrusion on the first and subsequent layers for each depositing tool. It handles Bambu feature comments, M82/M83, G92, T selections and M104/M109 for a single hotend. It excludes custom warmup and purge features. Heater readings, firmware behavior and arbitrary G-code dialects are outside scope. Exit 0 means the requested checks passed, 2 requests review, and 1 indicates an unavailable result or refused operation.
 
+## Check top artwork against the intended spool
+
+Start with the requested design. Identify each region and the physical spool the owner intended before reading the automatic colour match. A baby-pink swatch may be closer to white even when the owner wants the magenta spool. If only “pink” is known, ask once whether magenta is acceptable. Never substitute white or promise a pastel result with solid magenta.
+
+For flat, face-up artwork use the actual GUI plate's bed coordinates in mm and the top Z of the visible design layer. Pick interior points in each fill, thin stroke and contrasting background using Preview or known transformed geometry. Repeat for each copy. The agent does this work. Show the owner the marked regions or describe their locations. These example coordinates and hex codes are illustrative.
+
+```sh
+printmax preflight --project coaster.3mf --gui studio.gcode.3mf --plate 1 \
+  --printer Desk --model A1 --nozzle 0.4 --job Coaster \
+  --map '0:A1:PLA:white' --map '1:A2:PLA:#FF00FF' \
+  --artwork 'pink fill:A2:#FF00FF:110:120:3.2' \
+  --artwork 'white border:A1:white:138:120:3.2' --brief
+```
+
+Each `--map` describes the observed Studio mapping. Each `--artwork` specifies the independently intended role, slot, spool colour, X, Y and top Z. Use the actual spool code. The checker looks up the depositing tool at that location and compares its slice colour and mapped slot with the request. Black and white have aliases. Unexpected colours, missing or mixed coverage and buried samples hold the job. Correct the region assignment on a copy with print-edit, reslice and rerun all points. Never omit a failed point to get a ready receipt.
+
+`--brief` condenses the local receipt. Omitted artwork is unchecked. Keep all full preflight checks and inspect the complete Preview. Up to 50 points sample nominal bead widths. They cannot establish all pixels, real spool contents or opacity. Use `coverage` separately for thickness. For face-down or side artwork inspect the corresponding layers manually and disclose any uncertainty.
+
 ## Track a single job
 
 Use the actual preflight ID instead of JOB_ID. Recover it with `printmax status --printer Desk`. Confirm the plate from fresh evidence or the user. Reuse it during troubleshooting for up to 15 minutes on the same job. Invalidate with `clear JOB_ID unknown` on any possible disturbance. Verify current printer state and the exact Studio summary again. A new job requires fresh evidence and fresh consent.
@@ -75,3 +93,11 @@ Run `printmax fit studio.gcode.3mf --plate 1 --spec fit.json`. Check magnet pock
 ## Spool exceptions
 
 Set `"manual_only": true` on an exceptional local rule. A previous successful job cannot silently reactivate it. Use `--confirm` for the current spool only after checking its condition. Never carry a temperature workaround for damp filament into a shared profile.
+
+## Recheck a multicolour plate
+
+Carry the requested wall generator into preflight with `--wall-generator arachne` or `--wall-generator classic`. After a profile switch or filament refresh, save the project again, export the actual Studio plate and rerun preflight. Compare first-layer height and line width, nozzle, normal layer height, density and pattern. Check overrides. A matching pair of Classic files still fails an explicit Arachne request.
+
+Read `changes.deposition_order` in order. Tools and unused entries use zero-based indices. Layers start at one. Map each depositing tool with `--map`. Label any unavailable source as unknown and hold. Show the first spool, each transition including repeats on one layer, and any separate pause commands. Toolpaths indicate deposition order. Only Device can confirm a firmware unload prompt.
+
+For an external spool and AMS, confirm the actual routing and who will handle each intervention before using `--confirm-native-swap`. Never add a pause just because both colours appear on one layer. Repeat `--planned-pause N` for deliberate G-code pauses. A pause on a tool-change layer needs review even if expected. Keep all existing script checks and approval steps.

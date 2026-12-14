@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "overhang.stl",
+      "size_mm": [
+        35.0,
+        40.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "65cce5f7b5b0080239831eabb55e0c6064cf91ccdaebbf8ce204818e89708b6e"
+    }
+  ],
+  "instructions": "From the shortest to tallest slab the slopes are 30, 45, 55 and 65 degrees from vertical. Disable supports.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "overhang",
+    "--out",
+    "examples/workshop/overhang"
+  ]
+}

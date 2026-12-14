@@ -16,7 +16,7 @@ class Samples(unittest.TestCase):
 
     def test_library(self):
         models = self.cli("library")["models"]
-        self.assertEqual(len(models), 11)
+        self.assertEqual(len(models), 21)
         for k in models:
             self.assertTrue(self.cli("library", k)["files"])
         self.assertIn("colour.3mf", self.cli("library", "verified-colour")["files"][-1])

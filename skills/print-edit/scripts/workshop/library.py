@@ -5,7 +5,11 @@ from core import box, add, check, cut, extrude, save, require
 
 def make(a, folder):
     parts = {}
-    if a.kind == "support":
+    from filament_samples import NOTES, sample
+    if a.kind in NOTES:
+        parts[a.kind] = sample(a.kind)
+        note = NOTES[a.kind]
+    elif a.kind == "support":
         # One vertical web, a roof and a clear bed underneath the projected ledge.
         parts["ledge"] = add(box(0, 0, 0, 8, 18, 17), box(0, 0, 16, 26, 18, 3))
         note = "Keep the tall web on the bed. Support the 18 mm cantilever. Compare release effort, scars and sag."

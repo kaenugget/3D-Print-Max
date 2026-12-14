@@ -16,8 +16,10 @@ NS_PROD = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 NS_BAMBU = "http://schemas.bambulab.com/package/2021"
 # Settings that change how a part prints or looks. Always shown, whether or not they were allowed.
 WATCH = {
-    "layer_height", "initial_layer_print_height", "wall_loops", "sparse_infill_density",
-    "sparse_infill_pattern", "top_shell_layers", "bottom_shell_layers", "enable_support",
+    "layer_height", "initial_layer_print_height", "initial_layer_line_width", "wall_loops", "sparse_infill_density",
+    "wall_generator", "support_top_z_distance", "sparse_infill_pattern", "top_shell_layers", "bottom_shell_layers", "enable_support",
+    "override_filament_scarf_seam_setting", "seam_slope_type", "filament_scarf_seam_type",
+    "seam_slope_conditional", "seam_slope_inner_walls",
     "support_type", "enable_prime_tower", "brim_type", "fuzzy_skin", "seam_position",
     "nozzle_temperature", "nozzle_temperature_initial_layer", "curr_bed_type", "filament_type",
     "filament_colour", "printer_model", "nozzle_diameter", "print_sequence", "spiral_mode",
@@ -161,7 +163,8 @@ def run_slice(path):
     cmd = [BIN, "--datadir", os.path.join(out, "datadir"), "--debug", "1", "--slice", "0",
            "--outputdir", out, "--export-3mf", "sliced.gcode.3mf", os.path.abspath(path)]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, cwd=out,
+                           env=dict(os.environ, HOME=out, CFFIXED_USER_HOME=out))
     except subprocess.TimeoutExpired:
         return False, "slicing timed out after 30 minutes", [], out
     res_path = os.path.join(out, "result.json")
@@ -434,17 +437,16 @@ def _clean_model_xml(raw_bytes, name_map=None, extruder_map=None, colors=None, s
     ET.register_namespace("", NS_CORE)
     ET.register_namespace("p", NS_PROD)
     root = ET.fromstring(raw_bytes)
-    # Remove Bambu-specific metadata tags and update Application
-    drop_meta = {"BambuStudio:3mfVersion", "Thumbnail_Middle", "Thumbnail_Small",
-                 "ProfileTitle", "ProfileDescription", "ProfileCover", "DesignerCover"}
-    for m in list(root):
-        tag = m.tag.split("}", 1)[-1]
-        if tag == "metadata":
-            mname = m.get("name", "")
-            if mname in drop_meta or mname.startswith("BambuStudio:"):
-                root.remove(m)
-            elif mname == "Application" and is_root:
+    # Keep rights notices for manual review before sharing.
+    for parent in root.iter():
+        for m in list(parent):
+            if m.tag.split("}")[-1] != "metadata":
+                continue
+            key = m.get("name", "").lower()
+            if key == "application" and parent is root and is_root:
                 m.text = "3d-print-max-generic-3mf"
+            elif not any(word in key for word in ("license", "copyright", "attribution")):
+                parent.remove(m)
 
     res = next((c for c in root if c.tag.split("}", 1)[-1] == "resources"), None)
     colors_applied = 0
@@ -453,7 +455,7 @@ def _clean_model_xml(raw_bytes, name_map=None, extruder_map=None, colors=None, s
 
     if res is not None:
         # Remove any existing Bambu-only attributes on objects/triangles and apply names/colors
-        existing_ids = set()
+        existing_ids = {int(r.get("id")) for r in res if r.get("id","").isdigit()}
         mesh_objects = []
         for obj in res:
             if obj.tag.split("}", 1)[-1] != "object":
@@ -481,13 +483,14 @@ def _clean_model_xml(raw_bytes, name_map=None, extruder_map=None, colors=None, s
 
         # Inject standard 3MF <basematerials> when colors are requested and this file holds meshes
         norm_colors = [_norm_hex_color(c) for c in (colors or [])]
-        if mesh_objects and extruder_map and any(norm_colors):
+        used = {str(extruder_map.get(obj.get("id"), "1")) for obj in mesh_objects} if extruder_map else set()
+        if used and any(norm_colors) and not any(obj.get("pid") for obj in mesh_objects):
             bm_id = str(max(existing_ids or {0}) + 1)
             bm_el = ET.Element(f"{{{NS_CORE}}}basematerials", {"id": bm_id})
             valid_slots = {}
             pidx = 0
             for slot_idx, col in enumerate(norm_colors, 1):
-                if col:
+                if col and str(slot_idx) in used:
                     ET.SubElement(bm_el, f"{{{NS_CORE}}}base", {"name": f"Color {slot_idx}", "displaycolor": col})
                     valid_slots[str(slot_idx)] = str(pidx)
                     pidx += 1
@@ -589,8 +592,8 @@ def cmd_export_generic(args):
 
             main_xml, n1, c1, p1 = _clean_model_xml(
                 zin.read("3D/3dmodel.model"),
-                name_map=obj_names,
-                extruder_map=obj_extruders,
+                name_map=obj_names if has_prod else {**obj_names, **part_names},
+                extruder_map=obj_extruders if has_prod else {**obj_extruders, **part_extruders},
                 colors=colors,
                 strip_paint=not args.keep_paint,
                 is_root=True,
@@ -789,6 +792,8 @@ def cmd_repair(args):
     """Repair common mesh defects and orientation issues via headless Blender, writing a new file."""
     if os.path.abspath(args.src) == os.path.abspath(args.dst):
         sys.exit("refusing to overwrite the input file; choose a different output path")
+    if os.path.lexists(args.dst):
+        sys.exit("choose a new output file for a repair")
     extra = [args.src, args.dst, "--nozzle", str(args.nozzle), "--overhang", str(args.overhang),
              "--max-hole-sides", str(args.max_hole_sides)]
     if args.part:

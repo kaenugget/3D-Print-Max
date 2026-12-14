@@ -240,6 +240,70 @@ class Max(unittest.TestCase):
                 )
         self.assertEqual(self.call(*self.before, rc=2)["differences"], ["overrides"])
 
+    def test_artwork_intent_and_brief(self):
+        ok = self.call(*self.before, "--artwork", "logo:A1:#000000:0:5:0.4", "--brief")
+        self.assertEqual(ok["artwork"][0]["status"], "match")
+        self.assertEqual(ok["studio"]["grams"], 2.29)
+        self.call("clear", ok["job"]["id"], "clear")
+        for point in ["logo:A1:black:3:5:0.4", "logo:A1:black:0:5:0.2", "logo:A1:black:0:5:1"]:
+            hold = self.call(*self.before, "--artwork", point, rc=2)
+            self.assertIn("artwork-unassessed", hold["issues"])
+            self.assertFalse(hold["job"]["plate_confirmation_current"])
+        self.assertEqual(self.call(*self.before, "--brief")["artwork"], "unchecked")
+        self.call(*self.before, "--artwork", "logo:A1:black:nan:2:3", rc=1)
+
+    def test_two_active_spools_swapped_regions_and_mixed_beads(self):
+        gcode = (plate().replace("#000000", "#FFFFFF;#FF00FF")
+                 .replace("G0 X0", "T0\nG0 X0").replace("G0 X5", "T1\nG0 X5"))
+        args = [*self.before[:-1], "0:A1:PLA:white:" + BLACK, "--map", "1:A2:PLA:#FF00FF:" + BLACK]
+        for data, x, expected in [(gcode, 5, "match"), (gcode, 0, "mismatch"),
+                                  (gcode.replace("X5", "X0"), 0, "unassessed")]:
+            self.gui.write_text(data)
+            self.cli.write_text(data)
+            # This fixture has one temperature profile, so other preflight checks still hold.
+            result = self.call(*args, "--artwork", f"petal:A2:#ff00ff:{x}:5:0.4", rc=2)
+            self.assertEqual(result["artwork"][0]["status"], expected)
+
+    def test_magenta_fill_printed_white(self):
+        for path in [self.gui, self.cli]:
+            path.write_text(plate().replace("#000000", "#FFFFFF"))
+        args = [*self.before[:-1], "0:A1:PLA:white:" + BLACK]
+        hold = self.call(*args, "--artwork", "pink fill:A2:#FF00FF:0:5:0.4",
+                         "--artwork", "border:A1:white:5:5:0.4", "--brief", rc=2)
+        fill, border = hold["artwork"]
+        self.assertEqual(fill["observed"]["slice_colour"], "#FFFFFF")
+        self.assertEqual(fill["status"], "mismatch")
+        self.assertEqual(border["status"], "match")
+        self.assertEqual(hold["job"]["state"], "hold")
+        self.assertIn("artwork-mismatch", hold["issues"])
+
+    def test_wall_generator_reversion(self):
+        for wall in ("arachne", "classic"):
+            self.settings["wall_generator"] = wall
+            self.store()
+            for path in (self.gui, self.cli):
+                path.write_text(plate() + f"; wall_generator = {wall}\n")
+            result = self.call(*self.before, "--wall-generator", "arachne", rc=0 if wall == "arachne" else 2)
+            if wall == "arachne":
+                job = result["job"]["id"]
+                self.call("clear", job, "clear")
+            else:
+                self.assertIn("wall-generator-unverified", result["issues"])
+                self.call("reserve", job, "--gui", self.gui, "--idle", "--go",
+                          "--leveling", "on", "--flow-cal", "auto", "--bed-temp", "60", rc=1)
+
+    def test_same_layer_swap(self):
+        self.settings["filament_settings_id"] = [BLACK] * 5
+        self.store()
+        for path in (self.gui, self.cli):
+            path.write_text(plate(1).replace("G0 X5", "T1\n; FEATURE: Bridge\nM400 U1\nG0 X5"))
+        r = self.call(*self.before[:-1], "0:external:PLA:black", "--map", "1:A1:PLA:black", rc=2)
+        self.assertIn("mixed-external-feeds-review", r["issues"])
+        self.assertIn("possible-duplicate-pause", r["issues"])
+        self.assertEqual(r["changes"]["bridges"], [1])
+        self.assertEqual(r["changes"]["deposition_order"][1]["from_slot"], "external")
+        self.assertEqual(r["settings_review"]["unused_project_entries"], [2, 3, 4])
+
     def test_send(self):
         job = self.call(*self.before)["job"]["id"]
         reserve = [

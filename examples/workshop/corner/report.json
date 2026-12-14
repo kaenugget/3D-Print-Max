@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "corner.stl",
+      "size_mm": [
+        25.0,
+        25.0,
+        12.0
+      ],
+      "shells": 1,
+      "sha256": "55dc4aa04279d9f89fbb8e3e35e8d91678a5296fb488d672c510746d0eb52990"
+    }
+  ],
+  "instructions": "Inspect outside corners and seam under side light. Use the slicer pressure advance routine for numeric calibration.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "corner",
+    "--out",
+    "examples/workshop/corner"
+  ]
+}

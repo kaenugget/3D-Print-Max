@@ -1,4 +1,4 @@
-"""Capture the selected macOS Tapo Live View only. No camera login or network requests."""
+"""Capture the selected macOS camera view only. No camera login or network requests."""
 
 import json
 from pathlib import Path
@@ -9,10 +9,10 @@ SWIFT = Path("/usr/bin/swift")
 HELPER = Path(__file__).with_suffix(".swift")
 
 
-def invoke(action, argument=None):
+def invoke(action, argument=None, *, studio=False):
     if sys.platform != "darwin" or not SWIFT.is_file():
-        raise RuntimeError("Tapo window capture requires macOS 14+ and Swift.")
-    cmd = [SWIFT, HELPER, action]
+        raise RuntimeError("Camera window capture requires macOS 14+ and Swift.")
+    cmd = [SWIFT, HELPER, *(["--studio"] if studio else []), action]
     if argument is not None:
         cmd.append(json.dumps(argument, separators=(",", ":")))
     try:
@@ -23,25 +23,25 @@ def invoke(action, argument=None):
             timeout=90 if action == "bind" and argument is None else 15,
         )
     except subprocess.TimeoutExpired:
-        raise RuntimeError("Tapo window selection or capture timed out.") from None
+        raise RuntimeError("Camera window selection or capture timed out.") from None
     if result.returncode:
         lines = result.stderr.decode("utf-8", "replace").splitlines()
         message = next((s.removeprefix("PrintMax: ") for s in lines if s.startswith("PrintMax: ")), None)
         raise RuntimeError(message or "Check macOS Screen Recording access and Swift command line tools.")
     if action == "photo":
         if not result.stdout.startswith(b"\xff\xd8") or not result.stdout.endswith(b"\xff\xd9"):
-            raise RuntimeError("No complete Tapo frame returned.")
+            raise RuntimeError("No complete camera frame returned.")
         return result.stdout
     return json.loads(result.stdout)
 
 
-def bind(crop):
+def bind(crop, *, studio=False):
     values = None
     if crop is not None:
         values = [int(v) for v in crop.split(",")]
         if len(values) != 4 or min(values) < 0:
             raise ValueError("Use X,Y,WIDTH,HEIGHT in window points.")
-    return invoke("bind", values)
+    return invoke("bind", values, studio=studio)
 
 
 def read_clock(photo):

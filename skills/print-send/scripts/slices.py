@@ -8,7 +8,14 @@ import zipfile
 import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 
+SEAMS = {
+    "aligned": {"seam_position": "aligned", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "none"},
+    "back": {"seam_position": "back", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "none"},
+    "scarf": {"seam_position": "aligned", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "external"},
+}
 SETTINGS = (
+    "seam_position", "override_filament_scarf_seam_setting", "seam_slope_type",
+    "filament_scarf_seam_type", "seam_slope_conditional", "seam_slope_inner_walls",
     "printer_settings_id",
     "print_settings_id",
     "filament_settings_id",
@@ -19,10 +26,16 @@ SETTINGS = (
     "nozzle_diameter",
     "layer_height",
     "initial_layer_print_height",
+    "initial_layer_line_width",
     "brim_type",
     "brim_width",
     "sparse_infill_density",
     "wall_loops",
+    "wall_generator",
+    "sparse_infill_pattern",
+    "enable_support",
+    "support_type",
+    "support_top_z_distance",
     "curr_bed_type",
 )
 PARAM = re.compile(r"([A-Z])([-+]?(?:\d+(?:\.\d*)?|\.\d+))")
@@ -106,6 +119,9 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
     feature = ""
     x = y = width = target = z = None
     absolute, relative_e, e, tool = True, None, 0, 0
+    pauses, changes, bridges = [], [], set()
+    ramps, ramp_z, rising = set(), None, 0
+    first_tool = previous_tool = None
     heights = []
     layer_probes = []
     obj = None
@@ -124,8 +140,10 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                 text = line[1:].strip()
                 if text == "CHANGE_LAYER":
                     count += 1
+                    ramp_z, rising = None, 0
                     z = None
                 elif text.startswith("FEATURE:"):
+                    ramp_z, rising = None, 0
                     feature = text.split(":", 1)[1].strip()
                 elif text.startswith("Z_HEIGHT:"):
                     z = float(text.split(":")[1])
@@ -176,6 +194,9 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
             op = command.split()[0]
             if op.startswith("N") and op[1:].isdigit():
                 errors.add("line-numbered-code")
+            if count and (op in ("M0", "M1", "M600") or
+                          (op == "M400" and re.search(r"\bU1(?:\.0+)?(?:\s|$)", command))):
+                pauses.append(dict(layer=count, command=op))
             if op == "G28":
                 x = y = None
             if op in ("M104", "M109"):
@@ -211,6 +232,21 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                     continue
                 if not count or feature in ("Custom", "Prime tower", "Purge"):
                     continue
+                # A ramp is supporting evidence only. Vase and other variable-Z paths can also rise.
+                if feature == "Outer wall" and absolute and "Z" in args:
+                    rising = rising + 1 if ramp_z is not None and args["Z"] > ramp_z else 0
+                    ramp_z = args["Z"]
+                    if rising >= 2:
+                        ramps.add(count)
+                else:
+                    ramp_z, rising = None, 0
+                if "bridge" in feature.lower():
+                    bridges.add(count)
+                if previous_tool is not None and previous_tool != tool:
+                    changes.append(dict(layer=count, previous=previous_tool, tool=tool))
+                if first_tool is None:
+                    first_tool = dict(layer=count, tool=tool)
+                previous_tool = tool
                 active = targets.setdefault(str(tool), [set(), set()])
                 if not feature or relative_e is None or target is None or target <= 0:
                     errors.add("unknown-deposition-state")
@@ -271,6 +307,11 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
         errors=sorted(errors),
         targets={k: list(map(sorted, v)) for k, v in targets.items()},
         probes=list(map(measure, probes)),
+        first_tool=first_tool,
+        pause_commands=pauses,
+        tool_changes=changes,
+        bridge_layers=sorted(bridges),
+        rising_outer_wall_layers=sorted(ramps),
     )
 
 
@@ -285,7 +326,7 @@ def compare(a, b):
     for key in SETTINGS:
         if a["settings"].get(key) != b["settings"].get(key):
             differences.append(key)
-    for key in ("layer_schedule", "overrides", "targets"):
+    for key in ("layer_schedule", "overrides", "targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers"):
         if a[key] is None or b[key] is None:
             unknown.append(key)
         elif a[key] != b[key]:
@@ -354,3 +395,59 @@ def coverage_depth(a):
         target_mm=a.min_mm,
         limits="Point samples of nominal bead widths and tool selections. Missing or mixed coverage stops the count. Check the actual print for opacity and the full design for narrow strokes.",
     )
+
+
+def review_settings(project, info, wall=None, overrides=None, seam=None):
+    """Compare intent, project and emitted settings. Tool numbers are zero-based."""
+    actual = info["settings"]
+    issues = []
+    for key, value in SEAMS.get(seam, {}).items():
+        if project.get(key) != value or actual.get(key) != [value]:
+            issues.append("seam-unverified-" + key)
+        for rows in (overrides, info.get("overrides")):
+            if any(r[2] == key and r[3] != value for r in rows or []):
+                issues.append("seam-override-" + key)
+    if seam == "scarf" and not info.get("rising_outer_wall_layers"):
+        issues.append("scarf-ramp-unverified")
+    wall = wall or project.get("wall_generator")
+    if wall:
+        if project.get("wall_generator") != wall or actual.get("wall_generator") != [wall]:
+            issues.append("wall-generator-unverified")
+        for rows in (overrides, info.get("overrides")):
+            if any(r[2] == "wall_generator" and r[3] != wall for r in rows or []):
+                issues.append("wall-generator-override")
+    for key in ("initial_layer_line_width", "initial_layer_print_height", "layer_height",
+                "nozzle_diameter", "sparse_infill_density", "sparse_infill_pattern",
+                "printer_settings_id", "filament_settings_id", "filament_colour"):
+        value = project.get(key)
+        if value is not None and actual.get(key) != [str(v) for v in (value if isinstance(value, list) else [value])]:
+            issues.append("project-" + key)
+    if actual.get("sparse_infill_density") and float(actual["sparse_infill_density"][0].rstrip("%")) == 100:
+        if actual.get("sparse_infill_pattern") in (None, ["cubic"]):
+            issues.append("solid-infill-pattern-review")
+    used = sorted(map(int, info["targets"]))
+    count = len(actual.get("filament_settings_id", []))
+    if any(t >= count for t in used):
+        issues.append("missing-filament-entry")
+    return dict(issues=sorted(set(issues)), requested_wall=wall, requested_seam=seam, used_tools=used,
+                unused_project_entries=[i for i in range(len(project.get("filament_settings_id", []))) if i not in used],
+                unused_entries=[i for i in range(count) if i not in used],
+                project_settings={k: project.get(k) for k in SETTINGS if k in project},
+                emitted=actual)
+
+
+def sequence(info, routes):
+    steps = []
+    for event in ([info["first_tool"]] if info["first_tool"] else []) + info["tool_changes"]:
+        step = dict(event, slot=routes.get(str(event["tool"]), {}).get("slot", "unknown"))
+        if "previous" in step:
+            step["from_slot"] = routes.get(str(event["previous"]), {}).get("slot", "unknown")
+        steps.append(step)
+    duplicates = sorted({p["layer"] for p in info["pause_commands"]} &
+                        {c["layer"] for c in info["tool_changes"]})
+    external = {"external", "ext", "spool"}
+    mixed = [e["layer"] for e in steps if "from_slot" in e and
+             (e["from_slot"].lower() in external) != (e["slot"].lower() in external)]
+    return dict(deposition_order=steps, pauses=info["pause_commands"],
+                possible_manual_transitions=mixed,
+                possible_duplicate_layers=duplicates, bridges=info["bridge_layers"])

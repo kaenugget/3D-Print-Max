@@ -58,3 +58,17 @@ These are Print Max trial suggestions. Values below are examples with a 0.4 mm n
 > Compare this white logo on a black base with my prior opacity tests. Show me the thinnest artwork in Preview and make a swatch using the same colour order.
 
 Keep one variable different between samples. Record the cooled result with [review](../print-send/LEARNING.md), including failures. Keep checks of physical performance separate from slicer estimates.
+
+## Hide a visible seam
+
+For a cylinder or sleeve with no hidden edge, compare an aligned seam with a contour scarf. Keep the spool, orientation, speed and layer height fixed. For a box, rotate the presentation face toward the front and try a rear seam or paint the seam into an inconspicuous corner. Keep joins away from text, sealing faces and sliding fits.
+
+```sh
+./printmax settings seam --material pla
+./printmax prepare sleeve.stl --material pla --upright --seam aligned --out baseline
+./printmax prepare sleeve.stl --material pla --upright --seam scarf --out scarf
+```
+
+Omit `--seam` to leave profile behaviour alone. Explicit `aligned` and `back` trials disable scarf. The `scarf` trial requests aligned placement with Studio's Contour option and overrides the filament scarf type. It leaves conditional placement and inner-wall options to Studio. See [Bambu Studio's setting definitions](https://github.com/bambulab/BambuStudio/blob/master/src/libslic3r/PrintConfig.cpp).
+
+For a supplied project, pass the same `--seam` with `--final` or at preflight to check the policy. A scarf trial requires rising outer-wall paths. The scanner looks for three successive positive extrusion moves with increasing absolute Z in an Outer wall feature. Other rising paths can look similar. A positive result anywhere on the plate cannot prove placement on a particular part. Inspect the join in Preview. Compare the cooled samples under side light for a raised ridge, pit or wider glossy patch. Check dimensions again before using it on mating parts.

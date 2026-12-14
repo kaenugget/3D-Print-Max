@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "ironing.stl",
+      "size_mm": [
+        32.0,
+        24.0,
+        3.0
+      ],
+      "shells": 1,
+      "sha256": "d8c83bf0a11b99cd4b93f73b146ac055a77ffc8ad5100b1c8d0d3914eeff0b0d"
+    }
+  ],
+  "instructions": "Compare ironing off and on over the stepped top and rim. Hold flow ratio constant.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "ironing",
+    "--out",
+    "examples/workshop/ironing"
+  ]
+}

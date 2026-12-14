@@ -2,9 +2,45 @@
 
 Four AI skills and a local CLI for designing parts, testing fit, checking slicer output and reviewing real prints. Start with a small experiment before spending a full plate of filament.
 
-[Download the beta](https://github.com/kaenugget/3d-print-max/releases/tag/v0.5.0-beta.1) · [Browse 11 model kits](MODELS.md) · [Share a print trial](CONTRIBUTING.md)
+[Download the beta](https://github.com/kaenugget/3d-print-max/releases/tag/v0.5.0-beta.1) · [Browse 21 model kits](MODELS.md) · [Share a print trial](CONTRIBUTING.md)
 
 ![Support, sliding fit, cable hook and snap-fit samples rendered in Blender](examples/workshop/samples.png)
+
+## Prepare a model in the current checkout
+
+With Blender, uv and Bambu Studio installed, choose a new output folder for each run.
+
+```sh
+./printmax prepare examples/workshop/bridge/bridge.stl --material pla --upright --supports off --out bridge-review
+./printmax prepare project.3mf --final plate.gcode.3mf --wall-generator arachne --share --out project-review
+./printmax pieces insert.stl --out insert-map
+```
+
+For STL or OBJ, the first command checks the mesh and can correct a single closed inverted shell in a copy. Omit `--upright` to rank six orientations. Automatic support trials compare normal and tree on projected overhangs above 1 mm². Each successful A1 0.4 mm textured PEI trial reopens in Studio and slices again. The recommendation favours lower estimated mass. Check strength, finish and removal yourself. Add `--printer Desk --slot A1 --colour black` to look up owner preferences. Factory reference projects use a placeholder colour. Select the real spool and preset before the final slice.
+
+For 3MF, the working copy retains project settings. Use a Studio plate export from the same job and select `--plate N` for multiple plates. A missing final export puts the job on hold. `--share` also creates a generic model. Check its part names, colour assignments and attribution before distributing it. Keep the original, job report and printer profiles private.
+
+Read `review.json` and open the indicated project. The separate `pieces.svg` map shows numbered surfaces and bounds. A hold returns exit code 2. Review status never authorizes a send. Follow [final preflight](skills/print-send/PREFLIGHT.md) after any preset or mapping change.
+
+For curved walls, [compare aligned and scarf seams](skills/print-guide/SLICING.md#hide-a-visible-seam) with `./printmax settings seam --material pla`.
+
+## Onboard a spool in the current checkout
+
+[Choose a calibration mode](skills/print-guide/ONBOARDING.md), prepare a private test folder and revisit measured results. For example, substitute the details for your roll and printer.
+
+```sh
+./printmax onboard --spool roll-01 --brand Example --material petg --colour black \
+  --printer Desk --model A1 --nozzle 0.4 --slot A1 --mode standard --out roll-tests
+./printmax filament show roll-01
+```
+
+Use `./printmax check model.stl` to inspect a model or `./printmax repair model.stl corrected.stl --fix-normals` for a confirmed winding problem. Inspect the new mesh in Studio. Preserve intentional cavities and check fit again. These commands use headless Blender.
+
+For monitoring, start with the Bambu Studio Device view. Use `./printmax watch preference studio` or `./printmax watch preference tapo` to remember a choice locally.
+
+## Check the colours before sending
+
+In this checkout, ask “Prepare my coasters with magenta petals from A2 and a white border from A1. Show me the plate before sending.” The agent can [check selected points in the sliced top artwork](skills/print-send/PREFLIGHT.md#check-top-artwork-against-the-intended-spool) and summarize spool assignments, grams and time with `preflight --brief`. A white toolpath where magenta was requested puts the job on hold. Confirm the physical spools and the full Preview before giving the go.
 
 ## Try it without a printer
 
@@ -35,7 +71,7 @@ The [planning guide](skills/print-guide/PLANNING.md) walks through real commands
 
 ## Choose a material and process
 
-Try the [slicer guide](skills/print-guide/SLICING.md) for 18 print goals and nine PLA, PETG and TPU profiles. Start offline or add a Bambu model and 0.4 mm nozzle for local factory settings. These commands only read settings.
+Try the [slicer guide](skills/print-guide/SLICING.md) for 19 print goals and nine PLA, PETG and TPU profiles. Start offline or add a Bambu model and 0.4 mm nozzle for local factory settings. These commands only read settings.
 
 ```sh
 ./printmax settings --material pla
@@ -47,7 +83,7 @@ Try the [slicer guide](skills/print-guide/SLICING.md) for 18 print goals and nin
 
 [Review a cooled part](skills/print-send/LEARNING.md) with `./printmax review JOB_ID`. Find observations with `./printmax learn --feature magnet`. Preflight now brings up earlier failures on this printer. An unanswered fit check stays open even after a successful print.
 
-[Monitor a print](skills/print-watch/SKILL.md) through an existing Tapo Live View on macOS. `./printmax watch observe` records Device evidence and suggests the next inspection time. The separate camera timer still defaults to 30 seconds. The mesh checker now flags nested cavities for review before any automatic repair.
+[Monitor a print](skills/print-watch/SKILL.md) through the playing Bambu Studio Device camera (`./printmax watch start --studio`) or Tapo Live View (`--tapo`) on macOS. Select just the video and leave that view open. `./printmax watch observe` records Device evidence and suggests the next inspection time. The separate camera timer still defaults to 30 seconds. The mesh checker now flags nested cavities for review before any automatic repair.
 
 ## Try the workshop
 
@@ -73,7 +109,7 @@ See the [workshop guide](skills/print-edit/WORKSHOP.md) for commands, dimensions
 
 For CLI use, unpack the folder, open a terminal there and run `python3 printmax --help`. For an agent, install the four folders from `skills/` side by side in its skill directory. If `printmax` is absent from PATH use `python3 skills/print-send/scripts/printmax.py`. The package contains no account or printer settings.
 
-Keep the four skill folders together. On macOS, run `./printmax` from this folder with Python 3. The standalone planner and gauge generator also run directly with Python 3 and the standard library. Budgeting needs the bundled slice reader and a Bambu Studio sliced plate. The workshop uses uv and a pinned Python 3.11 environment downloaded on first use. The original print-edit diagnostics and project repairs use Blender. Studio controls and Tapo app capture use macOS. No command above operates a printer.
+Keep the four skill folders together. On macOS, run `./printmax` from this folder with Python 3. The standalone planner and gauge generator also run directly with Python 3 and the standard library. Budgeting needs the bundled slice reader and a Bambu Studio sliced plate. The workshop uses uv and a pinned Python 3.11 environment downloaded on first use. The original print-edit diagnostics and project repairs use Blender. Studio controls and camera window capture use macOS. No command above operates a printer.
 
 | When | Skill | Evidence |
 |---|---|---|

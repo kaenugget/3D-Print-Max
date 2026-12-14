@@ -8,6 +8,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 EX = ROOT / "examples/workshop"
 MODELS = {
+    "first-layer": "Single-layer adhesion square",
+    "flow-tile": "Flat top extrusion check",
+    "stringing": "Two-post travel and stringing test",
+    "bridge": "5–20 mm bridge ladder",
+    "overhang": "Four slopes from 30 to 65 degrees from vertical",
+    "texture": "Vertical texture comparison",
+    "ironing": "Stepped finish tile",
+    "flex": "Flexible recovery strip",
+    "swatch": "Five-step translucency card",
+    "corner": "Corner consistency check",
     "support": "Overhang ledge for support release and sag",
     "slide": "Dovetail rail with three sliding fits",
     "hooks": "Open J hooks for loose cable routing",

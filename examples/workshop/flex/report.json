@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "flex.stl",
+      "size_mm": [
+        65.0,
+        12.0,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "aa1d44c0903cdc026880da6c7f42639990682231c592cc45f809b2f7b87ca12b"
+    }
+  ],
+  "instructions": "Bend the strip gently over the same radius after cooling. Compare recovery, varying only wall count or infill.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "flex",
+    "--out",
+    "examples/workshop/flex"
+  ]
+}

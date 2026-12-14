@@ -97,6 +97,25 @@ fi
             PRINTMAX_CAMERA_URL="rtsp://user:SECRET@simulation.invalid/video",
         )
 
+    def test_pending_swap_survives_timeout(self):
+        start = self.cli("watch", "start", "--manual")
+        key = start["id"]
+        args = ["watch", "observe", key, "--state", "paused", "--layer", "1", "--source", "dialog"]
+        self.assertTrue(self.cli(*args, "--swap", "external to AMS")["alert"])
+        state = Path(start["directory"]) / "state.json"
+        data = json.loads(state.read_text())
+        data["last_observation"]["paused_at"] -= 3601
+        state.write_text(json.dumps(data))
+        self.assertEqual(self.cli(*args)["reason"], "pause-timeout")
+        self.cli("watch", "continue", key, rc=2)
+        resumed = self.cli("watch", "continue", key, "--same-job")
+        self.assertEqual(resumed["last_observation"]["pending_action"]["instruction"], "external to AMS")
+        self.assertEqual(self.cli(*args)["reason"], "native-swap")
+        self.assertEqual(self.cli("watch", "observe", key, "--state", "warning")["reason"], "inspect-dialog")
+        self.assertIsNone(self.cli("watch", "observe", key, "--state", "printing")["pending_action"])
+        self.cli("watch", "finish", key)
+        self.cli("watch", "continue", key, "--same-job", rc=1)
+
     def test_independent_timer(self):
         self.simulate()
         slow = os.getenv("PRINTMAX_REAL_INTERVAL") == "1"
@@ -124,7 +143,7 @@ fi
         self.cli("watch", "check", self.job, rc=1)
 
     def test_observe_photos_and_finish(self):
-        key = self.cli("watch", "start", "--checks-only")["id"]
+        key = self.cli("watch", "start", "--manual")["id"]
         frame = self.cli("watch", "check", key, "--image", self.image)
         args = [
             "watch",
@@ -149,7 +168,7 @@ fi
         self.assertEqual(json.loads((self.home / "jobs.json").read_text())[0]["state"], "active")
 
     def test_camera_only_images(self):
-        key = self.cli("watch", "start")["id"]
+        key = self.cli("watch", "start", "--manual")["id"]
         a = self.cli("watch", "check", key, "--image", self.image)
         self.assertFalse(a["timer_running"])
         png = self.home / "other.png"
@@ -183,7 +202,7 @@ fi
         self.assertEqual(movie.stat().st_mtime_ns, unchanged)
 
     def test_failed_image_and_retry(self):
-        key = self.cli("watch", "start", "--checks-only")["id"]
+        key = self.cli("watch", "start", "--manual")["id"]
         self.cli("watch", "check", key, "--image", self.home / "jobs.json", rc=1)
         png = self.home / "frame.png"
         self.picture("red", png)

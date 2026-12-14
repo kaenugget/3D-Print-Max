@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import secrets
 import shutil
 import subprocess
@@ -21,6 +22,8 @@ import slices
 import lessons
 import studio_files
 import workbench
+import onboarding
+import prepare
 import trials
 import estimates
 import shop
@@ -70,11 +73,50 @@ def checksum(path):
     return digest.hexdigest()
 
 
+def artwork_points(entries):
+    if len(entries) > 50:
+        raise ValueError("Use at most 50 artwork points")
+    points = []
+    for entry in entries:
+        role, slot, shade, x, y, z = (field.strip() for field in entry.split(":"))
+        xy, top = [float(x), float(y)], float(z)
+        if not (role and slot and re.fullmatch(r"#[0-9A-Fa-f]{6}|black|white", shade.lower())
+                and all(math.isfinite(n) for n in xy) and 0 < top <= 5000):
+            raise ValueError("Use Role:Slot:#RRGGBB:X:Y:TopZ with finite bed coordinates")
+        points.append(dict(role=role, expected_slot=slot, expected_colour=profiles.colour(shade),
+                           xy=xy, top=top, samples=[]))
+    return points
+
+
+def check_artwork(points, gui, routes, issues):
+    for point in points:
+        samples = point.pop("samples")
+        heights = [0] + [s["z"] for s in samples]
+        hits = [s for s in samples if abs(s["z"] - point["top"]) < 1e-5]
+        point["status"] = "unassessed"
+        if (not gui["errors"] and len(hits) == 1 and len(hits[0]["tools"]) == 1
+                and all(math.isfinite(z) and z > prev for prev, z in zip(heights, heights[1:]))
+                and not any(s.get("unknown") or (s["z"] > hits[0]["z"] and s["tools"])
+                            for s in samples if s["z"] >= hits[0]["z"])):
+            # coverage uses one-based filament numbers while --map uses zero-based tools.
+            tool = str(next(iter(hits[0]["tools"])) - 1)
+            route = routes.get(tool)
+            point.update(tool=tool, observed=route)
+            if route and route["slice_colour"]:
+                match = (point["expected_slot"] == route["slot"]
+                         and point["expected_colour"] == route["colour"]
+                         and point["expected_colour"] == profiles.colour(route["slice_colour"]))
+                point["status"] = "match" if match else "mismatch"
+        if point["status"] != "match":
+            issues.append("artwork-" + point["status"])
+
+
 def preflight(a, catalog):
     project_sha = checksum(a.project)
     audit = catalog.audit(a.project)
     gui_sha = checksum(a.gui)
-    gui = slices.inspect(a.gui, a.plate)
+    points = artwork_points(a.artwork)
+    gui = slices.inspect(a.gui, a.plate, coverage=points)
     settings = gui["settings"]
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
@@ -106,6 +148,11 @@ def preflight(a, catalog):
             issues.append("project-" + k)
     if project.get("printer_settings_id") != machine(a):
         issues.append("project-machine")
+    report["settings_review"] = slices.review_settings(project, gui, a.wall_generator, report["project_overrides"], a.seam)
+    issues.extend(report["settings_review"]["issues"])
+    if sorted(a.planned_pause) != sorted(p["layer"] for p in gui["pause_commands"]):
+        issues.append("pause-plan-mismatch")
+    routes = {}
     mappings = {}
     for arg in a.mapping:
         tool, slot, material, shade, *preset = arg.split(":", 4)
@@ -116,6 +163,8 @@ def preflight(a, catalog):
             or tool not in gui["targets"]
         ):
             raise ValueError("Provide one mapping per depositing tool")
+        routes[tool] = dict(slot=slot, material=material, colour=profiles.colour(shade),
+                            slice_colour=profiles.at(settings.get("filament_colour"), int(tool)))
         result = catalog.choose(a.printer, machine(a), material, shade, slot, preset[0] if preset else None)
         report.setdefault("profiles", {})[tool] = result
         choice = result["selected"]
@@ -140,6 +189,14 @@ def preflight(a, catalog):
             for actual, expected in zip(gui["targets"][tool], choice["temperatures"])
         ):
             issues.append("deposition-temperature")
+    external = [t for t, r in routes.items() if r["slot"].lower() in ("external", "ext", "spool")]
+    if external and len(routes) > 1 and not a.confirm_native_swap:
+        issues.append("mixed-external-feeds-review")
+    report["changes"] = slices.sequence(gui, routes)
+    if report["changes"]["possible_duplicate_layers"]:
+        issues.append("possible-duplicate-pause")
+    if any(route["slot"].lower() in ("unknown", "unavailable", "?") for route in routes.values()):
+        issues.append("source-unverified")
     if not gui["targets"] or set(mappings) != set(gui["targets"]):
         issues.append("unmapped-tools")
     if len({m["key"][-1] for m in mappings.values() if m}) < sum(bool(m) for m in mappings.values()):
@@ -148,6 +205,9 @@ def preflight(a, catalog):
         issues.append("changed-export")
     if checksum(a.project) != project_sha:
         issues.append("changed-project")
+    check_artwork(points, gui, routes, issues)
+    report["artwork"] = points
+    report["routes"] = routes
     report["issues"] = sorted(set(issues))
     report["mappings"] = [mappings[k] for k in sorted(mappings, key=int) if mappings[k]]
     return report
@@ -203,7 +263,8 @@ def update(a, report=None):
         if report is not None:
             gui = report["gui"]
             key = profiles.fingerprint(
-                [a.printer, a.job, a.plate, gui["sha256"], report["project_sha"], report["mappings"]]
+                [a.printer, a.job, a.plate, gui["sha256"], report["project_sha"], report["mappings"],
+                 report["routes"], report["artwork"]]
             )
             job = next((j for j in reversed(history) if j["printer"] == a.printer), None)
             if job and job["state"] in ("reserved", "active"):
@@ -221,6 +282,7 @@ def update(a, report=None):
                 issues=report["issues"],
                 unassessed=report["unassessed"],
                 mappings=report["mappings"],
+                artwork=report["artwork"], routes=report["routes"],
                 plate=a.plate,
                 sha=gui["sha256"],
                 project=str(Path(a.project).resolve()),
@@ -316,10 +378,11 @@ def update(a, report=None):
 
 WORKSHOP = Path(__file__).resolve().parents[2] / "print-edit/scripts/workshop"
 DESIGN = {
-    "sample": "Generate an original support ledge, dovetail slide or J hooks",
+    "sample": "Generate calibration samples, support ledges, slides or hooks",
     "calibrate": "Generate colour, fit, thread and snap test pieces",
     "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
     "trace": "Rebuild a flat part from a calibrated silhouette",
+    "pieces": "Map disconnected mesh pieces in a top view",
     "analyze": "Locate functional risks in a mesh",
     "layout": "Orient and pack models onto printable plates",
 }
@@ -352,6 +415,13 @@ def parser():
             p.add_argument("file")
         if verb == "preflight":
             context(p)
+            p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
+            p.add_argument("--seam", choices=slices.SEAMS, help="Require the same explicit seam policy as prepare")
+            p.add_argument("--wall-generator", choices=("arachne", "classic"), help="Required project and slice wall generator")
+            p.add_argument("--planned-pause", type=int, action="append", default=[], help="Expected G-code pause layer. Repeat per pause.")
+            p.add_argument("--artwork", action="append", default=[],
+                           help="Top surface check Role:ExpectedSlot:#RRGGBB:X:Y:TopZ in mm. Repeat per point.")
+            p.add_argument("--brief", action="store_true", help="Compact send review with Studio estimates")
             p.add_argument("--job", required=True)
             p.add_argument("--case", help="Reusable design or test name for physical feedback")
             p.add_argument("--setup", help="Spool lot, hardware, orientation and conditions")
@@ -398,6 +468,10 @@ def parser():
     p.add_argument("--xy", nargs=2, type=float, action="append", required=True)
     p.add_argument("--filament", type=int, required=True)
     workbench.configure(sub)
+    onboarding.configure(sub)
+    prepare.configure(sub)
+    sub.add_parser("check", help="Check a model for mesh and printing defects")
+    sub.add_parser("repair", help="Repair a copy of a mesh with Blender. See repair --help.")
     slicer_settings.configure(sub)
     studio_files.configure(sub)
     lessons.configure(sub)
@@ -413,6 +487,8 @@ def parser():
 
 
 def main():
+    if sys.argv[1:2] in (["check"], ["repair"]):
+        return subprocess.call([sys.executable, "-B", str(WORKSHOP.parent / "printedit.py"), *sys.argv[1:]])
     if len(sys.argv) > 1 and sys.argv[1] in DESIGN:
         uv = shutil.which("uv")
         runner = (
@@ -437,7 +513,12 @@ def main():
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
     ok = True
-    if a.cmd in ("library", "diagnose", "supports"):
+    if a.cmd == "prepare":
+        result = prepare.run(a)
+        ok = not result["holds"]
+    elif a.cmd in ("onboard", "filament"):
+        result = onboarding.run(a)
+    elif a.cmd in ("library", "diagnose", "supports"):
         result = workbench.run(a)
     elif a.cmd == "settings":
         result = slicer_settings.run(a)
@@ -473,6 +554,14 @@ def main():
         result = preflight(a, profiles.Catalog())
         result["job"] = update(a, result)
         ok = not result["issues"]
+        if a.brief:
+            result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
+                          studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
+                          settings_review=result["settings_review"],
+                          artwork=result["artwork"] or "unchecked", issues=result["issues"],
+                          differences=result["differences"], unassessed=result["unassessed"],
+                          next_step="Review Preview, live spools, bed and options before asking for go"
+                          if ok else "Hold. Resolve issues and repeat full preflight")
     elif a.cmd in ("fit", "inspect"):
         spec = json.loads(Path(a.spec).read_text()) if a.cmd == "fit" else None
         result = slices.inspect(a.file, a.plate, spec)

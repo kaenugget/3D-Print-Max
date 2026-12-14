@@ -82,6 +82,8 @@ def describe(path, data):
     video = path / "timelapse.mp4"
     return dict(
         id=path.name,
+        continue_command=(f"watch continue {path.name} --same-job" if data.get("reason") in
+                          ("pause-timeout", "inspection-timeout", "watch-limit") else None),
         directory=str(path),
         timer_running=not data["stopped"] and running(path),
         movie=str(video) if data.get("encoded") and video.is_file() else None,
@@ -97,7 +99,23 @@ def check_job(key):
         raise ValueError("Expected an active Print Max job. Omit --job for an untracked print.")
 
 
-def start(job=None, interval=30, checks_only=False, minutes=None, use_tapo=False, crop=None):
+def preference(choice=None):
+    path = HOME / "watch-source"
+    if choice:
+        HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if choice == "reset":
+            path.unlink(missing_ok=True)
+        else:
+            tmp = HOME / (".source-" + secrets.token_hex(8))
+            tmp.write_text(choice)
+            tmp.replace(path)
+    saved = path.read_text().strip() if path.exists() else None
+    if saved not in (None, "studio", "tapo"):
+        raise ValueError("Reset the camera choice with watch preference reset")
+    return dict(source=saved or "studio", saved=bool(saved), offer_tapo=not saved)
+
+
+def start(job=None, interval=30, checks_only=False, minutes=None, window=None, crop=None):
     path = folder(job or secrets.token_hex(8))
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(path):
@@ -105,7 +123,7 @@ def start(job=None, interval=30, checks_only=False, minutes=None, use_tapo=False
             check_job(job)
         if running(path):
             previous = state(path)
-            if use_tapo and not previous.get("_tapo"):
+            if window and previous.get("source") != window:
                 raise ValueError("A different recorder is active for this job. Finish that recording first.")
             return describe(path, previous)
         data = (
@@ -113,20 +131,26 @@ def start(job=None, interval=30, checks_only=False, minutes=None, use_tapo=False
             if (path / "state.json").exists()
             else dict(started=timestamp(), photos=0, inspections=0, missed=0, last_photo=None)
         )
-        if use_tapo:
-            binding = tapo.bind(crop)
+        if window is None and sys.platform == "darwin":
+            pref = preference()
+            if pref["saved"] or not camera.discover()[0]:
+                window = pref["source"]
+        if window in ("studio", "tapo"):
+            binding = tapo.bind(crop, studio=window == "studio")
             available = True
-            source_name = "tapo"
+            source_name = window
         else:
             binding = None
-            config, _ = camera.discover()
+            config = camera.discover()[0] if window != "manual" else None
             available = config is not None and bool(shutil.which("ffmpeg"))
             source_name = "stream" if available else "manual"
         timed = not checks_only and available
         data.update(
             reason=None,
+            _tracked=bool(job),
             source=source_name,
             _tapo=binding,
+            manual_only=window == "manual",
             _last_digest=None,
             last_check=None,
             clock_status="unverified",
@@ -143,27 +167,54 @@ def start(job=None, interval=30, checks_only=False, minutes=None, use_tapo=False
         )
         save(path, data)
         if timed:
-            # Pass the lease to exactly one independent recorder.
-            with timer_lock(path) as lease:
-                subprocess.Popen(
-                    [
-                        sys.executable,
-                        "-B",
-                        str(Path(__file__).resolve()),
-                        "_timer",
-                        path.name,
-                        str(lease.fileno()),
-                    ],
-                    pass_fds=(lease.fileno(),),
-                    start_new_session=True,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
+            launch(path)
         result = describe(path, data)
         if not timed and not checks_only:
             result["notice"] = "No configured stream or ffmpeg. Archive camera-only images at inspections."
         return result
+
+
+def launch(path):
+    # Pass the lease to exactly one independent recorder.
+    with timer_lock(path) as lease:
+        subprocess.Popen(
+            [
+                sys.executable,
+                "-B",
+                str(Path(__file__).resolve()),
+                "_timer",
+                path.name,
+                str(lease.fileno()),
+            ],
+            pass_fds=(lease.fileno(),),
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+
+def continue_watch(path):
+    with locked(path):
+        data = state(path)
+        if not data["stopped"] or running(path) or data["reason"] not in (
+            "pause-timeout", "inspection-timeout", "watch-limit"
+        ):
+            raise ValueError("Continue only a timed-out recording after its timer has exited")
+        if data.get("_tracked"):
+            check_job(path.name)
+        last = data.get("last_observation", {})
+        if last.get("state") in ("finished", "failed", "stopped"):
+            raise ValueError("The print has ended")
+        now = time.time()
+        data.update(stopped=None, reason=None, heartbeat=now, deadline=None, encoded=False,
+                    notice="Check Device now. Only monitoring has restarted.")
+        if last.get("paused_at") is not None:
+            last["paused_at"] = now
+        save(path, data)
+        if data["mode"] == "timer":
+            launch(path)
+        return describe(path, data)
 
 
 def import_photo(source, tmp):
@@ -233,8 +284,10 @@ def capture(path, source=None, timed=False):
                 raise RuntimeError("Less than 512 MiB free. Recording suspended.")
             if source:
                 tmp = import_photo(source, tmp)
+            elif data.get("manual_only"):
+                raise ValueError("Use check --image for a manual watch.")
             elif data.get("_tapo"):
-                tmp.write_bytes(tapo.invoke("photo", data["_tapo"]))
+                tmp.write_bytes(tapo.invoke("photo", data["_tapo"], studio=data["source"] == "studio"))
             else:
                 cfg, _ = camera.discover()
                 ff = shutil.which("ffmpeg")
@@ -257,7 +310,7 @@ def capture(path, source=None, timed=False):
             data["inspections"] += int(not timed)
             data["last_photo"] = name
             if not timed:
-                clock = tapo.read_clock(path / name) if data.get("_tapo") and not source else None
+                clock = tapo.read_clock(path / name) if data.get("source") == "tapo" and not source else None
                 try:
                     data["clock_status"] = observations.clock_status(
                         clock, observations.photo_time(name), dt.datetime.now(dt.timezone.utc)
@@ -283,6 +336,8 @@ def capture(path, source=None, timed=False):
             save(path, data)
         return dict(
             id=path.name,
+        continue_command=(f"watch continue {path.name} --same-job" if data.get("reason") in
+                          ("pause-timeout", "inspection-timeout", "watch-limit") else None),
             photo=str(path / name),
             camera_clock=data.get("clock_status", "unverified") if not timed else None,
             health=data["health"],
@@ -407,6 +462,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     observations.configure(commands)
+    pref = commands.add_parser("preference", help="Show or remember one camera source on this Mac")
+    pref.add_argument("choice", nargs="?", choices=("studio", "tapo", "reset"))
+    # Source flags affect only a new recording.
+    resume = commands.add_parser("continue", help="Restart monitoring after timeout without resuming the printer")
+    resume.add_argument("id")
+    resume.add_argument("--same-job", required=True, action="store_true")
     start_args = commands.add_parser("start", help="Record while watching. Default interval is 30 seconds.")
     start_args.add_argument("--job", help="Active printmax job ID. Omit to get a new watch ID.")
     start_args.add_argument("--interval", type=int, default=30, metavar="SECONDS")
@@ -415,13 +476,22 @@ def main():
     check = commands.add_parser("check", help="Archive a fresh check. Omit ID for a standalone photo.")
     check.add_argument("id", nargs="?")
     check.add_argument("--image", help="Local camera-only JPEG or PNG from Live View")
+    commands.add_parser("studio", help="Check Bambu Studio window availability without taking a photo.")
     commands.add_parser("tapo", help="Check Live View window availability and size without saving an image.")
     reselect = commands.add_parser(
-        "reselect", help="Select the printer area again for an ongoing Tapo watch."
+        "reselect", help="Select the printer area again for an ongoing app watch."
     )
     reselect.add_argument("id")
     for command in (start_args, check):
-        command.add_argument("--tapo", action="store_true", help="Select the Tapo Live View on this Mac.")
+        group = command.add_mutually_exclusive_group()
+        group.add_argument("--studio", dest="window", action="store_const", const="studio",
+                           help="Select the playing Device camera in Bambu Studio on this Mac.")
+        group.add_argument("--tapo", dest="window", action="store_const", const="tapo", help="Select the Tapo Live View on this Mac.")
+        group.add_argument("--stream", dest="window", action="store_const", const="stream",
+                           help="Use the configured camera stream")
+        if command is start_args:
+            group.add_argument("--manual", dest="window", action="store_const", const="manual",
+                               help="Archive only camera images supplied with check --image")
     for command in (start_args, check, reselect):
         command.add_argument(
             "--crop", help="Instead of dragging, use window-relative X,Y,WIDTH,HEIGHT in points."
@@ -429,32 +499,37 @@ def main():
     commands.add_parser("status").add_argument("id")
     commands.add_parser("finish", help="Stop recording and build or retry the MP4").add_argument("id")
     a = parser.parse_args()
-    if getattr(a, "crop", None) and a.action != "reselect" and not a.tapo:
-        parser.error("--crop requires --tapo")
-    if a.action == "tapo":
-        result = tapo.invoke("status")
+    if getattr(a, "crop", None) and a.action != "reselect" and a.window not in ("studio", "tapo"):
+        parser.error("--crop requires --studio or --tapo")
+    if a.action == "preference":
+        result = preference(a.choice)
+    elif a.action in ("studio", "tapo"):
+        result = tapo.invoke("status", studio=a.action == "studio")
     elif a.action == "reselect":
         path = folder(a.id)
         with locked(path):
             data = state(path)
             if not data.get("_tapo") or data["stopped"]:
-                raise ValueError("Expected an open Tapo watch.")
-        binding = tapo.bind(a.crop)
+                raise ValueError("Expected an open app watch.")
+            window = data["source"]
+        binding = tapo.bind(a.crop, studio=window == "studio")
         with locked(path):
             data = state(path)
-            if data["stopped"] or expired(data):
+            if data["stopped"] or expired(data) or data["source"] != window:
                 raise ValueError("Watch ended during selection.")
             data.update(_tapo=binding, _last_digest=None, identical_frames=0)
             save(path, data)
         result = capture(path)
+    elif a.action == "continue":
+        result = continue_watch(folder(a.id))
     elif a.action == "start":
         if a.interval < 1 or (a.minutes is not None and a.minutes < 1):
             parser.error("Provide positive intervals and time limits.")
-        result = start(a.job, a.interval, a.checks_only, a.minutes, a.tapo, a.crop)
+        result = start(a.job, a.interval, a.checks_only or a.window == "manual", a.minutes, a.window, a.crop)
     elif a.action == "check":
-        if a.tapo and (a.id or a.image):
-            parser.error("Use --tapo for a new single check. An existing watch remembers its own source.")
-        path = folder(a.id or start(checks_only=True, use_tapo=a.tapo, crop=a.crop)["id"])
+        if a.window and (a.id or a.image):
+            parser.error("Use --studio or --tapo for a new single check. An existing watch remembers its own source.")
+        path = folder(a.id or start(checks_only=True, window="manual" if a.image else a.window, crop=a.crop)["id"])
         try:
             result = capture(path, a.image)
         finally:

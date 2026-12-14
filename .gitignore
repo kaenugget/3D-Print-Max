@@ -21,3 +21,5 @@ examples/*
 !examples/disc-trial.json
 !examples/disc-trial.stl
 !examples/workshop/support/trials.json
+spools.json
+watch-source

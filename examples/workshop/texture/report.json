@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "texture.stl",
+      "size_mm": [
+        34.0,
+        10.0,
+        18.0
+      ],
+      "shells": 1,
+      "sha256": "ddcdbdbd821827796a27235130932e33bf6e8e49a6dc7b152eae87a34fa29647"
+    }
+  ],
+  "instructions": "Compare an untreated wall against exterior fuzzy skin at the same seam position. Check touch and added width.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "texture",
+    "--out",
+    "examples/workshop/texture"
+  ]
+}

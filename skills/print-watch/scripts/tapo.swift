@@ -1,8 +1,10 @@
-// macOS 14+. Select one region of the Tapo window. No display capture or camera controls.
+// macOS 14+. Select one region of a camera window. No display capture or camera controls.
 import AppKit
 import ScreenCaptureKit
 
-let tapoID = "com.tplink.tapo"
+let studio = CommandLine.arguments.dropFirst().first == "--studio"
+let cameraID = studio ? "com.bambulab.bambu-studio" : "com.tplink.tapo"
+let cameraName = studio ? "Bambu Studio" : "Tapo"
 
 func stop(_ message: String) -> Never {
     FileHandle.standardError.write(Data(("PrintMax: " + message + "\n").utf8))
@@ -34,7 +36,7 @@ func launchTime(_ pid: pid_t) -> UInt64? {
 
 func matches(_ window: SCWindow, _ binding: Binding) -> Bool {
     guard let app = window.owningApplication,
-          app.bundleIdentifier.lowercased() == tapoID,
+          app.bundleIdentifier.lowercased() == cameraID,
           app.processID == binding.pid, window.windowID == binding.id,
           let process = NSRunningApplication(processIdentifier: app.processID),
           !process.isHidden, launchTime(app.processID) == binding.launch,
@@ -43,19 +45,19 @@ func matches(_ window: SCWindow, _ binding: Binding) -> Bool {
 }
 
 func windows() async throws -> [SCWindow] {
-    let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier?.lowercased() == tapoID }
+    let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier?.lowercased() == cameraID }
     // Wrapped iOS apps can share their bundle ID with a launcher. Pin the live process.
     let wrapped = apps.filter { app in
         [app.bundleURL, app.executableURL?.deletingLastPathComponent()].contains {
             $0?.standardizedFileURL.path.hasSuffix("/Wrapper/Tapo.app") == true
         }
     }
-    let candidates = wrapped.isEmpty ? apps : wrapped
+    let candidates = studio || wrapped.isEmpty ? apps : wrapped
     guard !candidates.isEmpty else {
-        stop("Open Tapo Live View on this Mac first.")
+        stop("Open \(cameraName) Live View on this Mac first.")
     }
     guard candidates.count == 1, let selected = candidates.first else {
-        stop("Multiple Tapo processes. Keep a single Live View open.")
+        stop("Multiple \(cameraName) processes. Keep a single Live View open.")
     }
     guard CGPreflightScreenCaptureAccess() else {
         stop("Screen Recording permission is missing for the app running Print Max. Check macOS Privacy & Security.")
@@ -63,7 +65,7 @@ func windows() async throws -> [SCWindow] {
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     return content.windows.filter {
         $0.owningApplication?.processID == selected.processIdentifier &&
-        $0.owningApplication?.bundleIdentifier.lowercased() == tapoID && $0.isOnScreen &&
+        $0.owningApplication?.bundleIdentifier.lowercased() == cameraID && $0.isOnScreen &&
         $0.windowLayer == 0 && $0.frame.width >= 160 && $0.frame.height >= 100
     }
 }
@@ -90,7 +92,7 @@ func signature(_ image: CGImage) -> [Int] {
     let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
     let values = (0..<(w*h)).map { Int(pixels[$0]) }
     guard values.max()! - values.min()! >= 12 && values.filter({$0 > 10}).count >= 12 else {
-        stop("Image is blank or too dark. Check Tapo Live View.")
+        stop("Image is blank or too dark. Check \(cameraName) Live View.")
     }
     return values
 }
@@ -174,7 +176,7 @@ final class Panel: NSPanel {
 
 @MainActor
 func pick(_ frame: CGRect, app:NSRunningApplication) async -> [Int] {
-    guard let screen = NSScreen.screens.first, frame.width >= 260 else { stop("Enlarge Tapo Live View first.") }
+    guard let screen = NSScreen.screens.first, frame.width >= 260 else { stop("Enlarge \(cameraName) Live View first.") }
     app.activate(options:[])
     let box = CGRect(x:frame.minX,y:screen.frame.maxY-frame.maxY,width:frame.width,height:frame.height)
     let panel = Panel(contentRect:box, styleMask:[.borderless],backing:.buffered,defer:false)
@@ -199,12 +201,13 @@ func pick(_ frame: CGRect, app:NSRunningApplication) async -> [Int] {
 
 @MainActor
 func run() async throws {
-    let args = Array(CommandLine.arguments.dropFirst())
+    let args = Array(CommandLine.arguments.dropFirst(studio ? 2 : 1))
     let available = try await windows()
     if args.first == "photo", args.count == 2 {
+        guard !studio || available.count == 1 else { stop("Keep only the Bambu Studio Device window visible.") }
         let b = try JSONDecoder().decode(Binding.self,from:Data(args[1].utf8))
         guard let window = available.first(where:{ matches($0,b) }) else {
-            stop("Tapo window hidden, closed, resized or replaced. Return to the same Live View or reselect.")
+            stop("\(cameraName) window hidden, closed, resized or replaced. Return to the same Live View or reselect.")
         }
         let (image,_) = try await capture(window,b)
         let bitmap = NSBitmapImageRep(cgImage:image)
@@ -215,7 +218,7 @@ func run() async throws {
     }
     guard available.count == 1, let window = available.first, let owner = window.owningApplication,
           let app = NSRunningApplication(processIdentifier:owner.processID), let launch = launchTime(owner.processID) else {
-        stop("Keep one Tapo window visible with the printer Live View open.")
+        stop("Keep one \(cameraName) window visible with the printer Live View open.")
     }
     var binding = Binding(pid:owner.processID,id:window.windowID,launch:launch,
                           width:Int(window.frame.width),height:Int(window.frame.height))
@@ -227,7 +230,7 @@ func run() async throws {
         binding.crop = await pick(window.frame,app:app)
     }
     guard let current = try await windows().first(where:{ matches($0,binding) }), current.frame == window.frame else {
-        stop("Tapo moved during selection. Try again.")
+        stop("\(cameraName) moved during selection. Try again.")
     }
     binding.signature = try await capture(current,binding).1
     try emit(binding)
@@ -237,7 +240,7 @@ if #available(macOS 14.0, *) {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     Task { @MainActor in
-        do { try await run() } catch { stop("Unable to capture Tapo. Check Live View and Screen Recording access.") }
+        do { try await run() } catch { stop("Unable to capture \(cameraName). Check Live View and Screen Recording access.") }
     }
     app.run()
-} else { stop("Tapo window capture requires macOS 14 or newer.") }
+} else { stop("\(cameraName) window capture requires macOS 14 or newer.") }

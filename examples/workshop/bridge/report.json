@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "bridge.stl",
+      "size_mm": [
+        65.0,
+        10.0,
+        11.6
+      ],
+      "shells": 1,
+      "sha256": "257b1f1f44ddb463f25e4c1ba79f833a6a26c012c96ebc5de0407b8fe1e191a8"
+    }
+  ],
+  "instructions": "Unsupported clear spans increase from 5 to 20 mm in 5 mm steps. Disable supports and inspect the undersides.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "bridge",
+    "--out",
+    "examples/workshop/bridge"
+  ]
+}

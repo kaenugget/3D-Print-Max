@@ -38,6 +38,21 @@ class Void(unittest.TestCase):
         self.assertIn(p.returncode, [0, 2], p.stderr + p.stdout[:500])
         return json.loads(p.stdout)["summary"]
 
+    def test_printmax_repair_copy(self):
+        self.check(cube(0, 10, True))
+        original = self.file.read_bytes()
+        output = self.file.with_name("fixed.stl")
+        command = [sys.executable, "-B", EDIT.parents[3] / "printmax"]
+        repair = command + ["repair", self.file, output, "--fix-normals"]
+        r = subprocess.run(repair, capture_output=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.file.read_bytes(), original)
+        info = subprocess.run(command + ["check", output, "--json"], capture_output=True, timeout=60)
+        summary = json.loads(info.stdout)["summary"]
+        self.assertEqual(summary["inverted_shells"], 0)
+        self.assertAlmostEqual(summary["volume_mm3"], 1000, places=2)
+        self.assertNotEqual(subprocess.run(repair, capture_output=True, timeout=60).returncode, 0)
+
     def test_magnet(self):
         s = self.check(cube(0, 20), cube(5, 15, True))
         self.assertEqual(

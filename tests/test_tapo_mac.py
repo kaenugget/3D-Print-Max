@@ -27,6 +27,7 @@ class MacWindow(unittest.TestCase):
         exe = app / "MacOS" / "Sample"
         exe.parent.mkdir(parents=True)
         bundle = "org.printmax.fixture" + str(os.getpid())
+        self.bundle = bundle
         (app / "Info.plist").write_bytes(
             plistlib.dumps(
                 dict(
@@ -63,7 +64,14 @@ class MacWindow(unittest.TestCase):
         (self.tmp / "action").write_text(action)
         time.sleep(0.4)
 
+    def test_studio_picker_to_movie(self):
+        self.helper.write_text(SOURCE.read_text().replace('"com.bambulab.bambu-studio"', json.dumps(self.bundle)))
+        self.picker_to_movie("studio")
+
     def test_picker_to_movie(self):
+        self.picker_to_movie("tapo")
+
+    def picker_to_movie(self, source):
         scripts = self.tmp / "scripts"
         shutil.copytree(SOURCE.parent, scripts, ignore=shutil.ignore_patterns("__pycache__"))
         demo = (ROOT / "tests/fixtures/tapo_window.swift").read_text().split("let app =")[0]
@@ -91,11 +99,11 @@ class MacWindow(unittest.TestCase):
             self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
             return json.loads(r.stdout) if r.stdout else r.stderr
 
-        session = run("start", "--tapo")
+        session = run("start", "--" + source)
         key = session["id"]
         try:
             self.assertEqual(session["interval"], 30)
-            self.assertEqual(session["source"], "tapo")
+            self.assertEqual(session["source"], source)
             self.assertNotIn("signature", json.dumps(session))
             self.assertTrue(session["timer_running"])
             time.sleep(1.8)

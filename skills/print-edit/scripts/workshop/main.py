@@ -21,9 +21,10 @@ def parser():
         return s
 
     from library import make
+    from filament_samples import NOTES
 
     sample = tool("sample")
-    sample.add_argument("kind", choices=("support", "slide", "hooks"))
+    sample.add_argument("kind", choices=("support", "slide", "hooks", *NOTES))
     sample.set_defaults(run=make)
 
     for family, run, defaults in [

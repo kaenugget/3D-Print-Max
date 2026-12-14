@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "stringing.stl",
+      "size_mm": [
+        40.0,
+        10.0,
+        23.0
+      ],
+      "shells": 1,
+      "sha256": "b57384d953d674a26dcb30736f830ceb07499c52b70f3dcd53896de43e49b828"
+    }
+  ],
+  "instructions": "Two posts 30 mm apart centre to centre. Inspect threads. Check dryness before changing retraction.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "stringing",
+    "--out",
+    "examples/workshop/stringing"
+  ]
+}

@@ -116,6 +116,12 @@ GOALS = {
         "Print the full hinge cross-section with three gaps. Keep supports out of the joint.",
         "Check the first layer for fused paths. Test free movement and play after cooling.",
     ),
+    "seam": (
+        "0.20mm Standard",
+        "pla petg tpu",
+        "Compare --seam aligned and --seam scarf on the same curved wall. Try --seam back for a hidden rear edge.",
+        "Locate the join in Preview. Compare the cooled wall in side light for a ridge, pit or wide shiny band. Retest fit.",
+    ),
     "vase": (
         "0.20mm Standard",
         "pla petg",

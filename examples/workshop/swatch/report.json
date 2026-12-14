@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "swatch.stl",
+      "size_mm": [
+        50.0,
+        20.0,
+        1.0
+      ],
+      "shells": 1,
+      "sha256": "6b4ef8088240a935a5dd8044269c746905410c5c563807deeb26a960581521bd"
+    }
+  ],
+  "instructions": "Steps are 0.20, 0.40, 0.60, 0.80 and 1.00 mm thick. Use 0.20 mm first and normal layers. Compare over white and black.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "swatch",
+    "--out",
+    "examples/workshop/swatch"
+  ]
+}

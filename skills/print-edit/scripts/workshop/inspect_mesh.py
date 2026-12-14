@@ -8,6 +8,9 @@ from shapely.geometry import Polygon
 
 
 def configure(tool):
+    parts = tool("pieces")
+    parts.add_argument("model")
+    parts.set_defaults(run=pieces)
     t = tool("trace")
     t.add_argument("photo")
     scale = t.add_mutually_exclusive_group(required=True)
@@ -357,3 +360,36 @@ def layout(a, folder):
         plates=output,
         notes="Geometry-only STLs for simultaneous printing. Keep each input rigid. Groups separate colours and materials. Recheck supports, brim, keep-outs, layer strength and finishes in the destination slicer. The column score is a proxy, not a material estimate.",
     )
+
+
+def pieces(a, folder):
+    """Show disconnected surfaces without welding nearby artwork or changing the part."""
+    mesh = load(a.model)
+    require(len(mesh.faces) <= 500000, "Select a smaller group for component preview")
+    groups = tm.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)))
+    require(len(groups) <= 500, "Too many pieces. Check the source mesh or inspect one part.")
+    lo, hi = mesh.bounds
+    scale = 900 / max(mesh.extents[:2])
+    height = mesh.extents[1] * scale + 60
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 {height:.2f}">',
+           '<rect width="100%" height="100%" fill="#f5f7fa"/>']
+    rows, labels = [], []
+    exact = len(mesh.faces) <= 30000
+    for i, faces in enumerate(sorted(groups, key=len, reverse=True), 1):
+        triangles = mesh.triangles[faces]
+        lower, upper = triangles.min(axis=(0, 1)), triangles.max(axis=(0, 1))
+        rows.append(dict(id=i, faces=len(faces), bounds_mm=[lower.tolist(), upper.tolist()]))
+        colour = ("#126e82", "#d45327", "#725aba", "#a67400", "#248344")[(i - 1) % 5]
+        x, y = 30 + (lower[0]-lo[0])*scale, 30 + (hi[1]-upper[1])*scale
+        w, h = (upper-lower)[:2]*scale
+        if exact:
+            xy = (triangles[:, :, :2] - [lo[0], hi[1]]) * [scale, -scale] + 30
+            paths = "".join("M" + " ".join(f"{u:.3f},{v:.3f}" for u,v in tri) + "Z"
+                            for tri in xy[mesh.face_normals[faces, 2] > 0])
+            svg.append(f'<path d="{paths}" fill="{colour}" fill-opacity=".68"/>')
+        svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{colour}" stroke-dasharray="4 3"/>')
+        labels.append(f'<text x="{x}" y="{y-3}" font-family="sans-serif" font-size="14" fill="{colour}">{i}</text>')
+    (folder / "pieces.svg").write_text("\n".join(svg + labels + ["</svg>"]))
+    return dict(source_sha256=hash_file(a.model), count=len(rows), pieces=rows,
+                view="upward faces and bounds" if exact else "bounds only",
+                limits="XY projection of edge-connected surfaces. Cavities and inserts can be intentional. Check fit separately.")

@@ -1,0 +1,190 @@
+{
+  "studio": "02.08.02.61",
+  "machine": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard",
+  "plate": "Textured PEI Plate",
+  "supports": false,
+  "physical_test": "pending",
+  "samples": {
+    "first-layer": {
+      "sha256": "1d5c42d13fbe2360b9db22e90449b0473722d0f2d034ab11d66796bbe669acc3",
+      "Generic PLA": {
+        "layers": 1,
+        "grams": 0.31,
+        "seconds": 438
+      },
+      "Generic PETG": {
+        "layers": 1,
+        "grams": 0.31,
+        "seconds": 443
+      },
+      "Generic TPU": {
+        "layers": 1,
+        "grams": 0.32,
+        "seconds": 486
+      }
+    },
+    "flow-tile": {
+      "sha256": "8ffb0c57b913669da74f6d7965117764bd8654ea663d39460dcf4b41b82b0fef",
+      "Generic PLA": {
+        "layers": 10,
+        "grams": 1.77,
+        "seconds": 610
+      },
+      "Generic PETG": {
+        "layers": 10,
+        "grams": 1.76,
+        "seconds": 655
+      },
+      "Generic TPU": {
+        "layers": 10,
+        "grams": 1.8,
+        "seconds": 896
+      }
+    },
+    "stringing": {
+      "sha256": "b57384d953d674a26dcb30736f830ceb07499c52b70f3dcd53896de43e49b828",
+      "Generic PLA": {
+        "layers": 115,
+        "grams": 1.56,
+        "seconds": 1390
+      },
+      "Generic PETG": {
+        "layers": 115,
+        "grams": 1.56,
+        "seconds": 1403
+      },
+      "Generic TPU": {
+        "layers": 115,
+        "grams": 1.59,
+        "seconds": 1562
+      }
+    },
+    "bridge": {
+      "sha256": "257b1f1f44ddb463f25e4c1ba79f833a6a26c012c96ebc5de0407b8fe1e191a8",
+      "Generic PLA": {
+        "layers": 58,
+        "grams": 3.11,
+        "seconds": 1124
+      },
+      "Generic PETG": {
+        "layers": 58,
+        "grams": 3.09,
+        "seconds": 1323
+      },
+      "Generic TPU": {
+        "layers": 58,
+        "grams": 3.17,
+        "seconds": 1496
+      }
+    },
+    "overhang": {
+      "sha256": "65cce5f7b5b0080239831eabb55e0c6064cf91ccdaebbf8ce204818e89708b6e",
+      "Generic PLA": {
+        "layers": 80,
+        "grams": 4.49,
+        "seconds": 1359
+      },
+      "Generic PETG": {
+        "layers": 80,
+        "grams": 4.46,
+        "seconds": 1666
+      },
+      "Generic TPU": {
+        "layers": 80,
+        "grams": 4.58,
+        "seconds": 1950
+      }
+    },
+    "texture": {
+      "sha256": "ddcdbdbd821827796a27235130932e33bf6e8e49a6dc7b152eae87a34fa29647",
+      "Generic PLA": {
+        "layers": 90,
+        "grams": 1.85,
+        "seconds": 1219
+      },
+      "Generic PETG": {
+        "layers": 90,
+        "grams": 1.84,
+        "seconds": 1448
+      },
+      "Generic TPU": {
+        "layers": 90,
+        "grams": 1.89,
+        "seconds": 1288
+      }
+    },
+    "ironing": {
+      "sha256": "d8c83bf0a11b99cd4b93f73b146ac055a77ffc8ad5100b1c8d0d3914eeff0b0d",
+      "Generic PLA": {
+        "layers": 15,
+        "grams": 1.98,
+        "seconds": 663
+      },
+      "Generic PETG": {
+        "layers": 15,
+        "grams": 1.96,
+        "seconds": 714
+      },
+      "Generic TPU": {
+        "layers": 15,
+        "grams": 2.02,
+        "seconds": 975
+      }
+    },
+    "flex": {
+      "sha256": "aa1d44c0903cdc026880da6c7f42639990682231c592cc45f809b2f7b87ca12b",
+      "Generic PLA": {
+        "layers": 20,
+        "grams": 2.33,
+        "seconds": 723
+      },
+      "Generic PETG": {
+        "layers": 20,
+        "grams": 2.32,
+        "seconds": 800
+      },
+      "Generic TPU": {
+        "layers": 20,
+        "grams": 2.38,
+        "seconds": 1076
+      }
+    },
+    "swatch": {
+      "sha256": "6b4ef8088240a935a5dd8044269c746905410c5c563807deeb26a960581521bd",
+      "Generic PLA": {
+        "layers": 5,
+        "grams": 0.79,
+        "seconds": 515
+      },
+      "Generic PETG": {
+        "layers": 5,
+        "grams": 0.79,
+        "seconds": 531
+      },
+      "Generic TPU": {
+        "layers": 5,
+        "grams": 0.81,
+        "seconds": 633
+      }
+    },
+    "corner": {
+      "sha256": "55dc4aa04279d9f89fbb8e3e35e8d91678a5296fb488d672c510746d0eb52990",
+      "Generic PLA": {
+        "layers": 60,
+        "grams": 1.43,
+        "seconds": 933
+      },
+      "Generic PETG": {
+        "layers": 60,
+        "grams": 1.42,
+        "seconds": 1172
+      },
+      "Generic TPU": {
+        "layers": 60,
+        "grams": 1.46,
+        "seconds": 955
+      }
+    }
+  }
+}

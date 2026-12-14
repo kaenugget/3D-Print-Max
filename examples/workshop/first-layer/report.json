@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "first-layer.stl",
+      "size_mm": [
+        32.0,
+        32.0,
+        0.2
+      ],
+      "shells": 1,
+      "sha256": "1d5c42d13fbe2360b9db22e90449b0473722d0f2d034ab11d66796bbe669acc3"
+    }
+  ],
+  "instructions": "0.20 mm square. Use a 0.20 mm first layer. Check Preview for one layer. Inspect lines and lift.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "first-layer",
+    "--out",
+    "examples/workshop/first-layer"
+  ]
+}

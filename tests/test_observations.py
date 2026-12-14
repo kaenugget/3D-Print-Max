@@ -92,8 +92,8 @@ class Adaptive(unittest.TestCase):
                 )
             )
 
-        key = cli("start", "--checks-only")["id"]
-        second = cli("start", "--checks-only")["id"]
+        key = cli("start", "--manual")["id"]
+        second = cli("start", "--manual")["id"]
         cli("observe", key, "--state", "printing", "--total", "702", "--layer", "702")
         self.assertIsNone(cli("status", key)["stopped"])
         self.assertTrue(cli("observe", key, "--state", "finished")["recording"]["stopped"])

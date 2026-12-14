@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "flow-tile.stl",
+      "size_mm": [
+        28.0,
+        28.0,
+        2.0
+      ],
+      "shells": 1,
+      "sha256": "8ffb0c57b913669da74f6d7965117764bd8654ea663d39460dcf4b41b82b0fef"
+    }
+  ],
+  "instructions": "Compare flat tops under raking light with ironing off. Use the slicer flow-ratio routine for a calibrated sweep.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "flow-tile",
+    "--out",
+    "examples/workshop/flow-tile"
+  ]
+}

@@ -285,6 +285,9 @@ class Catalog:
             try:
                 effective, _, ancestry["process"] = self.profile("process", process)
                 for k in (
+                    "wall_generator",
+                    "initial_layer_line_width",
+                    "sparse_infill_pattern",
                     "layer_height",
                     "initial_layer_print_height",
                     "wall_loops",
