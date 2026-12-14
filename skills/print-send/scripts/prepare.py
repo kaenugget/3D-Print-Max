@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 
+import finishing
 import profiles
 import settings
 import slices
@@ -31,6 +32,8 @@ def configure(sub):
     p.add_argument("--wall-generator", choices=("arachne", "classic"))
     p.add_argument("--seam", choices=slices.SEAMS, help="Set a mesh trial or require a final project seam policy")
     p.add_argument("--supports", choices=("auto", "off", "tree", "normal"), default="auto")
+    p.add_argument("--finish", choices=("auto", "smooth", "iron", "textured"))
+    p.add_argument("--show-face", choices=("+X", "+Y", "+Z", "-X", "-Y", "-Z"))
     p.add_argument("--upright", action="store_true", help="Preserve the supplied vertical axis")
     p.add_argument("--share", action="store_true", help="Also make and audit a generic 3MF")
     p.add_argument("--final", type=Path, help="Actual matching Studio plate export for a supplied project")
@@ -72,7 +75,7 @@ def audit_archive(path):
                     overrides=slices.overrides(z))
 
 
-def recipe(a, stl, stage, support):
+def recipe(a, stl, stage, support, finish=None):
     cat = profiles.Catalog()
     cat.system = STUDIO.parents[1] / "Resources/profiles/BBL"
     names = dict(machine="Bambu Lab A1 0.4 nozzle", process="0.20mm Standard @BBL A1",
@@ -88,7 +91,7 @@ def recipe(a, stl, stage, support):
             if kind == "process":
                 cfg.update(wall_generator=wall, curr_bed_type="Textured PEI Plate",
                            enable_support="0" if support == "off" else "1")
-                cfg.update(slices.SEAMS.get(a.seam, {}))
+                cfg.update(finish["settings"] if finish else slices.SEAMS.get(a.seam, {}))
                 if support != "off":
                     cfg["support_type"] = support + "(auto)"
             if kind == "filament" and names["machine"] not in cfg.get("compatible_printers", []):
@@ -130,6 +133,8 @@ def recipe(a, stl, stage, support):
             cfg = json.loads(saved.read("Metadata/project_settings.config"))
         faults = [k for k, v in requested.items() if info["settings"].get(k) != [v]]
         faults.extend("project-" + k for k,v in requested.items() if cfg.get(k) not in ([v],v))
+        if finish:
+            faults.extend(finishing.check(finish, cfg, info, info["overrides"]))
         if faults or info["errors"] or not info["grams"] or not info["seconds"]:
             raise ValueError("Unverified Studio slice: " + str(faults + info["errors"]))
         with tempfile.TemporaryDirectory() as other:
@@ -139,6 +144,8 @@ def recipe(a, stl, stage, support):
                            env=dict(os.environ, HOME=other, CFFIXED_USER_HOME=other),
                            capture_output=True, timeout=120, check=True)
             fresh = slices.inspect(check / "plate_1.gcode")
+            if finish and finishing.check(finish, cfg, fresh, info["overrides"]):
+                raise ValueError("Finish evidence changed on Studio reopen")
             delta = slices.compare(info, fresh)
             if fresh["errors"] or delta["differences"] or set(delta["unassessed"]) - {"overrides"}:
                 raise ValueError("Studio reopen mismatch: " + str(delta["differences"] + fresh["errors"]))
@@ -157,7 +164,7 @@ def run(a):
         raise ValueError("Mesh preparation requires --material. Use --final, --plate or --share with a 3MF.")
     if a.final and a.plate != 1 and not zipfile.is_zipfile(a.final):
         raise ValueError("Use a sliced 3MF to select a numbered plate")
-    if project and (a.upright or a.material or a.supports != "auto"):
+    if project and (a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
         raise ValueError("Keep the project settings. Inspect or edit a copy before preparing it.")
     if any((a.printer, a.slot, a.colour, a.confirm)) and (project or not all((a.printer, a.slot, a.colour))):
         raise ValueError("For mesh preset lookup provide --printer, --colour and --slot together")
@@ -168,7 +175,7 @@ def run(a):
         holds, notes = [], []
         report = dict(source_sha256=digest(src), holds=holds, review=notes,
                       scope="Offline review only. Confirm the actual Studio Preview, routing, settings and preflight before any send.")
-        if a.seam:
+        if a.seam or a.finish:
             notes.append("Inspect Preview and the cooled outside wall. Settings alone cannot prove seam placement or finish.")
         source = stage / ("input" + src.suffix.lower())
         shutil.copyfile(src, source)
@@ -231,22 +238,32 @@ def run(a):
                 notes.append("Confirm the final export belongs to this project and plate before preflight.")
         elif not holds:
             layout = json.loads(call(ROOT / "printmax", "layout", source, "--out", stage / "layout",
+                                     *(["--surface"] if a.finish else []),
+                                     *(["--show-face=" + a.show_face] if a.show_face else []),
                                      *(["--upright"] if a.upright else [])))
             placed = report["orientation"] = layout["plates"][0]["placements"][0]["orientation"]
             if placed["stability_risk"] or s["shells"] > 1:
                 holds.append("Confirm stability and component placement before printing")
+            finish = None
+            if a.finish:
+                report["material"] = a.material
+                finish = report["finish"] = finishing.make_plan(a.finish, placed["surface"], a.material, a.seam)
+                notes.append("Check the join in Preview. Seam painting and adaptive layers remain manual.")
+                if a.finish == "textured":
+                    notes.append("Texture applies to the exterior. Exclude threads, logos and mating surfaces before use.")
             choices = [a.supports]
             if a.supports == "auto":
                 choices = ["normal", "tree"] if placed["projected_overhang_mm2"] > 1 else ["off"]
             trials = report["trials"] = []
             for support in choices:
                 try:
-                    trials.append(recipe(a, stage / "layout/plate-1.stl", stage, support))
+                    trials.append(recipe(a, stage / "layout/plate-1.stl", stage, support, finish))
                 except (ValueError, OSError, subprocess.SubprocessError) as exc:
                     trials.append(dict(support=support, error=str(exc)))
             valid = [t for t in trials if "slice" in t]
             if not valid:
                 holds.append("No verified reference slice")
+                holds.extend(t["error"] for t in trials if "error" in t)
             else:
                 best = min(valid, key=lambda t: (t["slice"]["grams"], t["slice"]["seconds"]))
                 report["working_copy"] = best["project"]
@@ -270,6 +287,7 @@ def run(a):
     info = report.get("reference", report.get("final", {}))
     return dict(state=report["state"], holds=holds, review=notes, project=report.get("working_copy"),
                 packet=str(a.out.resolve()), report=str((a.out / "review.json").resolve()),
+                layer_steps=info.get("layer_steps"), finish=report.get("finish"), ironing_layers=info.get("ironing_layers"),
                 settings=info.get("settings"), bridge_layers=info.get("bridge_layers"),
                 rising_outer_wall_layers=info.get("rising_outer_wall_layers"),
                 seconds=info.get("seconds"), grams=info.get("grams"))

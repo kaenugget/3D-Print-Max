@@ -14,6 +14,8 @@ SEAMS = {
     "scarf": {"seam_position": "aligned", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "external"},
 }
 SETTINGS = (
+    "outer_wall_speed", "ironing_type", "fuzzy_skin", "fuzzy_skin_thickness",
+    "fuzzy_skin_point_distance", "fuzzy_skin_first_layer",
     "seam_position", "override_filament_scarf_seam_setting", "seam_slope_type",
     "filament_scarf_seam_type", "seam_slope_conditional", "seam_slope_inner_walls",
     "printer_settings_id",
@@ -120,6 +122,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
     x = y = width = target = z = None
     absolute, relative_e, e, tool = True, None, 0, 0
     pauses, changes, bridges = [], [], set()
+    ironing = set()
     ramps, ramp_z, rising = set(), None, 0
     first_tool = previous_tool = None
     heights = []
@@ -240,6 +243,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                         ramps.add(count)
                 else:
                     ramp_z, rising = None, 0
+                if feature.lower() == "ironing":
+                    ironing.add(count)
                 if "bridge" in feature.lower():
                     bridges.add(count)
                 if previous_tool is not None and previous_tool != tool:
@@ -291,6 +296,10 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                 and "E" in dict(PARAM.findall(command))
             ):
                 errors.add("unsupported-motion-or-heating")
+    steps = [round(b - a, 5) for a, b in zip(heights, heights[1:])]
+    layer_evidence = None
+    if len(heights) == count and steps and all(math.isfinite(x) and x > 0 for x in steps):
+        layer_evidence = dict(min_mm=min(steps), max_mm=max(steps), variable_after_first=len(set(steps)) > 1)
     if len(heights) != count:
         errors.add("incomplete-layer-schedule")
     if not targets or not count or stats["layers"] != count:
@@ -301,6 +310,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
     return dict(
         **stats,
         sha256=digest.hexdigest(),
+        layer_steps=layer_evidence,
         layer_schedule=hashlib.sha256(str(heights).encode()).hexdigest() if heights else None,
         settings=config,
         overrides=obj,
@@ -311,6 +321,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
         pause_commands=pauses,
         tool_changes=changes,
         bridge_layers=sorted(bridges),
+        ironing_layers=sorted(ironing),
         rising_outer_wall_layers=sorted(ramps),
     )
 
@@ -326,7 +337,7 @@ def compare(a, b):
     for key in SETTINGS:
         if a["settings"].get(key) != b["settings"].get(key):
             differences.append(key)
-    for key in ("layer_schedule", "overrides", "targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers"):
+    for key in ("layer_schedule", "overrides", "targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers", "ironing_layers"):
         if a[key] is None or b[key] is None:
             unknown.append(key)
         elif a[key] != b[key]:
@@ -429,7 +440,9 @@ def review_settings(project, info, wall=None, overrides=None, seam=None):
     count = len(actual.get("filament_settings_id", []))
     if any(t >= count for t in used):
         issues.append("missing-filament-entry")
-    return dict(issues=sorted(set(issues)), requested_wall=wall, requested_seam=seam, used_tools=used,
+    return dict(issues=sorted(set(issues)), layer_steps=info.get("layer_steps"),
+                ironing_layers=info.get("ironing_layers"), rising_outer_wall_layers=info.get("rising_outer_wall_layers"),
+                requested_wall=wall, requested_seam=seam, used_tools=used,
                 unused_project_entries=[i for i in range(len(project.get("filament_settings_id", []))) if i not in used],
                 unused_entries=[i for i in range(count) if i not in used],
                 project_settings={k: project.get(k) for k in SETTINGS if k in project},

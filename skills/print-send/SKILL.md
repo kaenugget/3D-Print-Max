@@ -5,6 +5,8 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+When the user chose a surface trial, include `--finish-report FOLDER/review.json` in preflight. Review the final [finish evidence](../print-guide/FINISHING.md#verify-the-result) and inspect the actual visible face. Hold unexplained changes.
+
 For fine artwork, pass the requested wall generator into preflight. Show [the actual deposition order](PREFLIGHT.md#recheck-a-multicolour-plate), including layer-one changes and unused profiles. Resolve missing source mappings and duplicate pauses before asking for approval.
 
 Start a print the way the owner would: Print plate in Bambu Studio. That is the route that works on a normal cloud-connected printer with no Developer Mode. This skill adds the checks a careful owner makes before pressing it, and keeps a log so the next job needs fewer questions.

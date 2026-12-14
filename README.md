@@ -6,6 +6,17 @@ Four AI skills and a local CLI for designing parts, testing fit, checking slicer
 
 ![Support, sliding fit, cable hook and snap-fit samples rendered in Blender](examples/workshop/samples.png)
 
+## Choose a surface finish
+
+Ask “Make this look like a manufactured part. Keep the logo on top and preserve the fit.” The skill can [inspect the surfaces and prepare a Studio trial](skills/print-guide/FINISHING.md#before-slicing).
+
+```sh
+./printmax surface examples/workshop/flow-tile/flow-tile.stl --show-face=+Z
+./printmax prepare examples/workshop/flow-tile/flow-tile.stl --material pla --show-face=+Z --finish auto --out finish-trial
+```
+
+Open the project named in `finish-trial/review.json`. Compare it with a control under the same light. Check the selected face, seam, supports and any functional surfaces in Preview. Use `--finish-report finish-trial/review.json` during preflight to catch a preset change.
+
 ## Prepare a model in the current checkout
 
 With Blender, uv and Bambu Studio installed, choose a new output folder for each run.

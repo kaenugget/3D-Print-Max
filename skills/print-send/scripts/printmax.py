@@ -23,6 +23,7 @@ import lessons
 import studio_files
 import workbench
 import onboarding
+import finishing
 import prepare
 import trials
 import estimates
@@ -150,6 +151,10 @@ def preflight(a, catalog):
         issues.append("project-machine")
     report["settings_review"] = slices.review_settings(project, gui, a.wall_generator, report["project_overrides"], a.seam)
     issues.extend(report["settings_review"]["issues"])
+    if a.finish_report:
+        trial = finishing.read(a.finish_report)
+        report["settings_review"]["finish"] = trial
+        issues.extend(finishing.check(trial, project, gui, report["project_overrides"]))
     if sorted(a.planned_pause) != sorted(p["layer"] for p in gui["pause_commands"]):
         issues.append("pause-plan-mismatch")
     routes = {}
@@ -382,6 +387,7 @@ DESIGN = {
     "calibrate": "Generate colour, fit, thread and snap test pieces",
     "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
     "trace": "Rebuild a flat part from a calibrated silhouette",
+    "surface": "Assess cosmetic faces, seams, ironing and layer choices",
     "pieces": "Map disconnected mesh pieces in a top view",
     "analyze": "Locate functional risks in a mesh",
     "layout": "Orient and pack models onto printable plates",
@@ -416,6 +422,7 @@ def parser():
         if verb == "preflight":
             context(p)
             p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
+            p.add_argument("--finish-report", help="Require the finish settings from a prepared mesh review.json")
             p.add_argument("--seam", choices=slices.SEAMS, help="Require the same explicit seam policy as prepare")
             p.add_argument("--wall-generator", choices=("arachne", "classic"), help="Required project and slice wall generator")
             p.add_argument("--planned-pause", type=int, action="append", default=[], help="Expected G-code pause layer. Repeat per pause.")

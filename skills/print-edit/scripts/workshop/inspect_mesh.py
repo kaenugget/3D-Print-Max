@@ -4,10 +4,12 @@ from core import bounded, require, load, extrude, save, check, hash_file
 import math
 import numpy as np
 import trimesh as tm
+import surface
 from shapely.geometry import Polygon
 
 
 def configure(tool):
+    surface.configure(tool)
     parts = tool("pieces")
     parts.add_argument("model")
     parts.set_defaults(run=pieces)
@@ -40,6 +42,8 @@ def configure(tool):
             cmd.set_defaults(run=analyze)
         else:
             cmd.add_argument("models", nargs="+")
+            cmd.add_argument("--show-face", choices=surface.FACES)
+            cmd.add_argument("--surface", action="store_true")
             cmd.add_argument(
                 "--groups",
                 nargs="+",
@@ -271,13 +275,15 @@ def layout(a, folder):
         if m.body_count > 1:
             choices = [r for r in choices if r["up"] == "+Z"]
         require(choices, f"No permitted orientation fits {name}")
-        if not choices[0]["stability_risk"]:
+        if not a.show_face and not choices[0]["stability_risk"]:
             choices = [r for r in choices if not r["stability_risk"]]
-        chosen = choices[0]
-        if a.benchmark_a1:
+        chosen = surface.select(choices, a.show_face)
+        if a.benchmark_a1 and not a.show_face:
             from support import compare
 
             chosen = compare(m, choices)
+        if a.surface:
+            chosen["surface"] = surface.describe(m, chosen["up"])
         part = oriented(m, chosen)
         info = dict(source=index, source_sha256=hash_file(name), orientation=chosen)
         jobs.extend([(group, part, info)] * a.copies)

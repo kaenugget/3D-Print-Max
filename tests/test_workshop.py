@@ -40,6 +40,16 @@ class Geometry(unittest.TestCase):
         self.d = Path(t.name)
         self.out = self.d / "out"
 
+    def test_surface_orientation(self):
+        model = EX / "first-layer/first-layer.stl"
+        result = run("surface", model, "--show-face=+Z")
+        self.assertTrue(result["surface"]["broad_top"])
+        self.assertFalse(result["surface"]["curved_walls"])
+        self.assertEqual(result["orientation"]["up"], "+Z")
+        run("surface", model, "--upright", "--show-face=-Z", fail=True)
+        job = run("layout", model, "--out", self.out, "--surface", "--show-face=-Z")
+        self.assertEqual(job["plates"][0]["placements"][0]["orientation"]["surface"]["up"], "-Z")
+
     def test_samples(self):
         for kind, count in (("hooks", 3), ("slide", 4), ("support", 1)):
             folder = self.d / kind

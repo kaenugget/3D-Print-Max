@@ -5,6 +5,8 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+For a commercial-looking or polished part, [inspect the visible surfaces](FINISHING.md#before-slicing) with `printmax surface MODEL`. Identify the show face, handling and fit before suggesting a trial.
+
 For visible vertical joins, [compare placement and contour scarf](SLICING.md#hide-a-visible-seam). Carry the selected `--seam` through preparation and final preflight. Inspect the intended surface in Preview.
 
 For glow artwork, look up “glow insert depth” and “solid fine artwork”. Compare the thin surface with a separate, deeper test insert. Check the narrowest channel, every loose loop and the actual colour depth. Review how often the owner would need to swap spools during an integrated print.

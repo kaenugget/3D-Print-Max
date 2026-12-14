@@ -5,6 +5,8 @@ description: Inspect or repair meshes, generate coupons and mating features, tra
 
 # print-edit
 
+For a cosmetic finish on STL or OBJ, run `printmax surface MODEL`, then [prepare a finish trial](../print-guide/FINISHING.md#before-slicing) with `--finish auto` and the known `--show-face`. Leave fuzzy skin opt-in. Keep seam painting and adaptive layers as explicit Studio steps. Preserve existing 3MF assignments.
+
 Use `printmax prepare MODEL.stl --material pla --out NEW_FOLDER` for a review copy. Keep existing 3MF assignments with `printmax prepare MODEL.3mf --share --out NEW_FOLDER`. Check `review.json` for holds. Review the geometry-only copy separately for rights, names, paint and colours. Keep the local project private.
 
 For inlays run `printmax pieces MODEL --out NEW_FOLDER` on both the insert and housing. Match the numbered XY outlines in `pieces.svg` with the bounds in `report.json`. Inspect detached loops, internal shells and mating recesses before joining anything. Compare overhangs with actual bridge layers even if Studio reports no warnings.

@@ -292,6 +292,22 @@ class Max(unittest.TestCase):
                 self.call("reserve", job, "--gui", self.gui, "--idle", "--go",
                           "--leveling", "on", "--flow-cal", "auto", "--bed-temp", "60", rc=1)
 
+    def test_finish_preflight(self):
+        import finishing
+        trial = finishing.make_plan("smooth", dict(curved_walls=False, broad_top=True), "pla", None)
+        report = self.root / "finish.json"
+        save(report, dict(finish=trial, material="pla", state="review"))
+        for speed in ("60", "200"):
+            self.settings.update(trial["settings"], outer_wall_speed=[speed])
+            self.store()
+            emitted = dict(trial["settings"], outer_wall_speed=speed)
+            for path in (self.gui, self.cli):
+                path.write_text(plate() + "".join(f"; {k} = {v}\n" for k,v in emitted.items()))
+            result = self.call(*self.before, "--finish-report", report, "--brief", rc=0 if speed == "60" else 2)
+            self.assertEqual(result["settings_review"]["finish"], trial)
+            if speed == "200":
+                self.assertIn("finish-mismatch-outer_wall_speed", result["issues"])
+
     def test_same_layer_swap(self):
         self.settings["filament_settings_id"] = [BLACK] * 5
         self.store()
