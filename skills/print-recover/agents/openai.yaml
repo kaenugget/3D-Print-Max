@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Recover"
+  short_description: "Map object progress and lay out missing pieces"
+  default_prompt: "Use $print-recover to review my partial plate failure and plan the missing pieces."

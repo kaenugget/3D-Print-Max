@@ -1,0 +1,24 @@
+---
+name: print-model
+description: Build or revise printable models from measurements or references, compare same-camera silhouettes, protect unrelated parts and organise a current project with prior iterations.
+---
+
+# Model and compare
+
+Run `printmax` from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Begin with the real use, one measured dimension, important views, critical interfaces and surfaces that must stay unchanged. Keep unknown dimensions explicit.
+
+For a measured outline use `printmax trace --help`. Use `printmax assemble --help` for supported parametric hardware and joints. Use editable CAD for dimension-driven components and Blender for shaped surfaces when available. Block out front and side proportions first. Compare three recognisable landmarks before investing in texture or minor details. Keep editable source and export one common-coordinate model in mm for inspection.
+
+## Review a saved version
+
+```sh
+printmax revision new.3mf --previous old.3mf --reference front.jpg --source build.py --out review-02
+```
+
+For the first version omit `--previous`. Each output folder is new. Treat the selected review folder as the current delivery and keep previous work in its original location. The command preserves the current file, optional previous file under iterations, optional source and hashes. It never executes the source. Keep dependencies with the original. The reference appears in the private front comparison. Exclude that image when sharing without redistribution rights.
+
+Read the part IDs in report.json. Repeat with `--allow PART` per intended edit in a new folder to flag changes outside that list. A single STL is one mesh. Compare only matching coordinate systems and consistent part IDs. Triangle checks include positions and winding. Inspect appearance, paint and assignments independently.
+
+Inspect front, right, top and assembled views. These are approximate flat-shaded projections of the saved poses. For separate print layouts supply a seated assembly too. Compare the reference manually with matching perspective. Identify both improvements and regressions. Keep the last preferred revision when a protected change or visible regression remains. Hand mechanical checks to [print-fit](../print-fit/SKILL.md) and slicing to [print-edit](../print-edit/SKILL.md).
+
+For Studio 3MF files the report compares the saved filament palette and types when available. A changed palette needs review even for an allowed geometry edit. Generic meshes have no Studio palette evidence. Check the tool assigned to each part and painted region in the actual slice.

@@ -320,6 +320,19 @@ class Max(unittest.TestCase):
         self.assertEqual(r["changes"]["deposition_order"][1]["from_slot"], "external")
         self.assertEqual(r["settings_review"]["unused_project_entries"], [2, 3, 4])
 
+    def test_monitor_handoff(self):
+        self.call("watch","policy","pause-confirmed")
+        job=self.call(*self.before)["job"]["id"]
+        self.call("clear",job,"clear")
+        self.call("reserve",job,"--gui",self.gui,"--leveling","on","--flow-cal","auto","--bed-temp","60","--idle","--go")
+        active=self.call("active",job,"--observed-job",PRIVATE,"--device-state","printing","--run","run-1","--observe-only")
+        self.assertEqual(active["watch_policy"],"observe-only")
+        watch=self.call("watch","start","--job",job,"--manual")
+        self.assertEqual(watch["binding"],[PRIVATE,PRIVATE,"run-1"])
+        self.assertEqual(self.call("watch","prompt",job)["policy"],"observe-only")
+        self.assertEqual(self.call("finish",job,"finished")["state"],"finished")
+        self.assertEqual(self.call("watch","policy")["policy"],"pause-confirmed")
+
     def test_send(self):
         job = self.call(*self.before)["job"]["id"]
         reserve = [

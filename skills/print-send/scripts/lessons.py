@@ -8,6 +8,9 @@ import printlog
 import profiles
 
 QUESTIONS = {
+    "slow-pull": "After cooling, does the connector hold during a slow pull?",
+    "fast-pull": "How does the cooled connector behave on a quick pull?",
+    "play": "What side play did you measure after repeated insertion?",
     "grip": "Does the chosen grip still hold securely after repeated use?",
     "magnet": "Does the connector stay seated, and how much wobble remains?",
     "exposure": "Is enough of the fitted component exposed?",
@@ -33,7 +36,7 @@ RULES = {
     "calibration": ["calibration"],
     "support": ["supports"],
 }
-TERMINAL = ("ok", "failed", "stopped")
+TERMINAL = ("ok", "finished", "failed", "stopped")
 RESULTS = ("pass", "mixed", "fail", "unknown")
 
 
@@ -160,7 +163,7 @@ def run(args, history):
             key, _, result = pair.partition("=")
             if key not in QUESTIONS or key in changes or result not in RESULTS:
                 raise ValueError("Use one FEATURE=pass|mixed|fail|unknown per check")
-            if result == "pass" and job["state"] != "ok":
+            if result == "pass" and job["state"] not in ("ok","finished"):
                 raise ValueError("A failed or stopped print cannot establish a physical pass")
             changes[key] = result
         prev = latest(events)

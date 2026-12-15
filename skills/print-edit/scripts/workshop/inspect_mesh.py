@@ -355,8 +355,21 @@ def layout(a, folder):
                 part.apply_transform(tm.transformations.rotation_matrix(math.pi / 2, [0, 0, 1]))
             part.apply_translation(np.array([*item["xy_mm"], 0]) - part.bounds[0])
             parts.append(part)
+        if getattr(a, "piece_ids", None):
+            scene = tm.Scene()
+            for m, (_, item) in zip(parts, plate["items"]):
+                name = a.piece_ids[item["source"]]
+                item["piece_id"] = name
+                scene.add_geometry(m, node_name=name, geom_name=name)
+            dest = folder / f"plate-{i + 1}.3mf"
+            scene.export(str(dest))
+            reopened = tm.load_scene(dest)
+            require(len(reopened.geometry) == len(parts) and
+                    np.allclose(reopened.bounds, scene.bounds, atol=1e-5), "3MF roundtrip changed plate")
+            plate["assembly"] = dict(file=dest.name, sha256=hash_file(dest))
         output.append(
             dict(
+                **({"assembly":plate["assembly"]} if "assembly" in plate else {}),
                 group=plate["group"],
                 file=save(folder, f"plate-{i + 1}", tm.util.concatenate(parts)),
                 placements=[p[1] for p in plate["items"]],

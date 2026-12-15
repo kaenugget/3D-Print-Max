@@ -1,6 +1,6 @@
 ---
 name: print-watch
-description: Check on a running Bambu Lab print by reading Bambu Studio's Device tab with computer use and looking at the printer through a second camera (a Tapo, for example) or the printer's own. Records directly from a selected Bambu Studio Device camera or Tapo Live View on macOS without RTSP. Saves timestamped photos at checks, captures independently during a watch and makes a local MP4 timelapse. Reports progress, time left, temperatures, errors and what the picture shows. Use when the user asks to check, watch or monitor a print, asks whether a print looks OK, or wants to be told if a print is failing. Observes only, unless the user has said in this conversation that pausing is allowed.
+description: Check on a running Bambu Lab print by reading Bambu Studio's Device tab with computer use and looking at the printer through a second camera (a Tapo, for example) or the printer's own. Records directly from a selected Bambu Studio Device camera or Tapo Live View on macOS without RTSP. Saves timestamped photos at checks, captures independently during a watch and makes a local MP4 timelapse. Reports progress, time left, temperatures, errors and what the picture shows. Use when the user asks to check, watch or monitor a print, asks whether a print looks OK, or wants to be told if a print is failing. Defaults to observation. Honour the owner’s saved pause policy and any stricter current instruction.
 ---
 
 # print-watch
@@ -15,11 +15,19 @@ A wrong click here can ruin a print or damage a printer, so the allowed actions 
 
 **Allowed:** select a camera-only crop in the local Print Max picker, bring Bambu Studio to the front, select the printer if several are listed, press play on the camera view, switch the printer light on if the picture is too dark to judge, scroll, take screenshots, run `camera.py status`, `camera.py snapshot` and local `printmax watch` recording commands, open Live View in the camera's own app.
 
-**Allowed only if the user said so in this conversation:** press Pause, once, for a failure from the list below that you are confident about.
+**Pause once only under the confirmed-failure procedure below.** All other signs are alert-only. A request to watch or send grants no pause permission.
 
 **Never:** Stop or cancel a print. Start, send or resume a print, including pressing Resume on a pause. Press any button in a dialog that Bambu Studio puts over the Device tab. Change temperature, speed, fans or filament. Load or unload filament. Touch the Prepare or Preview tabs, or the open project. Accept anything about firmware, updates, login or permissions; leave it and tell the user. Run `camera.py setup`, read `~/.3d-print-max/camera.json`, or ask for a camera password in chat. Click a button or an icon in the camera's app: the round button on a camera's tile switches that camera off.
 
 When you are unsure what a control does, do not click it. Take a screenshot and ask.
+
+## Confirmed-failure procedure
+
+1. Use the same private Print Max home through send, watch and every scheduled check. Separate owners sharing a computer need separate `PRINTMAX_HOME` directories. Check `printmax watch policy`. Only on explicit owner instruction save `printmax watch policy pause-confirmed` or revoke with `printmax watch policy observe-only`. An explicit observe-only job always wins. Pass `--observe-only` at watch start or on the next observation to lock that watch down. Read `printmax watch status ID` each time. Missing identity, unclear authority or a conflicting instruction means alert and observe only.
+2. For a tracked job use the existing ID and verified run from send. Otherwise supply `--printer NAME --device-job TITLE --run RUN` together at start. RUN must be a unique identifier or exact start timestamp independently verifiable from Device. Never invent one or reuse a filename as a run. Without reliable binding continue observing. Use `printmax watch prompt ID` for each scheduled handoff. Keep the same ID and owner profile, and carry any stricter instruction verbatim. The command produces instructions for the scheduler. It does not schedule a check.
+3. On suspected spaghetti, detachment or nozzle blob alert immediately. Take another fresh `watch check ID` after about five seconds, within this check. Align using plate edges and fixed landmarks on the moving plate. Verify the same defect persists. Exclude transient strands, purge, brims, reflections and printhead occlusion. For each frame independently verify the current Device identity. Record e.g. `printmax watch observe ID --state printing --layer 13 --printer NAME --device-job TITLE --run RUN --photo PHOTO --visibility clear --clock HH:MM:SS --sign spaghetti`. Other signs are `detachment` and `nozzle-blob`. Use actual readings. On clockless Studio only, substitute `--live-motion` after directly seeing continuous live movement. No motion or stale clock means no intervention. Use `--stable` only after observing stable adhesion relative to the bed.
+4. Only with effective opt-in and two confirmed frames, re-read Device immediately. Verify the exact printer, job, run, current layer, Printing state and unobscured Pause control. Exclude pending firmware or planned pauses, swaps, errors and dialogs. Run `printmax watch pause-check ID --printer NAME --device-job TITLE --run RUN --device-state printing --layer N --plate-relative --control-visible` only when each assertion is true. It consumes the one opportunity on eligibility. Never reuse a receipt. Only if eligible and everything remains unchanged, press Pause once immediately through computer use. A blocked or ambiguous click consumes the attempt too.
+5. Read Device again within seconds. Record the same three verified identity fields with `watch observe ID --state paused --layer N` only after seeing Paused. Report the sign, photo, layer and verified or uncertain outcome immediately. Never repeat the click, resume, cancel or dismiss a dialog. If blocked, uncertain or observe-only, alert immediately and keep watching. Keep the schedule enabled through an incident. If timing or access prevents a check, report the coverage gap.
 
 ## Driving Bambu Studio
 
@@ -68,7 +76,7 @@ Archive a fresh camera photo at every inspection by default. Respect requests fo
 - **At each inspection** — Run `printmax watch check ID` and look at the returned photo. For further useful pictures, repeat with the same ID. Every successful check saves a separate image with the UTC capture time in its filename. An earlier frame is for comparison only. If the job changes, end this watch before taking pictures of another job.
 - **Between inspections** — With a selected Studio or Tapo view, or a configured room stream with ffmpeg, the local timer takes its own frame immediately and every 30 seconds, independent of the AI check schedule. Use `--interval SECONDS` to change the cadence or `--checks-only` for inspection photos alone. Timer frames receive no automatic AI inspection. For an app without automatic capture, save the camera-only crop at each inspection with `printmax watch check ID --image CAMERA.png`. Omit ID for a single check. If unable to save a camera-only image, say so and continue the visual check. Never substitute a screenshot of the desktop.
 - **During troubleshooting** — Use `printmax watch status ID` to check the latest photo, missed count and timer. Three byte-identical photos in a row flag `possibly-frozen`. Confirm movement in Live View before giving a fresh visual verdict. A static scene can also repeat. Report gaps or a stopped timer. The timer ends after 20 minutes without an inspection attempt, or at the requested time limit, and builds a partial movie. A checks-only session needs an explicit finish. If a timer stopped unexpectedly, confirm the same print is still active before restarting it. For an untracked print, finish the old ID and start a fresh recording.
-- **At every exit** — Take one last inspection photo while the job is still in view. For an actual tracked job outcome, `printmax finish JOB_ID ok|failed|stopped` finalizes its recording automatically. Otherwise run `printmax watch finish ID` to end only the recording. Do this also on cancellation, alarm, handoff failure, time limit or inability to continue. Never mark a running print finished because watching ended. Include the movie link, archive path, frame count and any gaps in the final report.
+- **At every exit** — Take one last inspection photo while the job is still in view. For an actual tracked job outcome, `printmax finish JOB_ID finished|failed|stopped` finalizes its recording automatically. Otherwise run `printmax watch finish ID` to end only the recording. Do this also on owner cancellation, handoff failure, time limit or inability to continue. Never mark a running print finished because watching ended. Include the movie link, archive path, frame count and any gaps in the final report.
 
 The local archive lives under `~/.3d-print-max/watches/ID/` or the configured Print Max home. Originals stay there outside the rolling snapshot cache until the owner removes them. At 30 seconds there are about 120 timer photos per hour. Capture pauses below 512 MiB of free space. With ffmpeg installed, two or more images produce a silent H.264 MP4 in capture order. Very short clips play more slowly. For one frame, link the photo. If encoding fails, fix the encoder or free space and retry `printmax watch finish ID`. This leaves the print log untouched.
 
@@ -157,13 +165,13 @@ printmax watch observe ID --state finished --layer 702
 
 Use `--clock HH:MM:SS` or an ISO timestamp only when read directly from that inspection photo. Use `--visibility obstructed` when the head blocks the part. Report “the printhead hides the first layer, adhesion unverified” even when Device readings look normal. Use `clear` only when the relevant area is visible. Keep appearance, adhesion and physical fit separate.
 
-`observe` records the supplied evidence locally in `observations.jsonl`. Use `next_check_seconds` to schedule the next agent check. The command never reads the printer by itself. A confirmed terminal state ends the recording and attempts the movie. Last layer alone cannot end a watch. Record the actual outcome separately with `printmax finish`. An unplanned pause or a one-hour planned pause also ends the watch and needs an alert, leaving printer status unchanged.
+`observe` records the supplied evidence locally in `observations.jsonl`. Use `next_check_seconds` to schedule the next agent check. The command never reads the printer by itself. A confirmed terminal state ends the recording and attempts the movie. Last layer alone cannot end a watch. Record the actual outcome separately with `printmax finish`. An unexpected pause needs an immediate alert and continued checks. The one-hour planned pause or swap timeout still applies.
 
 ## Report
 
 For repeat work, distinguish runtime and material actually consumed from slicer estimates. Reconcile [shop records](../print-send/SHOP.md) once per confirmed job, including failures, when the owner supplies usage. Keep observed functional outcomes in `printmax trial`. A camera cannot weigh filament or confirm a physical fit.
 
-At completion, use the [physical review guide](../print-send/LEARNING.md). Ask the owner for the relevant cooled-part checks from `printmax review JOB_ID`. An already logged job can be found with `printmax learn`. Keep print completion and functional outcome separate. When the owner reports a measured result, [record the trial](../print-guide/PLANNING.md) against the actual slice and setup. Never turn camera evidence alone into a fit, seal, strength or durability pass.
+Device Finished means physical yield unknown, even at the final layer. Reserve `ok` for owner-confirmed usable output. At completion, use the [physical review guide](../print-send/LEARNING.md). Ask the owner for the relevant cooled-part checks from `printmax review JOB_ID`. An already logged job can be found with `printmax learn`. Keep print completion and functional outcome separate. When the owner reports a measured result, [record the trial](../print-guide/PLANNING.md) against the actual slice and setup. Never turn camera evidence alone into a fit, seal, strength or durability pass.
 
 Keep it to a few lines:
 
@@ -190,14 +198,14 @@ When the user asks you to watch a print, repeat the check on a timer. Every resu
 
 Then:
 
-- Follow `next_check_seconds`. Check every two minutes at startup, every minute approaching a planned pause, every three minutes during it and every ten minutes during ordinary printing. Shorten checks near the finish using remaining seconds and the last layers. Layer speeds vary. Check sooner if progress accelerates.
+- Follow `next_check_seconds`. Check every minute through layer 15 and until adhesion is visibly stable, every minute approaching a planned pause, every three minutes during it and every ten minutes during ordinary printing. Shorten checks near the finish using remaining seconds and the last layers. Layer speeds vary. Check sooner if progress accelerates.
 - Wait with plain sleeps of 3 minutes or less, several in a row for a longer wait. One 9-minute sleep ended a run with a provider "400 Bad Request". Do not hold the screen in between.
 - After each check, report one line. Report in full only when the verdict changes.
-- **Failing:** raise the alarm with the picture. Pause only if the user allowed it, then confirm the state now reads paused.
-- **Worth a look:** raise the alarm, check again in 3 minutes, and keep watching.
+- **Failing:** raise the alarm with the picture. Follow the confirmed-failure procedure above.
+- **Worth a look:** raise the alarm, check again within seconds, and keep watching.
 - **Could not see,** three checks in a row: raise the alarm. A watch that cannot see is not a watch.
-- Stop when the print finishes, fails or sits in an unplanned pause; when a planned pause has lasted an hour; or when the time the user gave runs out. Say why you stopped, and say what the camera could not show, so the owner knows what to check by hand.
-- For a tracked send, verify the matching job and record the actual outcome with `printmax finish JOB_ID ok|failed|stopped`. Use `printmax status --printer NAME` to recover the ID. For a legacy untracked print only, record how it ended with `python3 <this skill's folder>/../print-send/scripts/printlog.py finish --printer NAME --outcome ok|failed|stopped`.
+- Stop when the print reaches a verified terminal Device state; when a planned pause has lasted an hour; or when the time the user gave runs out. Say why you stopped, and say what the camera could not show, so the owner knows what to check by hand.
+- For a tracked send, verify the matching job and record the actual outcome with `printmax finish JOB_ID finished|failed|stopped`. Use `printmax status --printer NAME` to recover the ID. For a legacy untracked print only, record how it ended with `python3 <this skill's folder>/../print-send/scripts/printlog.py finish --printer NAME --outcome finished|failed|stopped`.
 
 **Raising the alarm.** A line in the middle of a long turn can go unseen. If you have a shell, also post a desktop notification:
 
@@ -205,13 +213,13 @@ Then:
 osascript -e 'display notification "Looks like spaghetti at layer 40" with title "print-watch" sound name "Sosumi"'
 ```
 
-If you cannot, finish the recording and end your turn with the report when the verdict is **failing**, or when it has been **worth a look** twice running. A finished turn is what the app notifies about. Say that the watch has stopped and how to start it again.
+If desktop notification fails, use the available immediate user alert channel and continue the watch. Never disable scheduled checks just to deliver an alert. A visual failure is not a terminal Device state.
 
 ## Limits
 
 - Proven on real A1 prints (2026-11-25): loading this skill, Device readings through a whole print, recognising a planned pause and the finish, pictures through the Tapo app, and a watch run as a chain of single checks.
 - The macOS picker, crop, independent capture and MP4 were tested on a synthetic window. Actual Tapo playback, protected video behaviour and app timeouts still need a live test.
-- Not yet proven: `camera.py` against a real camera, Bambu Studio's own camera, the failure list (no print has failed under watch), and whether the desktop notification appears (the command returned without an error). Report any step that did not work as described so the skill can be fixed.
+- Not yet proven: `camera.py` against a real camera, Bambu Studio's own camera, live pause intervention, and whether the desktop notification appears (the command returned without an error). Report any step that did not work as described so the skill can be fixed.
 - A camera check every few minutes misses things and sometimes sees problems that are not there. It does not make it safe to leave a printer unattended.
 - The Mac must stay awake with Bambu Studio open.
 
@@ -220,3 +228,7 @@ If you cannot, finish the recording and end your turn with the report when the v
 When Device explicitly requests filament removal, alert the owner immediately with the visible instruction, current layer, job ID and next spool. Record the actual route, for example `printmax watch observe ID --state paused --source dialog --layer 1 --swap 'External glow to AMS black'`. A layer number or error code alone cannot identify a swap. Treat an unrelated warning separately. Never click Continue or operate the printer.
 
 Keep the pending action visible through missing observations. A confirmed return to printing clears it. On timeout, report that monitoring stopped, show the pending action and offer to continue. Once the owner confirms the same job is still running or waiting, use `printmax watch continue ID --same-job`. Check Device immediately. The original recording and history stay together. The previous time limit expires and regular inspection timeouts still apply.
+
+## Related checks
+
+For a loose or failed part, use [print-recover](../print-recover/SKILL.md) with the matching sliced export and current layer. Identify affected group members before discussing a skip. Leave that decision and action with the operator.

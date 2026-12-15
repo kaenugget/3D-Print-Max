@@ -118,7 +118,7 @@ List anything you could not check. Do not leave it out to make the summary look 
 4. Bambu Studio switches to the Device tab. The job's name should appear and the state should leave idle within two minutes. Report what you see. If the job has not started, report that and stop. Do not send again.
 5. Check `printmax discover --pid PID --since SLICE_START_UNIX --job JOB_ID` for the newest Studio G-code. Match PID, plate, time, job and digest. Review actual temperatures and pauses. An absent or mismatched export calls for a fresh check in Studio. Never resend to resolve uncertainty.
 6. Record the observed matching active job with `printmax active`. This adds the print log entry. If startup is uncertain, log `startup-uncertain`, leave the reservation open and stop.
-7. Offer to watch with `print-watch`. When requested, pass on the job ID and planned pauses so the watch can save inspection photos and record its timelapse. Sending alone does not start recording. At the verified end use `printmax finish JOB_ID ok|failed|stopped`. Use `printmax review JOB_ID` after cooling. Record only owner observations. For troubleshooting use `printmax feedback --last-job`.
+7. Read `printmax watch policy` from the owner’s profile. Record the exact Device run ID or verified start timestamp with `printmax active ... --run RUN` when available. Pass an explicit observe-only instruction through `active --observe-only`. Keep that override with the job across troubleshooting. Send never presses Pause. Use the returned watch command only when monitoring is requested, then generate the scheduled instructions with `printmax watch prompt ID`. Offer to watch with `print-watch`. When requested, pass on the job ID and planned pauses so the watch can save inspection photos and record its timelapse. Sending alone does not start recording. At the verified end use `printmax finish JOB_ID finished|failed|stopped`. Use `printmax review JOB_ID` after cooling. Record only owner observations. For troubleshooting use `printmax feedback --last-job`.
 
 ## Limits
 
@@ -127,3 +127,7 @@ List anything you could not check. Do not leave it out to make the summary look 
 - The advice is only as good as the log. With an empty log it says on for both.
 - "On, unless there is evidence for skipping" and the 15 C bed-temperature step are this skill's rules of thumb. Bambu's own advice is to leave both on.
 - A picture of the plate can miss small scraps.
+
+## Related checks
+
+For approved supports, save a sliced reference with `printmax support-lock reference.3mf --out supports.json` and pass `--support-report supports.json` to preflight. Resolve any hold before sending. For repeat orders use [print-production](../print-production/SKILL.md).

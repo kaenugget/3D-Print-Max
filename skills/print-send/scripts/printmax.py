@@ -23,6 +23,7 @@ import lessons
 import studio_files
 import workbench
 import onboarding
+import operations
 import finishing
 import prepare
 import trials
@@ -151,6 +152,16 @@ def preflight(a, catalog):
         issues.append("project-machine")
     report["settings_review"] = slices.review_settings(project, gui, a.wall_generator, report["project_overrides"], a.seam)
     issues.extend(report["settings_review"]["issues"])
+    footprint=gui["footprint"]
+    report["settings_review"]["footprint"]=footprint
+    if footprint["narrow_rings"]:
+        footprint["warning"]="Narrow ring contact. Inspect each first-layer loop and watch adhesion."
+        if any(r["separate_brim"]!="observed" for r in footprint["narrow_rings"]):
+            issues.append("ring-brim-unverified")
+    if a.support_report:
+        support = operations.verify_support(a.support_report, project, gui, report["project_overrides"])
+        report["settings_review"]["supports"] = support
+        issues.extend(support["holds"])
     if a.finish_report:
         trial = finishing.read(a.finish_report)
         report["settings_review"]["finish"] = trial
@@ -281,6 +292,7 @@ def update(a, report=None):
                     id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
                 )
             job.update(
+                pause_layers=sorted(a.planned_pause),
                 gui_sha=report["gui_sha"],
                 metrics={k: metrics(report[k]) for k in ("cli", "gui")},
                 differences=report["differences"],
@@ -338,7 +350,7 @@ def update(a, report=None):
                     "running",
                 ):
                     raise ValueError("No matching active job. Do not resend.")
-                job["state"] = "active"
+                job.update(state="active",observe_only=a.observe_only,run=a.run)
                 entries = printlog.read()
                 if not any(e.get("job_id") == job["id"] for e in entries):
                     entries.append(
@@ -375,6 +387,9 @@ def update(a, report=None):
         response = dict(
             id=job["id"], state=job["state"], plate_confirmation_current=job["clear_until"] > time.time()
         )
+        if a.cmd=="active":
+            response["watch_policy"]="observe-only" if job["observe_only"] or not (HOME/"watch-policy").is_file() or (HOME/"watch-policy").read_text()!="pause-confirmed" else "pause-confirmed"
+            response["watch_command"]="printmax watch start --job "+job["id"]+(" --observe-only" if job["observe_only"] else "")
         if a.cmd == "finish" and job["state"] in lessons.TERMINAL:
             response["physical_review"] = lessons.record(job, [])
             response["studio_estimate"] = job.get("metrics", {}).get("gui")
@@ -387,6 +402,9 @@ DESIGN = {
     "calibrate": "Generate colour, fit, thread and snap test pieces",
     "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
     "trace": "Rebuild a flat part from a calibrated silhouette",
+    "recover": "Pack outstanding replacement pieces by spool",
+    "joint": "Sample a rigid insertion and its reverse orientation",
+    "revision": "Archive a project and compare matched views",
     "surface": "Assess cosmetic faces, seams, ironing and layer choices",
     "pieces": "Map disconnected mesh pieces in a top view",
     "analyze": "Locate functional risks in a mesh",
@@ -422,6 +440,7 @@ def parser():
         if verb == "preflight":
             context(p)
             p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
+            p.add_argument("--support-report", help="Approved support-lock JSON from a reference plate")
             p.add_argument("--finish-report", help="Require the finish settings from a prepared mesh review.json")
             p.add_argument("--seam", choices=slices.SEAMS, help="Require the same explicit seam policy as prepare")
             p.add_argument("--wall-generator", choices=("arachne", "classic"), help="Required project and slice wall generator")
@@ -460,10 +479,12 @@ def parser():
             p.add_argument("--flow-cal", choices=["on", "off", "auto", "none"], required=True)
             p.add_argument("--bed-temp", type=int, required=True)
         elif cmd == "active":
+            p.add_argument("--observe-only",action="store_true")
+            p.add_argument("--run",help="Verified unique Device run identifier or start timestamp")
             p.add_argument("--observed-job", required=True)
             p.add_argument("--device-state", required=True)
         else:
-            p.add_argument("outcome", choices=["ok", "failed", "stopped", "never-sent"])
+            p.add_argument("outcome", choices=["ok", "finished", "failed", "stopped", "never-sent"])
             p.add_argument("--verified-unsent", action="store_true")
     for name, help_text in DESIGN.items():
         sub.add_parser(name, help=help_text)
@@ -485,6 +506,7 @@ def parser():
     trials.configure(sub)
     estimates.configure(sub)
     shop.configure(sub)
+    operations.configure(sub)
     sub.add_parser("plan", help="Plan tests, design checks and a plate budget. See plan --help.")
     sub.add_parser("gauge", help="Make a dimensioned bore test strip. See gauge --help.")
     sub.add_parser("watch", help="Record timestamped checks and a local timelapse. See watch --help.")
@@ -520,7 +542,10 @@ def main():
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
     ok = True
-    if a.cmd == "prepare":
+    if a.cmd in operations.COMMANDS:
+        result = operations.run(a)
+        ok = not result.get("holds")
+    elif a.cmd == "prepare":
         result = prepare.run(a)
         ok = not result["holds"]
     elif a.cmd in ("onboard", "filament"):

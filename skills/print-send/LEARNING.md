@@ -24,7 +24,7 @@ The preflight `learning` section groups results by feature. A repeat requires th
 
 ## After removal
 
-`printmax finish JOB_ID ok` records verified machine completion and returns the pending checks. For a sleeve, check grip retention, connector wobble, component exposure, surface feel and support release. Ask about the most useful unknowns together. Only save results the owner actually reported.
+`printmax finish JOB_ID finished` records machine completion with unknown physical yield. Reserve `ok` for owner-confirmed usable prints. The finish command records the terminal state and returns the pending checks. For a sleeve, check grip retention, connector wobble, component exposure, surface feel and support release. Ask about the most useful unknowns together. Only save results the owner actually reported.
 
 ```sh
 printmax review JOB_ID

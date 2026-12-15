@@ -19,6 +19,7 @@ from pathlib import Path
 import camera
 import tapo
 import observations
+import intervention
 
 HOME = Path(camera.HOME).expanduser().resolve()
 ROOT = HOME / "watches"
@@ -82,6 +83,7 @@ def describe(path, data):
     video = path / "timelapse.mp4"
     return dict(
         id=path.name,
+        policy=intervention.effective(HOME,data),
         continue_command=(f"watch continue {path.name} --same-job" if data.get("reason") in
                           ("pause-timeout", "inspection-timeout", "watch-limit") else None),
         directory=str(path),
@@ -115,12 +117,32 @@ def preference(choice=None):
     return dict(source=saved or "studio", saved=bool(saved), offer_tapo=not saved)
 
 
-def start(job=None, interval=30, checks_only=False, minutes=None, window=None, crop=None):
+def start(job=None, interval=30, checks_only=False, minutes=None, window=None, crop=None, observe_only=False, binding=None):
     path = folder(job or secrets.token_hex(8))
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(path):
+        pauses=[]
         if job:
             check_job(job)
+            row=next(j for j in json.loads((HOME/"jobs.json").read_text()) if j["id"]==job)
+            observe_only=observe_only or row.get("observe_only",False)
+            pauses=row.get("pause_layers",[])
+            if row.get("run"):
+                tracked=[row["printer"],row["name"],row["run"]]
+                if binding and binding!=tracked:
+                    raise ValueError("Run binding differs from send")
+                binding=tracked
+        if binding and not job and (HOME/"jobs.json").exists() and any(
+            j.get("printer")==binding[0] and j.get("state") in ("active","reserved")
+            for j in json.loads((HOME/"jobs.json").read_text())):
+            raise ValueError("Resolve the tracked job and use its watch ID")
+        if (path/"state.json").exists():
+            old=state(path)
+            if binding and old.get("binding")!=binding:
+                raise ValueError("Watch belongs to another run")
+            if observe_only:
+                old["observe_only"]=True
+                save(path,old)
         if running(path):
             previous = state(path)
             if window and previous.get("source") != window:
@@ -136,20 +158,24 @@ def start(job=None, interval=30, checks_only=False, minutes=None, window=None, c
             if pref["saved"] or not camera.discover()[0]:
                 window = pref["source"]
         if window in ("studio", "tapo"):
-            binding = tapo.bind(crop, studio=window == "studio")
+            camera_binding = tapo.bind(crop, studio=window == "studio")
             available = True
             source_name = window
         else:
-            binding = None
+            camera_binding = None
             config = camera.discover()[0] if window != "manual" else None
             available = config is not None and bool(shutil.which("ffmpeg"))
             source_name = "stream" if available else "manual"
         timed = not checks_only and available
         data.update(
+            binding=data.get("binding",binding),
+            observe_only=bool(observe_only or data.get("observe_only",False) or intervention.policy(HOME)!=intervention.OPT_IN),
+            planned=pauses,
+            _evidence=[],
             reason=None,
             _tracked=bool(job),
             source=source_name,
-            _tapo=binding,
+            _tapo=camera_binding,
             manual_only=window == "manual",
             _last_digest=None,
             last_check=None,
@@ -469,6 +495,7 @@ def main():
     resume.add_argument("id")
     resume.add_argument("--same-job", required=True, action="store_true")
     start_args = commands.add_parser("start", help="Record while watching. Default interval is 30 seconds.")
+    intervention.configure(commands,start_args)
     start_args.add_argument("--job", help="Active printmax job ID. Omit to get a new watch ID.")
     start_args.add_argument("--interval", type=int, default=30, metavar="SECONDS")
     start_args.add_argument("--minutes", type=int, help="Optional recording time limit")
@@ -501,7 +528,18 @@ def main():
     a = parser.parse_args()
     if getattr(a, "crop", None) and a.action != "reselect" and a.window not in ("studio", "tapo"):
         parser.error("--crop requires --studio or --tapo")
-    if a.action == "preference":
+    if a.action=="policy":
+        result=dict(policy=intervention.policy(HOME,a.choice))
+    elif a.action in ("prompt","pause-check"):
+        path=folder(a.id)
+        with locked(path):
+            data=state(path)
+            if a.action=="prompt":
+                result=intervention.prompt(HOME,data,a.id)
+            else:
+                result=intervention.decide(HOME,path,data,a,dt.datetime.now(dt.timezone.utc),expired(data))
+                save(path,data)
+    elif a.action == "preference":
         result = preference(a.choice)
     elif a.action in ("studio", "tapo"):
         result = tapo.invoke("status", studio=a.action == "studio")
@@ -525,7 +563,10 @@ def main():
     elif a.action == "start":
         if a.interval < 1 or (a.minutes is not None and a.minutes < 1):
             parser.error("Provide positive intervals and time limits.")
-        result = start(a.job, a.interval, a.checks_only or a.window == "manual", a.minutes, a.window, a.crop)
+        binding=[a.printer,a.device_job,a.run]
+        if any(binding) and not all(binding):
+            parser.error("Supply printer, device-job and run together")
+        result = start(a.job, a.interval, a.checks_only or a.window == "manual", a.minutes, a.window, a.crop,a.observe_only,binding if all(binding) else None)
     elif a.action == "check":
         if a.window and (a.id or a.image):
             parser.error("Use --studio or --tapo for a new single check. An existing watch remembers its own source.")
@@ -541,7 +582,11 @@ def main():
             data = state(path)
             if data["stopped"]:
                 raise ValueError("Watch already stopped.")
+            if a.observe_only:
+                data["observe_only"]=True
+                save(path,data)
             result = observations.evaluate(a, path, data, dt.datetime.now(dt.timezone.utc))
+            result["policy"]=intervention.effective(HOME,data)
             with (path / "observations.jsonl").open("a") as log:
                 log.write(json.dumps(result) + "\n")
             data.update(last_observation=result, heartbeat=time.time())

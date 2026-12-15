@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Fit"
+  short_description: "Check rigid insertion and sliced pocket closure"
+  default_prompt: "Use $print-fit to check my mating parts and insert pause timing."

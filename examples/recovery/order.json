@@ -1,0 +1,21 @@
+{
+  "sets": 5,
+  "parts": {
+    "tab": {
+      "per_set": 2,
+      "good": 2,
+      "pending": 1,
+      "failed_ids": [
+        "trial:4"
+      ],
+      "spool": "black",
+      "file": "../workshop/flow-tile/flow-tile.stl"
+    },
+    "disc": {
+      "per_set": 2,
+      "good": 4,
+      "spool": "pink",
+      "file": "../disc-trial.stl"
+    }
+  }
+}

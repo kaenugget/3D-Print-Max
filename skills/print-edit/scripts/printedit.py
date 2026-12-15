@@ -16,6 +16,18 @@ NS_PROD = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 NS_BAMBU = "http://schemas.bambulab.com/package/2021"
 # Settings that change how a part prints or looks. Always shown, whether or not they were allowed.
 WATCH = {
+    "support_style",
+    "support_threshold_angle",
+    "support_on_build_plate_only",
+    "support_bottom_z_distance",
+    "support_object_xy_distance",
+    "support_interface_top_layers",
+    "support_interface_bottom_layers",
+    "support_interface_spacing",
+    "support_bottom_interface_spacing",
+    "support_base_pattern",
+    "support_base_pattern_spacing",
+
     "layer_height", "initial_layer_print_height", "initial_layer_line_width", "wall_loops", "sparse_infill_density",
     "wall_generator", "support_top_z_distance", "sparse_infill_pattern", "top_shell_layers", "bottom_shell_layers", "enable_support",
     "override_filament_scarf_seam_setting", "seam_slope_type", "filament_scarf_seam_type",

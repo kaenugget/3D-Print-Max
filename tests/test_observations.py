@@ -35,12 +35,12 @@ class Adaptive(unittest.TestCase):
         def delay(state, n, *more):
             return self.step("--state", state, "--layer", str(n), *more)["next_check_seconds"]
 
-        self.assertEqual(delay("printing", 2, "--total", "702", "--pause-layer", "31"), 120)
+        self.assertEqual(delay("printing", 2, "--total", "702", "--pause-layer", "31"), 60)
         self.assertEqual(delay("printing", 7, "--remaining", "6600"), 60)
         self.assertEqual(delay("printing", 28), 60)
         self.assertEqual(delay("paused", 31, "--source", "dialog"), 180)
         self.now += dt.timedelta(minutes=13)
-        self.assertEqual(delay("printing", 32), 600)
+        self.assertEqual(delay("printing", 32), 60)
         self.assertEqual(delay("printing", 691, "--remaining", "43"), 43)
         self.assertEqual(delay("printing", 702), 60)
         self.assertIsNone(delay("finished", 702))

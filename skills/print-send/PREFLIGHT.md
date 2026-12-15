@@ -68,11 +68,11 @@ printmax reserve JOB_ID --gui studio.gcode.3mf --idle --go --bed-temp 60 --level
 # Only after seeing the matching job leave idle on Device
 printmax active JOB_ID --observed-job Grip --device-state printing
 # Only after verifying the outcome
-printmax finish JOB_ID ok
+printmax finish JOB_ID finished
 printmax feedback --last-job
 ```
 
-Reservation consumes the confirmation. If Send may have happened, leave it reserved and investigate. Never retry on uncertainty. Use `finish JOB_ID never-sent --verified-unsent` only with positive evidence that nothing was sent. Other terminal outcomes are `failed` and `stopped`. Only `ok` teaches the next slot recommendation. The guard is local to this data directory and printer name. It cannot prevent direct sends or sends from another computer.
+Reservation consumes the confirmation. If Send may have happened, leave it reserved and investigate. Never retry on uncertainty. Use `finish JOB_ID never-sent --verified-unsent` only with positive evidence that nothing was sent. Other terminal outcomes are `failed` and `stopped`. Device Finished leaves yield unknown. Only owner-confirmed `ok` teaches the next slot recommendation. The guard is local to this data directory and printer name. It cannot prevent direct sends or sends from another computer.
 
 Log encountered warnings, manual actions and failed automation via `printmax event JOB_ID --help`. Feedback covers the most recent preflight and recorded events. It only includes fixed categories and numeric slice metrics. It excludes job names, paths, camera details, raw log text, profiles, IDs and toolpaths. Review before sharing. No automatic upload.
 
@@ -101,3 +101,11 @@ Carry the requested wall generator into preflight with `--wall-generator arachne
 Read `changes.deposition_order` in order. Tools and unused entries use zero-based indices. Layers start at one. Map each depositing tool with `--map`. Label any unavailable source as unknown and hold. Show the first spool, each transition including repeats on one layer, and any separate pause commands. Toolpaths indicate deposition order. Only Device can confirm a firmware unload prompt.
 
 For an external spool and AMS, confirm the actual routing and who will handle each intervention before using `--confirm-native-swap`. Never add a pause just because both colours appear on one layer. Repeat `--planned-pause N` for deliberate G-code pauses. A pause on a tool-change layer needs review even if expected. Keep all existing script checks and approval steps.
+
+## Preserve an approved support recipe
+
+Run `printmax support-lock approved.3mf --plate 1 --out supports.json` on a reviewed Bambu sliced plate. Keep separate private files for each printer, nozzle, material and intended support setup. Check local overrides before choosing a reference. Add `--support-report supports.json` to preflight. Compare the reference against the saved project, emitted settings and overrides even when the two fresh exports agree. Missing settings or lost support paths hold the job. Inspect the reported layers in Studio Preview. Layer labels alone cannot prove effective separation or clean removal.
+
+## Narrow rings
+
+Check `settings_review.footprint` on the GUI slice. Near-concentric outer-wall contours within 3 mm centreline spacing trigger review. Look for a distinct set of enclosing brim paths on every ring. Missing or ambiguous separation holds preflight. Check irregular shapes, partial contours, path gaps, per-object overrides and neighbouring footprints manually in Preview. Report configured width, first-layer settings and commanded outer feed separately. A retry candidate is a 5 mm outer brim and 20 mm/s initial layer instead of 50 mm/s. This is a trial, with physical adhesion unverified. Keep the owner's original project.

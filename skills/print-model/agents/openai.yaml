@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Model"
+  short_description: "Compare saved models and protect unchanged parts"
+  default_prompt: "Use $print-model to compare these model revisions and show which parts changed."

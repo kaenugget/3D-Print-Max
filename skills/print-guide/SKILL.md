@@ -143,3 +143,7 @@ Never start a print from this skill. `print-send` does that, after its own check
 ## Adding to it
 
 Edit the CSV, keep every field in double quotes, then run `guide.py check`. It rejects incomplete rows, repeated names and setting names Bambu Studio does not have.
+
+## Related checks
+
+Route reference-led revisions to [print-model](../print-model/SKILL.md), mating parts and inserts to [print-fit](../print-fit/SKILL.md), failed plates to [print-recover](../print-recover/SKILL.md) and repeat orders to [print-production](../print-production/SKILL.md).

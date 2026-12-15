@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import math
+import footprints
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -13,7 +14,13 @@ SEAMS = {
     "back": {"seam_position": "back", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "none"},
     "scarf": {"seam_position": "aligned", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "external"},
 }
-SETTINGS = (
+SUPPORT = ("enable_support", "support_type", "support_style", "support_threshold_angle",
+           "support_on_build_plate_only", "support_top_z_distance", "support_bottom_z_distance",
+           "support_object_xy_distance", "support_interface_top_layers", "support_interface_bottom_layers",
+           "support_interface_spacing", "support_bottom_interface_spacing", "support_base_pattern",
+           "support_base_pattern_spacing")
+SETTINGS = SUPPORT + (
+    "print_sequence",
     "outer_wall_speed", "ironing_type", "fuzzy_skin", "fuzzy_skin_thickness",
     "fuzzy_skin_point_distance", "fuzzy_skin_first_layer",
     "seam_position", "override_filament_scarf_seam_setting", "seam_slope_type",
@@ -30,14 +37,11 @@ SETTINGS = (
     "initial_layer_print_height",
     "initial_layer_line_width",
     "brim_type",
-    "brim_width",
+    "brim_width", "brim_object_gap", "initial_layer_speed", "initial_layer_infill_speed",
     "sparse_infill_density",
     "wall_loops",
     "wall_generator",
     "sparse_infill_pattern",
-    "enable_support",
-    "support_type",
-    "support_top_z_distance",
     "curr_bed_type",
 )
 PARAM = re.compile(r"([A-Z])([-+]?(?:\d+(?:\.\d*)?|\.\d+))")
@@ -122,6 +126,10 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
     x = y = width = target = z = None
     absolute, relative_e, e, tool = True, None, 0, 0
     pauses, changes, bridges = [], [], set()
+    support_layers, object_rows, object_id = set(), {}, None
+    footprints_seen=footprints.Paths()
+    extrusion = {}
+    unmapped = False
     ironing = set()
     ramps, ramp_z, rising = set(), None, 0
     first_tool = previous_tool = None
@@ -143,8 +151,12 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                 text = line[1:].strip()
                 if text == "CHANGE_LAYER":
                     count += 1
+                    object_id = None
                     ramp_z, rising = None, 0
                     z = None
+                elif text.startswith("OBJECT_ID:"):
+                    raw_id = text.split(":", 1)[1].strip()
+                    object_id = raw_id if raw_id.isdecimal() else None
                 elif text.startswith("FEATURE:"):
                     ramp_z, rising = None, 0
                     feature = text.split(":", 1)[1].strip()
@@ -227,14 +239,31 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                     x = args["X"] if absolute else x + args["X"] if x is not None else None
                 if "Y" in args:
                     y = args["Y"] if absolute else y + args["Y"] if y is not None else None
+                if count==1:
+                    movement=(args["E"] if relative_e else args["E"]-e) if "E" in args else 0
+                    footprints_seen.move(feature,object_id,prev,(x,y),op,args,movement,relative_e is not None)
                 if "E" not in args:
                     continue
                 delta = args["E"] if relative_e else args["E"] - e
                 e += delta
                 if delta <= 0 or not ("X" in args or "Y" in args or op in ("G2", "G3")):
                     continue
+                if budget and count and relative_e is not None:
+                    by_feature = extrusion.setdefault(str(tool),{})
+                    label = feature or "Unknown"
+                    by_feature[label] = by_feature.get(label,0) + delta
                 if not count or feature in ("Custom", "Prime tower", "Purge"):
                     continue
+                if "support" in feature.lower():
+                    support_layers.add(count)
+                elif feature.lower() not in ("skirt", "brim", "skirt/brim"):
+                    if object_id is None:
+                        unmapped = True
+                    else:
+                        row = object_rows.setdefault(object_id, dict(first=count, last=count, tools=[]))
+                        row["last"] = count
+                        if tool not in row["tools"]:
+                            row["tools"].append(tool)
                 # A ramp is supporting evidence only. Vase and other variable-Z paths can also rise.
                 if feature == "Outer wall" and absolute and "Z" in args:
                     rising = rising + 1 if ramp_z is not None and args["Z"] > ramp_z else 0
@@ -321,6 +350,10 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
         pause_commands=pauses,
         tool_changes=changes,
         bridge_layers=sorted(bridges),
+        support_layers=sorted(support_layers),
+        footprint=footprints_seen.report(),
+        labelled_extrusion_mm={k:{f:round(v,4) for f,v in row.items()} for k,row in extrusion.items()},
+        object_layers=object_rows, unmapped_deposition=unmapped,
         ironing_layers=sorted(ironing),
         rising_outer_wall_layers=sorted(ramps),
     )
@@ -337,6 +370,8 @@ def compare(a, b):
     for key in SETTINGS:
         if a["settings"].get(key) != b["settings"].get(key):
             differences.append(key)
+    if a.get("support_layers") != b.get("support_layers"):
+        differences.append("support_layers")
     for key in ("layer_schedule", "overrides", "targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers", "ironing_layers"):
         if a[key] is None or b[key] is None:
             unknown.append(key)

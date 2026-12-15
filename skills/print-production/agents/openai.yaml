@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Production"
+  short_description: "Compare batch schedules, stock and cost per set"
+  default_prompt: "Use $print-production to compare batch options with my available spools and time."

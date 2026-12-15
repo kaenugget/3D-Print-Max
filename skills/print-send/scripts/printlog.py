@@ -181,13 +181,13 @@ def main():
     s.add_argument("--job", required=True)
     s.add_argument("--leveling", choices=("on", "off", "auto"), required=True)
     s.add_argument("--flow-cal", choices=("on", "off", "auto", "none"), required=True, help="none: the printer has no such option")
-    s.add_argument("--outcome", choices=("sent", "ok", "failed", "stopped"), default="sent")
+    s.add_argument("--outcome", choices=("sent", "ok", "finished", "failed", "stopped"), default="sent")
     s.add_argument("--note")
     s.set_defaults(fn=cmd_record)
 
     s = sub.add_parser("finish", help="set how the printer's most recent print ended")
     s.add_argument("--printer", required=True)
-    s.add_argument("--outcome", choices=("ok", "failed", "stopped"), required=True)
+    s.add_argument("--outcome", choices=("ok", "finished", "failed", "stopped"), required=True)
     s.add_argument("--note")
     s.set_defaults(fn=cmd_finish)
 

@@ -1,6 +1,6 @@
 # 3D Print Max · public beta
 
-Four AI skills and a local CLI for designing parts, testing fit, checking slicer output and reviewing real prints. Start with a small experiment before spending a full plate of filament.
+Eight AI skills and a local CLI for designing parts, testing fit, checking slicer output and reviewing real prints. Start with a small experiment before spending a full plate of filament.
 
 [Download the beta](https://github.com/kaenugget/3d-print-max/releases/tag/v0.5.0-beta.1) · [Browse 21 model kits](MODELS.md) · [Share a print trial](CONTRIBUTING.md)
 
@@ -63,7 +63,7 @@ python3 printmax supports pla
 python3 printmax diagnose "corners lifting"
 ```
 
-To use an AI agent, install the four [skill directories](skills) together in a compatible skill location. Keep the full download for models and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
+To use an AI agent, install the eight [skill directories](skills) together in a compatible skill location. Keep the full download for models and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
 
 ## Ask your agent
 
@@ -118,19 +118,40 @@ See the [workshop guide](skills/print-edit/WORKSHOP.md) for commands, dimensions
 
 ## Using the package
 
-For CLI use, unpack the folder, open a terminal there and run `python3 printmax --help`. For an agent, install the four folders from `skills/` side by side in its skill directory. If `printmax` is absent from PATH use `python3 skills/print-send/scripts/printmax.py`. The package contains no account or printer settings.
+For CLI use, unpack the folder, open a terminal there and run `python3 printmax --help`. For an agent, install the eight folders from `skills/` side by side in its skill directory. If `printmax` is absent from PATH use `python3 skills/print-send/scripts/printmax.py`. The package contains no account or printer settings.
 
-Keep the four skill folders together. On macOS, run `./printmax` from this folder with Python 3. The standalone planner and gauge generator also run directly with Python 3 and the standard library. Budgeting needs the bundled slice reader and a Bambu Studio sliced plate. The workshop uses uv and a pinned Python 3.11 environment downloaded on first use. The original print-edit diagnostics and project repairs use Blender. Studio controls and camera window capture use macOS. No command above operates a printer.
+Keep the eight skill folders together. On macOS, run `./printmax` from this folder with Python 3. The standalone planner and gauge generator also run directly with Python 3 and the standard library. Budgeting needs the bundled slice reader and a Bambu Studio sliced plate. The workshop uses uv and a pinned Python 3.11 environment downloaded on first use. The original print-edit diagnostics and project repairs use Blender. Studio controls and camera window capture use macOS. No command above operates a printer.
 
 | When | Skill | Evidence |
 |---|---|---|
 | Before modelling | [print-guide](skills/print-guide/SKILL.md) | Intended use, smallest representative trial, success criteria |
+| While shaping a part | [print-model](skills/print-model/SKILL.md) | Fixed views, previous version and changes outside the requested parts |
+| Before a functional test | [print-fit](skills/print-fit/SKILL.md) | Sampled insertion, engagement and hardware pause layers |
+| When planning repeats | [print-production](skills/print-production/SKILL.md) | Deadline, stock, cost per set and alternatives |
+| When a plate partially fails | [print-recover](skills/print-recover/SKILL.md) | Last deposition, affected parts and named replacement plates |
 | Before committing the design | [print-edit](skills/print-edit/SKILL.md) | Dimensions, mesh issues, preserved features and sliced paths |
 | Before starting a job | [print-send](skills/print-send/PREFLIGHT.md) | Actual presets, temperatures, colour mapping, time and material |
 | During and after the print | [print-watch](skills/print-watch/SKILL.md) | Device state, visible problems, local photos and owner-reported results |
 
+### Try a replacement order
+
+From the repository root, run these commands in a fresh output location.
+
+```sh
+./printmax recover examples/recovery/order.json --out replacements
+./printmax revision replacements/plate-1.3mf --out review
+```
+
+Open `review/assembled.png` to inspect the first layout. The [sample order](examples/recovery/order.json) needs seven tabs and six discs if the pending tab succeeds. Slice each replacement plate in Studio and verify the physical spool mapping. Use `./printmax progress job.3mf --layer 4` on a sliced export. Use the [batch recipe](skills/print-production/SKILL.md) to compare costs with and without the pending tab.
+
+Keep a known-good support setup with `./printmax support-lock approved.3mf --out supports.json` on a sliced export. Pass `--support-report supports.json` to preflight on later jobs to catch settings that silently reset in both exports. Keep the file private.
+
 For developers, run `python3 -B -m unittest discover -s tests` and `python3 -B skills/print-guide/scripts/guide.py check`. The standard suite skips opt-in window capture and requires uv for workshop geometry tests. macOS is the tested host. PrusaSlicer, OrcaSlicer and Cura adapters use recognised text G-code for estimates only. Bambu Studio is the only live device workflow.
 
+
+## Monitored failures
+
+Observation is the default. Each owner can opt in with `./printmax watch policy pause-confirmed` and revoke with `./printmax watch policy observe-only`. Use `--observe-only` for a single job. Keep separate private Print Max homes for different owners. The [watch procedure](skills/print-watch/SKILL.md#confirmed-failure-procedure) requires a supervising agent, fresh visual evidence and a verified active run. The CLI itself never clicks a printer control. Device completion leaves physical yield unknown.
 
 ## Scope and license
 

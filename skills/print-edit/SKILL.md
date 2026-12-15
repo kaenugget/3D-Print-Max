@@ -139,3 +139,7 @@ For which setting to change and by how much, look it up in the `print-guide` ski
 - **Stored transforms and mesh files change whenever Bambu Studio saves.** The receipt reports those separately and uses the sliced size to show whether the shape changed.
 - Painted colour, painted supports and painted fuzzy skin are detected by `inspect` but cannot be edited.
 - Tested on Bambu Studio 2.8.2 on macOS with an A1 project. This skill does not touch a printer: `print-send` sends a job and `print-watch` watches it.
+
+## Related checks
+
+Use [print-model](../print-model/SKILL.md) for archived revisions and saved geometry comparisons. Use [print-fit](../print-fit/SKILL.md) for reversible assembly and pocket timing. Recheck the approved support recipe after every re-slice.

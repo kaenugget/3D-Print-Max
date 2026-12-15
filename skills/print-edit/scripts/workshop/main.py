@@ -1,5 +1,6 @@
 """Offline fabrication tools. Optional Python packages are isolated in uv."""
 
+import zipfile
 import argparse, sys, tempfile, subprocess
 from pathlib import Path
 
@@ -85,6 +86,8 @@ def parser():
     from inspect_mesh import configure
 
     configure(tool)
+    import builds
+    builds.configure(tool)
     return p
 
 
@@ -105,12 +108,15 @@ def main():
         require(not a.out.exists(), "Output exists")
         stage.rename(a.out)
         print(output)
+        if report.get("holds"):
+            sys.exit(2)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (
+        zipfile.BadZipFile,
         subprocess.TimeoutExpired,
         ValueError,
         RuntimeError,

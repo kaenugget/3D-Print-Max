@@ -1,0 +1,36 @@
+---
+name: print-fit
+description: Review mating parts, reversible assembly, insertion clearance, magnet or nut pocket closure and press-fit samples before a functional print.
+---
+
+# Verify mechanical intent
+
+Run the shared `printmax` CLI from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Record dimensions in mm, including whether a clearance is per side or on diameter. Identify intentional contacts, texture exclusions and the exact mating revisions.
+
+## Insertion
+
+Provide closed meshes in a common seated coordinate system. Use +Z as the withdrawal direction. In a joint spec beside the files, give the rotation pivot in world mm. Choose travel long enough to begin fully outside. The default orientations are 0 and 180 degrees. Use only intended angles.
+
+```json
+{"fixed":"socket.stl","moving":"plug.stl","pivot":[0,0,0],"angles":[0,180],
+ "travel_mm":12,"steps":48,"min_gap_mm":0.15,
+ "interfaces":[{"plug_z":[0,5.8],"socket_z":[0,5.95],"minimum_mm":5.5}]}
+```
+
+Run `printmax joint joint.json --out fit-review`. Inspect the seated GLBs. Report the smallest capped surface gap, positive overlap and failing angle and sample. The optional engagement interval uses supplied datums. An intentional seating stop can make the whole-part minimum zero. Isolate running surfaces for a clearance claim. A rigid interference result cannot predict press-fit force or snap deflection. Check the spaces between samples and the actual printed fit independently.
+
+## Embedded hardware
+
+Use `printmax pockets sliced.3mf --plate 1 --spec pockets.json` with an array of records like this one. Coordinates are on the final slicer bed. Floor is the top of the solid base and roof is the highest intended open Z. Probe centre and edges inside each pocket.
+
+```json
+[{"name":"cap","method":"enclosed","xy":[[120,95],[122,95]],"floor":1,"roof":3.2,"pause_layer":15}]
+```
+
+For `press-fit` or `snap-fit` omit the pause. For enclosed hardware inspect that the insert can seat fully before the pause, the next pass clears it, and the first cover paths come after it. Verify each pocket separately. Check polarity at every permitted orientation. Confirm the actual pause in Preview. Never issue a printer command.
+
+Use `printmax fit` on the final toolpaths for section probes. Match coupon walls, ribs, layer direction, material and texture to production. Record cooled insertion, sideways play, slow and fast pull, release, wear and retention separately. Camera evidence cannot confirm these.
+
+Use positive floor and roof heights matching sliced layer tops. A probe needs material at the floor. Open through-holes need a separate bore check. Specify the last open layer for each embedded pause. For cooled tests use separate `printmax review` checks for `play`, `slow-pull` and `fast-pull`.
+
+Supply `hardware_mm` for the insert height to flag insufficient nominal depth. Add `--require-smooth` to pockets for an all-smooth project. This conservative check holds if fuzzy skin is enabled globally or by an object override, or override data is unavailable. For a mixed finish inspect painted zones and sliced walls manually.
