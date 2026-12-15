@@ -58,4 +58,4 @@ A1, 0.4 mm nozzle, 0.20 mm Standard, textured PEI. Bambu Studio CLI produced [ni
 
 Use 35° threshold, two top interface layers, 0.35 mm XY spacing and build-plate-only supports for this ledge. Check that all necessary supports can reach the bed. Change one variable at a time. A larger gap can trade surface quality for easier removal. See [support guidance](https://help.prusa3d.com/article/support-material_1698).
 
-`./printmax supports pla` shows the actual settings and slice estimates. Reproduce with `python3 -B scripts/support_trials.py` on macOS with Bambu Studio installed. The tool slices in temporary folders and discards G-code. Physical trials of this ledge are pending. [Share a measured outcome](https://github.com/kaenugget/3d-print-max/issues/new?template=print-trial.yml).
+`./printmax supports pla` shows the actual settings and slice estimates. Reproduce with `python3 -B scripts/support_trials.py` on macOS with Bambu Studio installed. The tool slices in temporary folders and discards G-code. Physical trials of this ledge are pending. [Share a measured outcome](https://github.com/kaenugget/3D-Print-Max/issues/new?template=print-trial.yml).
