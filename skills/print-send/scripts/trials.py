@@ -35,7 +35,10 @@ def context(a):
         return {}
     if a.plate < 1 or (not zipfile.is_zipfile(a.slice) and a.plate != 1):
         raise ValueError("Invalid plate")
-    doc = slices.inspect(a.slice, a.plate)
+    return slice_context(slices.inspect(a.slice, a.plate))
+
+
+def slice_context(doc):
     if doc["errors"]:
         raise ValueError("Inconclusive slice: " + ", ".join(doc["errors"]))
     required = (
@@ -97,6 +100,15 @@ def summary(records, case=None, current=None, setup=None):
         groups=list(grouped.values()),
         notice="Counts are owner observations, not independent evidence or automatic preset changes. Legacy records may lack filament labels.",
     )
+
+
+def recall_slice(case, setup, doc):
+    """Return counts for a named case without exposing notebook text."""
+    if not case.strip() or (setup is not None and not setup.strip()):
+        raise ValueError("Supply a nonempty case and setup")
+    path = Path(printlog.HOME) / "trials.json"
+    records = json.loads(path.read_text()) if path.exists() else []
+    return summary(records,case,slice_context(doc),setup)
 
 
 def run(a):

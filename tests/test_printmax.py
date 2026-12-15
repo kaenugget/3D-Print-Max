@@ -249,7 +249,9 @@ class Max(unittest.TestCase):
             hold = self.call(*self.before, "--artwork", point, rc=2)
             self.assertIn("artwork-unassessed", hold["issues"])
             self.assertFalse(hold["job"]["plate_confirmation_current"])
-        self.assertEqual(self.call(*self.before, "--brief")["artwork"], "unchecked")
+        omitted = self.call(*self.before, "--brief", rc=2)
+        self.assertIn("artwork-retry-missing", omitted["issues"])
+        self.assertIn("artwork-required", omitted["issues"])
         self.call(*self.before, "--artwork", "logo:A1:black:nan:2:3", rc=1)
 
     def test_two_active_spools_swapped_regions_and_mixed_beads(self):
@@ -263,6 +265,38 @@ class Max(unittest.TestCase):
             # This fixture has one temperature profile, so other preflight checks still hold.
             result = self.call(*args, "--artwork", f"petal:A2:#ff00ff:{x}:5:0.4", rc=2)
             self.assertEqual(result["artwork"][0]["status"], expected)
+
+    def test_goal_and_depth_persist(self):
+        args = [*self.before, "--intent", "a black logo on coasters"]
+        self.assertIn("artwork-required", self.call(*args, rc=2)["issues"])
+        point = "stroke:A1:black:0:5:0.4"
+        thin = self.call(*args, "--artwork", point + ":0.48", rc=2)
+        self.assertEqual(thin["artwork"][0]["depth"]["assigned_mm"], 0.4)
+        self.assertIn("artwork-thin", thin["issues"])
+        self.assertIn("artwork-retry-missing", self.call(*self.before, "--artwork", point, rc=2)["issues"])
+        for path in (self.gui, self.cli):
+            path.write_text(plate(layers=3))
+        revised = [*args, "--artwork", "stroke:A1:black:0:5:0.6:0.48", "--relocate", "raised top"]
+        review = self.call(*revised, rc=2)["self_review"]
+        self.assertTrue(review["required"])
+        result = self.call(*revised, "--review-key", review["key"], "--geometry", "top 0.6 mm",
+                           "--function", "3 continuous layers")
+        self.assertEqual(result["job"]["state"], "ready")
+
+    def test_review_bound_to_both_artifacts(self):
+        hold = self.call(*self.before, "--generated", rc=2)
+        self.assertIn("self-review-required", hold["issues"])
+        reviewed = [*self.before, "--review-key", hold["self_review"]["key"], "--geometry",
+                    "saved dimensions 10 by 5", "--function", "paths span the face"]
+        self.assertEqual(self.call(*reviewed)["self_review"]["status"], "reviewed")
+        self.gui.write_text(plate() + "; changed export\n")
+        self.assertIn("self-review-required", self.call(*reviewed, rc=2)["issues"])
+        self.assertIn("self-review-required", self.call(*self.before, rc=2)["issues"])
+
+    def test_enclosed_magnet(self):
+        report = self.call(*self.before, "--intent", "embedded magnet", rc=2)
+        self.assertIn("pocket-spec-required", report["issues"])
+        self.assertIn("pocket-spec-required", self.call(*self.before, rc=2)["issues"])
 
     def test_magenta_fill_printed_white(self):
         for path in [self.gui, self.cli]:
@@ -447,6 +481,10 @@ echo data > "$arg"
         self.call("fit", self.gui, "--spec", spec)
         save(spec, dict(probes=[probe, dict(bump, centre=3)], simplified=True))
         result = self.call("fit", self.gui, "--spec", spec, rc=2)
+        held = self.call(*self.before, "--fit-spec", spec, rc=2)
+        self.assertIn("simplified-fit-review", held["issues"])
+        self.assertIn("fit-unverified", held["issues"])
+        self.assertIn("fit-spec-required", self.call(*self.before, rc=2)["issues"])
         self.assertIn("stiffness", result["warning"])
         self.assertEqual(result["probes"][1]["status"], "missing-or-blocked")
 

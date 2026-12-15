@@ -48,13 +48,13 @@ For flat, face-up artwork use the actual GUI plate's bed coordinates in mm and t
 printmax preflight --project coaster.3mf --gui studio.gcode.3mf --plate 1 \
   --printer Desk --model A1 --nozzle 0.4 --job Coaster \
   --map '0:A1:PLA:white' --map '1:A2:PLA:#FF00FF' \
-  --artwork 'pink fill:A2:#FF00FF:110:120:3.2' \
-  --artwork 'white border:A1:white:138:120:3.2' --brief
+  --artwork 'pink fill:A2:#FF00FF:110:120:3.2:0.36' \
+  --artwork 'white border:A1:white:138:120:3.2:0.36' --brief
 ```
 
-Each `--map` describes the observed Studio mapping. Each `--artwork` specifies the independently intended role, slot, spool colour, X, Y and top Z. Use the actual spool code. The checker looks up the depositing tool at that location and compares its slice colour and mapped slot with the request. Black and white have aliases. Unexpected colours, missing or mixed coverage and buried samples hold the job. Correct the region assignment on a copy with print-edit, reslice and rerun all points. Never omit a failed point to get a ready receipt.
+Each `--map` describes the observed Studio mapping. Each `--artwork` specifies the independently intended role, slot, spool colour, X, Y, top Z and minimum consecutive thickness in mm. Use the actual spool code. The checker looks up the depositing tool at that location and compares its slice colour and mapped slot with the request. Black and white have aliases. Unexpected colours, missing or mixed coverage and buried samples hold the job. Correct the region assignment on a copy with print-edit, reslice and rerun all points. Never omit a failed point to get a ready receipt.
 
-`--brief` condenses the local receipt. Omitted artwork is unchecked. Keep all full preflight checks and inspect the complete Preview. Up to 50 points sample nominal bead widths. They cannot establish all pixels, real spool contents or opacity. Use `coverage` separately for thickness. For face-down or side artwork inspect the corresponding layers manually and disclose any uncertainty.
+`--brief` condenses the local receipt. The job name, intent, project and part names, opacity checks and multiple depositing tools can trigger an artwork hold. For genuinely plain parts use `--plain "reason"` and review the copy. Keep all full preflight checks and inspect the complete Preview. Up to 50 points sample nominal bead widths. They cannot establish all pixels, real spool contents or opacity. Preflight counts consecutive layer heights for the matching tool. Omitting the final depth uses 0.24 mm as a trial threshold. Always supply the actual target when known. For face-down or side artwork inspect the corresponding layers manually and disclose any uncertainty.
 
 ## Track a single job
 
@@ -109,3 +109,24 @@ Run `printmax support-lock approved.3mf --plate 1 --out supports.json` on a revi
 ## Narrow rings
 
 Check `settings_review.footprint` on the GUI slice. Near-concentric outer-wall contours within 3 mm centreline spacing trigger review. Look for a distinct set of enclosing brim paths on every ring. Missing or ambiguous separation holds preflight. Check irregular shapes, partial contours, path gaps, per-object overrides and neighbouring footprints manually in Preview. Report configured width, first-layer settings and commanded outer feed separately. A retry candidate is a 5 mm outer brim and 20 mm/s initial layer instead of 50 mm/s. This is a trial, with physical adhesion unverified. Keep the owner's original project.
+
+## Review the saved design
+
+Include the owner's constraints in `--intent` and pass `--generated` for a model the agent created or edited. Use `--fit-spec fit.json` for the same probes used by `fit`, or `--pocket-spec pockets.json` for the same checks used by `pockets`. Enclosed magnets require pocket checks. Describe whether the pocket is enclosed or open. Press fits alone do not imply a pause.
+
+1. Run preflight with the actual project, Studio export and mappings. Read `self_review.checks` and every issue. If a generated model or functional goal needs review, the first receipt holds.
+2. Reopen the saved copy and compare dimensions, preserved regions and assignments. Inspect Preview at the critical layers. Report anything still unknown, including physical fit. If a required check is missing, stay on hold.
+3. Repeat the same command with `--review-key KEY --geometry "saved model observations" --function "Preview observations and limits"` using the returned `self_review.key`. These are the reviewer's observations. The tool checks their presence and binds them to the job, files, routes and checks. It cannot verify the truth of written observations. Changes require fresh review. Keep the separate owner go and bed check.
+
+Open retries on the same printer and plate inherit checks from the latest matching job name or project path. Keep both stable where possible. Each prior point needs the same role, colour, slot and at least the same depth. After repositioning or raising the artwork, supply all new coordinates with `--relocate "what moved and why"` and review again. A new name and new project path start a separate job. Never use renaming to bypass a hold.
+
+## Correct a copy
+
+For an approved setting that reverted, apply only the requested options. Use a new output name. This example restores Arachne, a back seam and a saved support recipe.
+
+```sh
+./printmax correct --project working.3mf --out retry.3mf --plate 1 \
+  --wall-generator arachne --seam back --support-report support.json
+```
+
+The command checks factory scripts and conflicting overrides, removes stale slice data and runs one headless Studio slice. It writes the copy only after the selected plate meets the requested checks. Inspect other plates too because settings are project-wide. Export the new GUI slice and rerun full preflight. If it fails, report the failed check and stop. For wrong colours, correct the specific part assignment on a copy only when unambiguous. Painted areas and changes to solid depth need separate editing and fresh samples. No command here operates the printer.

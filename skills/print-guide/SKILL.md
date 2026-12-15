@@ -5,6 +5,12 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+Use the local [owner mode and measurements](PLANNING.md#remember-a-measurement) when available. In expert mode lead with evidence, holds and the next action. Keep the same checks in both modes. Avoid including private history in shared reports.
+
+On face-up artwork run `printmax plan "GOAL" --slice FILE --artwork X Y TOP_Z FILAMENT MIN_MM` for each critical point in one command. FILAMENT is one-based. Compare with the intended spool again in send preflight. When the plate yield is unknown, omit both quantity flags and give only a one-plate estimate.
+
+For each new design or troubleshooting request, start with the [goal and evidence review](PLANNING.md#check-the-agents-work). Run `printmax plan` with the owner’s goal. Lead with one likely failure, explain why in everyday words and give the smallest useful check. Label the source of each recommendation. Let experienced owners ask for just measurements.
+
 For a commercial-looking or polished part, [inspect the visible surfaces](FINISHING.md#before-slicing) with `printmax surface MODEL`. Identify the show face, handling and fit before suggesting a trial.
 
 For visible vertical joins, [compare placement and contour scarf](SLICING.md#hide-a-visible-seam). Carry the selected `--seam` through preparation and final preflight. Inspect the intended surface in Preview.

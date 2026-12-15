@@ -1,10 +1,28 @@
 # 3D Print Max
 
-**Catch a bad print before you make 80 of them.**
+**Give your AI assistant the 3D printing experience you haven't had to earn yet.**
 
-Give your AI assistant a model, a Bambu Studio project or a print that went wrong. 3D Print Max helps it check what the slicer will actually print, design a small test and work out what needs reprinting.
+A friend wanted pink artwork on a coaster. They had magenta filament. The AI designed the artwork in baby pink. Somewhere between the design and the printer, the fill ended up assigned to white.
+
+The printer did exactly what the file asked. The pink artwork came out white.
+
+**How would a first-time maker know to ask which spool prints the design?** That's a question the assistant should be asking for you.
+
+3D Print Max gives your AI assistant eight skills and local tools to check its own work. Keep using your favourite agent and Bambu Studio. Give the agent your design, describe what matters, and ask it to explain the first thing that could go wrong.
 
 [Download the latest source](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip) · [Try it in a minute](#try-it-in-a-minute) · [Browse 21 model kits](MODELS.md) · [Read the workflow guide](WORKFLOWS.md)
+
+## One symptom, three different fixes
+
+> “I can barely see the logo. Can you make it thicker?”
+
+| What the agent finds in the sliced plate | What to do first |
+| --- | --- |
+| The top of the logo uses the background filament | Correct the assignment and check the physical spool. |
+| The intended filament covers the logo, but the layer is thinner than your tested sample | Add solid colour where it matters and slice again. |
+| The sampled point has no clear toolpath | Zoom in on the stroke in Preview. Check whether it survived slicing and whether the sample landed on it. |
+
+[Try the artwork check](skills/print-guide/PLANNING.md#check-the-agents-work) with your own slice. It measures selected points. Only a cooled sample can show how opaque your filament looks in the intended light.
 
 ## The printer said “Finished.” The camera showed spaghetti.
 
@@ -36,7 +54,7 @@ With Python 3.11 or later, run this from the downloaded folder. No printer or AI
 python3 printmax plan "black coasters with white lettering for a wedding" --layer-height 0.12
 ```
 
-The planner suggests a cheap experiment. Print **two, three and four layers of white** over the same black backing. At 0.12 mm per layer, that's 0.24, 0.36 and 0.48 mm. Pick the thinnest patch that hides the black under the light where the coaster will be used.
+The planner explains why a preview can look right while the backing shows through. Then it suggests a small experiment. Print **two, three and four layers of white** over the same black backing. At 0.12 mm per layer, that's 0.24, 0.36 and 0.48 mm. Pick the thinnest patch that hides the black under the light where the coaster will be used.
 
 [Open the two-colour test in Bambu Studio](examples/workshop/verified-colour/colour.3mf) · [See the measured toolpaths](examples/workshop/verified-colour/report.json)
 
@@ -44,9 +62,22 @@ The planner suggests a cheap experiment. Print **two, three and four layers of w
 
 *The render lifts the white layer so you can see the backing. The printable swatch joins them.*
 
+## Catch a mistake before printing 80 copies
+
+Try the same question we gave Codex and Claude. Both stopped this sample order. One stroke has just 0.28 mm of magenta, another uses white and the third has no path at the supplied point.
+
+```sh
+python3 printmax plan "80 magenta logo coasters" --slice examples/agent-check/artwork.gcode.txt \
+  --artwork 5 2 0.48 2 0.36 --artwork 5 6 0.48 2 0.36 --artwork 5 9 0.48 2 0.36
+```
+
+Expect exit code 2. This is synthetic data for the checker only. Never print it. The [same exercise](tests/test_agent_copies.py) also runs offline against three copied skill layouts.
+
+For your own project, [save a measured magnet or choose shorter replies](skills/print-guide/PLANNING.md#remember-a-measurement). If Studio reverts a setting, your agent can [correct a copy and slice it again](skills/print-send/PREFLIGHT.md#correct-a-copy).
+
 ## Use it with your AI assistant
 
-The [eight skills](skills) teach a compatible agent how to work through a print. The local `printmax` commands do the measuring. You can inspect the results yourself.
+The [eight skills](skills) are plain Markdown instructions for agents that support `SKILL.md`. No particular AI model is required. The local `printmax` commands do the measuring. You can inspect the results yourself.
 
 1. [Download and unzip the repository](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip). Keep the whole folder for the examples.
 2. For Codex, copy the eight folders inside `skills/` into `~/.agents/skills/` side by side. Start a fresh session in the repository. Other agents can use the same folders if they support `SKILL.md`.
@@ -59,6 +90,10 @@ Start with [design and materials](skills/print-guide/SKILL.md), [model preparati
 ## You stay in control
 
 The CLI never sends a print. An agent needs your go-ahead for each send. Monitoring is optional and defaults to observation. You can [opt in to a single pause](skills/print-watch/SKILL.md#confirmed-failure-procedure) for confirmed spaghetti, detachment or a nozzle blob. That requires a supervising agent with computer access. It must verify the active run and alert you if it can't intervene. It never resumes or cancels automatically.
+
+## Make the next print easier
+
+If a white logo worked on black PLA, keep the measurement with the spool, orientation and slice. Next time, [compare your own trials](skills/print-send/LEARNING.md) before picking a thickness. A new roll or a different backing is a reason to test again. Your notebook stays on your machine.
 
 ## Help the next person waste less filament
 

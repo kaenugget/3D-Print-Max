@@ -2,6 +2,36 @@
 
 Start with the failure that would waste the most time or matter most in use. Ask at most two questions if the file and conversation leave a decision open. Give the owner a concrete test and an observable result. Use plain language and offer the commands when helpful.
 
+## Check the agent's work
+
+Start with the owner's goal in their words. Explain the most consequential failure in one sentence, then identify what you measured and what still needs a test. A beginner should be able to act on the first recommendation without understanding G-code.
+
+For a logo example, substitute real coordinates from Studio Preview. The arguments after `--artwork` are bed X, bed Y, top Z, **one-based project filament number** and minimum solid depth in mm. This number is separate from an AMS slot or zero-based G-code tool. Here the target is a hypothetical 0.36 mm from a previous swatch.
+
+```sh
+./printmax plan "80 white logos on black coasters" --slice plate.gcode.3mf \
+  --artwork 110 95 2.0 2 0.36 --artwork 115 95 2.0 2 0.36 \
+  --quantity 80 --per-plate 8
+```
+
+Use the explicit depth for each stroke whenever supplied. Retest a changed backing, pigment, orientation or lighting. Never reduce a requested minimum to the example starting depth.
+
+Choose points inside the thinnest stroke and the centre of a fill. Use up to ten points. Check actual layer tops in Preview. The command counts consecutive layers from the stated height. It identifies a different top filament before recommending extra thickness. Unclear paths need inspection. Explicit artwork samples below target or unassessed return exit 2. An incomplete budget returns exit 1. Other concerns are advisory. A zero exit never grants print approval.
+
+For an existing trial add `--case "coaster logo" --setup "Desk, PLA lot 12, face up"` with your real saved case and setup. The planner returns counts and separates matching declared setups and slice settings from other tests. It omits private notes and does not infer identical geometry or a successful physical print. Without a named case the planner still looks for related tests by goal and filament labels. If you do not know the usable pieces per plate, leave out both quantity flags and report the estimate for one plate only. With `--json`, inspect the report as well as the exit code. A command syntax error also exits 2 and gives no JSON report.
+
+### Show where advice came from
+
+| Evidence | How to present it |
+| --- | --- |
+| Manufacturer documentation or installed factory profile | Name the product and source. Distinguish a factory default from the user's active preset. |
+| Community recipe | Describe the reported setup and missing conditions. Label missing provenance as unknown. |
+| Project or toolpath | Give the actual plate, location, setting or selected tool. A saved setting can differ from the emitted paths. |
+| Owner observation | State what was measured after cooling and what has changed since. Keep local notes private. |
+| Proposed experiment | Change one thing, explain why, and give a visible or measurable pass condition. |
+
+Before handing back a new model, reopen the saved revision. Check protected parts, intended orientation, seams, mating surfaces, insert access and any critical artwork against the brief. Re-slice after edits. When evidence is missing, tell the owner precisely which claim is still open. Show one next step first and offer more detail on request.
+
 ## Find the smallest useful trial
 
 ```sh
@@ -72,3 +102,19 @@ The local notebook at `~/.3d-print-max/trials.json` stores the user-entered name
 Add `--setting pocket_diameter_mm --value 6.1` when logging a measured trial with `--result` and `--note`. Use one named setting with explicit units per trial. Run `printmax trial --summary` to list outcome groups, or `printmax trial disc-6x2 --summary --slice disc.gcode.3mf --setup "A1, black PLA lot B, upright"` to check a specific context.
 
 The notebook keeps failures and mixed outcomes visible alongside passes. A setting becomes a candidate for a repeat trial after two recorded passes in a matching setup with no conflicting observations. This is a reminder to inspect the evidence. Duplicate reports, spool changes, uncontrolled dimensions and weak test conditions still require judgment. The raw G-code stays out of the notebook. New observations store material, profile name and colour labels locally. Older observations can lack those labels.
+
+## Remember a measurement
+
+Use a separate `PRINTMAX_HOME` for each owner on a shared account. Save measured dimensions only when the owner wants them remembered. These example values are illustrative.
+
+```sh
+./printmax owner --hardware "disc lot 4" --kind magnet --diameter-mm 5.98 --height-mm 2.03
+./printmax owner --mode expert
+./printmax plan "press fit magnet pocket"
+./printmax plan "press fit magnet pocket" --mode beginner
+./printmax owner --forget "disc lot 4"
+```
+
+Run `owner` alone to see the local settings. The default beginner mode explains why the check matters. Expert mode shortens the text. JSON keeps the evidence in both. Hardware kinds are `magnet`, `insert` and `fit`. Verify which item is in hand before applying a measurement.
+
+Record cooled results with [trial](../print-send/LEARNING.md). A case named “bookmark logo” can inform “coaster lettering” when the slice has the same ordered filament types, colours and preset labels. The lookup includes failures. Only a matching declared setup and recorded slice fields earn a context match. Labels alone cannot identify a physical roll, the backing or which side was visible. Retest changed conditions.

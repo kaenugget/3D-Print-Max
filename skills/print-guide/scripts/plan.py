@@ -11,10 +11,13 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal, ROUND_CEILING
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "print-send/scripts"))
+import owner
+
 # Each row is a possible failure, the smallest useful test, and an observable result.
 TESTS = {
     "art": (
-        r"coasters?|bookmarks?|logos?|lettering|inlays?|badges?|signs?|plaques?|colour layers?|color layers?|show through|see through",
+        r"artwork|decals?|text layers?|coasters?|bookmarks?|logos?|lettering|inlays?|badges?|signs?|plaques?|colour layers?|color layers?|show through|see through",
         "Backing shows through or fine strokes vanish",
         "Slice the thinnest stroke over the actual backing. Try 0.24 mm of solid design colour rounded up to whole layers, then one and two extra layers. Keep the same face against the plate.",
         "Filament preview shows continuous strokes and the cooled swatch hides the backing in its intended light. For backlighting judge it lit.",
@@ -104,7 +107,7 @@ TESTS = {
         "After release and cooling all corners lie flat on a reference surface and the intended stack or lid still fits.",
     ),
     "finish": (
-        r"sand|sanding|paint(?:ing|ed)?|prim(?:e|er|ing)|bond(?:ing)?|glue|gluing|polish(?:ing)?|finishing|clear coat|surface finish",
+        r"fuzzy skin|scarf seams?|sand|sanding|paint(?:ing|ed)?|prim(?:e|er|ing)|bond(?:ing)?|glue|gluing|polish(?:ing)?|finishing|clear coat|surface finish",
         "A finish changes fit or damages the surface",
         "Print a witness strip with the same filament and texture. Mask threads, press fits and moving surfaces. Try one preparation and finish sequence following the product label and safety data sheet.",
         "After full cure, check adhesion, colour, edge detail and mating clearance. Trial a separate joint with the same bond area before assembly.",
@@ -116,6 +119,28 @@ TESTS = {
         "Count usable parts, record waste, plate time and each spool's consumption. Re-slice partial plates and allow for changeovers and failures.",
     ),
 }
+# Explain the mechanism behind each suggested experiment, independently of
+# any evidence from an actual slice or from the owner's notebook.
+WHY = {
+    "art": "A preview can show the right colour while the layer underneath still shows through. Check both the chosen spool and how much solid colour covers the backing.",
+    "replacement": "Wear changes the dimensions you are copying. The matching part usually tells you more about the original fit.",
+    "magnet": "A pocket drawn exactly the size of a magnet can print too tight. If the disc sticks up, the next layer can hit it.",
+    "snap": "A short strip bends differently from the complete clip. Keeping the root and arm length makes the test useful.",
+    "motion": "The first layer spreads as it meets the bed. That can join two parts that look separate in the model.",
+    "insert": "The insert pushes plastic aside as it goes in. A thin surrounding wall has little room to absorb that displacement.",
+    "fit": "Clearance on both sides adds up. A hole 0.4 mm wider than a centred shaft leaves 0.2 mm on each side before printing.",
+    "heat": "A part can hold its shape during assembly and slowly bend under load in a warm place.",
+    "load": "A longer lever puts more bending force at the attachment. Where the layers meet can become the weak point.",
+    "water": "Water can follow tiny gaps between adjacent lines, even when the outside looks smooth.",
+    "case": "A plug needs room for its housing and the cable behind it as you push it into the opening.",
+    "split": "A small alignment error at each joint can leave a large mismatch at the last seam.",
+    "jig": "A misplaced reference edge transfers the same error to every piece you make.",
+    "flex": "The outer walls bend too. Changing only the infill can leave a small part surprisingly stiff.",
+    "flat": "A large flat part pulls on its corners as it cools. A tiny swatch can hide that problem.",
+    "finish": "Paint adds thickness and sanding removes it. Either can change how two parts slide together.",
+    "batch": "A mistake in the first copy costs a lot less to fix before you repeat the plate.",
+}
+
 CAUTIONS = [
     (
         r"overhead|over (?:people|a crib|a bed)|above people|above (?:a |the )?bed|ceiling|lifting|climbing|life support|safety critical|structural|load bearing|brakes?|protective helmets?|ppe|medical|prosthetic|body weight|mains|high voltage|(?:110|120|220|230|240) ?v|pressuri[sz]ed|pressure (?:tank|vessel|pipe)|compressed air",
@@ -138,7 +163,13 @@ def match(pattern, text):
 
 def cautions_for(text):
     text = re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    text = re.sub(r"\bbaby (pink|blue)\b", r"\1", text)
     return [message for pat, message in CAUTIONS if match(pat, text)]
+
+
+def classify(text):
+    text = re.sub(r"[^a-z0-9]+", " ", text.lower())
+    return {key for key, (pat, *_) in TESTS.items() if match(pat, text)}
 
 
 def plan(a):
@@ -150,23 +181,66 @@ def plan(a):
     focus = set(a.focus)
     if (a.quantity or 0) > 1 or (a.per_plate or 0) > 1:
         focus.add("batch")
-    selected = {key for key, (pat, *_) in TESTS.items() if key in focus or match(pat, text)}
+    if re.search(
+        r"\b(?:[2-9]|[1-9][0-9]+) (?:[a-z]+ ){0,2}(?:coasters|bookmarks|copies|pieces|sets|badges|keychains|souvenirs)\b",
+        text,
+    ):
+        focus.add("batch")
+    if a.artwork:
+        focus.add("art")
+    selected = {
+        key for key, (pat, *_) in TESTS.items() if key in focus or match(pat, text)
+    }
     if "fit" not in focus and selected & {"snap", "magnet", "insert"}:
         selected.discard("fit")
     cautions = cautions_for(text)
+    prefs = owner.read()
     out = dict(
-        scope="FDM planning only. Check missing risks before use.", cautions=cautions, tests=[], questions=[]
+        mode=a.mode or prefs["mode"],
+        hardware={k: v for k, v in prefs["hardware"].items() if v["kind"] in selected},
+        scope="FDM planning only. Check missing risks before use.",
+        cautions=cautions,
+        tests=[],
+        questions=[],
     )
     if cautions:
         if a.slice:
-            out["budget"] = dict(status="unassessed", reasons=["Resolve the use constraints first."])
+            out["budget"] = dict(
+                status="unassessed", reasons=["Resolve the use constraints first."]
+            )
         out["questions"].append(
             "Who could be exposed if this fails, and can the functional part be replaced with a rated component?"
         )
         return out
+    out["review"] = dict(checks=[], needs_attention=[])
+    enclosed = bool(match(r"embedded|enclosed|sealed inside|pause for", text))
+    if "magnet" in selected and match(r"press fit|snap fit", text) and enclosed:
+        out["review"]["needs_attention"].append(
+            "Separate open and enclosed pockets. Only enclosed inserts need an insertion pause during printing."
+        )
     for key, (_, risk, trial, passes) in TESTS.items():
         if key in selected:
-            item = dict(focus=key, risk=risk, trial=trial, check=passes)
+            item = dict(
+                focus=key,
+                risk=risk,
+                trial=trial,
+                check=passes,
+                why=WHY[key],
+                basis="proposed experiment",
+            )
+            if key == "finish" and match(r"fuzzy skin|scarf seams?", text):
+                item.update(
+                    why="Texture changes the outside of the wall. A seam can leave a ridge where parts slide together.",
+                    trial="Keep contact faces smooth. Compare a short textured or scarf-seam sample with a plain one in the same orientation.",
+                    check="Inspect the sliced walls and test the cooled pair throughout its travel.",
+                )
+            if key == "magnet" and enclosed:
+                item.update(
+                    trial="Measure the insert height and mark polarity. Check the pause at each pocket against its last open layer.",
+                    check="Verify the base, insertion space and first cover in Preview. Confirm the hardware sits below the next pass.",
+                )
+            if key == "art" and a.artwork:
+                item["trial"] = "Keep each specified minimum. Round up to whole layers over the actual backing and test the thinnest stroke."
             tools = {
                 "art": "calibrate colour",
                 "magnet": "calibrate fit",
@@ -176,10 +250,14 @@ def plan(a):
                 "split": "assemble split",
                 "replacement": "trace",
                 "batch": "shop quote",
-                "fit": "calibrate thread" if match(r"threads?|threaded", text) else "calibrate fit",
+                "fit": "calibrate thread"
+                if match(r"threads?|threaded", text)
+                else "calibrate fit",
             }
             if key in tools and (key != "motion" or match(r"hinges?", text)):
                 item["tool_help"] = "printmax " + tools[key] + " --help"
+            if key == "magnet" and enclosed:
+                item["tool_help"] = "printmax pockets --help"
             out["tests"].append(item)
     if not selected or selected == {"batch"}:
         out["questions"].append(
@@ -187,10 +265,11 @@ def plan(a):
         )
     if "art" in selected and a.layer_height is not None:
         step = a.layer_height
-        n = int((Decimal("0.24") / step).to_integral_value(rounding=ROUND_CEILING))
+        minimum = max((Decimal(str(p[4])) for p in a.artwork or []), default=Decimal("0.24"))
+        n = int((minimum / step).to_integral_value(rounding=ROUND_CEILING))
         out["swatches"] = [dict(layers=i, mm=float(step * i)) for i in range(n, n + 3)]
     if a.slice:
-        out["budget"] = budget(a)
+        out["budget"] = budget(a, out["review"], selected, enclosed)
     elif "batch" in selected:
         out["questions"].append(
             "How many pieces fit on one representative sliced plate, and what spare stock is available?"
@@ -198,13 +277,148 @@ def plan(a):
     return out
 
 
-def budget(a):
+def review_slice(a, doc, review, selected, probes, enclosed):
+    import slices
+
+    checks = review["checks"]
+    concerns = review["needs_attention"]
+    review["gcode_sha256"] = doc["sha256"]
+    if doc["errors"]:
+        concerns.append(
+            "Slice incomplete. Export the plate again before relying on these checks."
+        )
+        return
+    review["related_trials"] = owner.related(doc, selected, classify, a.setup)
+    if "batch" in selected and a.quantity is None:
+        concerns.append(
+            "Estimate covers one plate. Supply --quantity and --per-plate for the whole order."
+        )
+    if "art" in selected:
+        if (doc.get("layer_steps") or {}).get("variable_after_first"):
+            checks.append("Variable layer heights. Use measured layer tops for artwork depth.")
+        if not a.artwork:
+            concerns.append(
+                "Artwork depth and placement unverified. Supply --artwork or inspect the thinnest stroke in Preview."
+            )
+        else:
+            review["artwork"] = []
+            for spec, points in probes:
+                buried = any(s["z"] > spec.top + 1e-5 and (s["tools"] or s.get("unknown"))
+                             for s in points[0]["samples"])
+                probe = slices.measure_depth(spec, doc, points)
+                if buried:
+                    probe["points"][0].update(status="unassessed", reason="Later coverage above requested surface")
+                x, y = spec.xy[0]
+                filament, depth = spec.filament, spec.min_mm
+                point = probe["points"][0]
+                review["artwork"].append(probe)
+                actual = point.get("assigned_mm")
+                message = (
+                    f"At ({x}, {y}) requested filament {filament} needs {depth} mm."
+                )
+                if actual is not None and point["status"] != "unassessed":
+                    message += f" Found {actual:g} mm."
+                if point["status"] == "meets-target":
+                    checks.append(message + " Check opacity after cooling.")
+                else:
+                    if point["status"] == "unassessed":
+                        concerns.append(
+                            message
+                            + " Coverage uncertain. Check the coordinates and top height in Preview."
+                        )
+                    elif point["surface_filament"] != filament:
+                        concerns.append(
+                            message
+                            + f" Top uses filament {point['surface_filament']}. Check the assignment before changing thickness."
+                        )
+                    else:
+                        concerns.append(
+                            message
+                            + " Correct filament but too thin. Add solid colour and re-slice."
+                        )
+        if any(v not in ("none", "0") for v in doc["settings"].get("fuzzy_skin", [])):
+            concerns.append("Inspect textured edges near lettering and colour boundaries in Preview.")
+    if selected & {"snap", "motion", "fit", "magnet", "insert"}:
+        if (
+            doc["settings"].get("fuzzy_skin") != ["none"]
+            or doc["overrides"] is None
+            or any(r[2] == "fuzzy_skin" and r[3] != "none" for r in doc["overrides"])
+        ):
+            concerns.append(
+                "Check texture on mating faces. A global setting cannot prove that each contact surface is smooth."
+            )
+    if "magnet" in selected:
+        layers = [str(p["layer"]) for p in doc["pause_commands"]]
+        checks.append("Pause layers found — " + (", ".join(layers) or "none"))
+        if enclosed:
+            concerns.append(
+                "Check each insert against its own last open layer with printmax pockets."
+                if layers
+                else "No pause detected for enclosed hardware. Review insertion before printing."
+            )
+    for ring in doc["footprint"]["narrow_rings"]:
+        message = f"Narrow ring near {tuple(round(c, 1) for c in ring['center_mm'])}."
+        if ring["separate_brim"] == "observed":
+            checks.append(
+                message + " Separate brim paths observed. Check adhesion on the bed."
+            )
+        else:
+            concerns.append(
+                message + " Separate brim unverified. Inspect first-layer paths."
+            )
+    if a.case:
+        import trials
+
+        info = trials.recall_slice(a.case, a.setup, doc)
+        review["owner_trials"] = []
+        for group in info["groups"]:
+            record = {
+                k: group[k]
+                for k in ("context_matches", "passed", "failed", "mixed", "action")
+            }
+            review["owner_trials"].append(record)
+            same = record["context_matches"]
+            line = (
+                "Matching setup and slice settings"
+                if same
+                else "Different or unverified setup"
+            ) + " — "
+            line += (
+                f"{record['passed']} passed, {record['failed']} failed, {record['mixed']} mixed. "
+                + record["action"]
+                + "."
+            )
+            (concerns if record["failed"] or record["mixed"] else checks).append(
+                "Owner trial. " + line
+            )
+        if not info["groups"]:
+            checks.append("No prior trials recorded for this case.")
+
+
+def budget(a, review, selected, enclosed):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "print-send/scripts"))
     import slices
 
     if a.plate != 1 and not zipfile.is_zipfile(a.slice):
         raise ValueError("--plate selects a plate inside a sliced archive only")
-    doc = slices.inspect(a.slice, a.plate, budget=True)
+    probes = []
+    for x, y, top, filament, depth in a.artwork or []:
+        spec = argparse.Namespace(
+            file=a.slice,
+            plate=a.plate,
+            xy=[[float(x), float(y)]],
+            top=float(top),
+            filament=count(filament),
+            min_mm=float(depth),
+        )
+        probes.append((spec, slices.coverage_points(spec)))
+    doc = slices.inspect(
+        a.slice,
+        a.plate,
+        budget=True,
+        coverage=[p for _, points in probes for p in points],
+    )
+    review_slice(a, doc, review, selected, probes, enclosed)
     errors = list(doc["errors"])
     for key in ("grams", "seconds", "layers"):
         if not doc[key] or not math.isfinite(doc[key]) or doc[key] <= 0:
@@ -232,7 +446,9 @@ def budget(a):
             "Multiple tools. Check each spool separately. Total grams cannot establish colour availability."
         )
     # A partial list may omit unused project filaments. Never guess the mapping.
-    if indices != {idx for idx, w in enumerate(weights) if w > 0} or len(colours) != len(weights):
+    if indices != {idx for idx, w in enumerate(weights) if w > 0} or len(
+        colours
+    ) != len(weights):
         warnings.append(
             "Filament mapping unassessed. Check each colour in the slicer before allocating stock."
         )
@@ -242,13 +458,21 @@ def budget(a):
             colour = colours[idx]
             if not re.fullmatch(r"#[0-9a-fA-F]{6,8}", colour):
                 colour = "unknown"
-            by_filament.append(dict(filament=idx + 1, colour=colour, grams=float(required)))
+            by_filament.append(
+                dict(filament=idx + 1, colour=colour, grams=float(required))
+            )
             if idx + 1 in a.stock and a.stock[idx + 1] < required:
-                warnings.append(f"Project filament {idx + 1} short by {required - a.stock[idx + 1]:g} g.")
+                warnings.append(
+                    f"Project filament {idx + 1} short by {required - a.stock[idx + 1]:g} g."
+                )
     if set(a.stock) - {v["filament"] for v in by_filament}:
-        warnings.append("Some supplied filament numbers could not be matched. Verify the stock list.")
+        warnings.append(
+            "Some supplied filament numbers could not be matched. Verify the stock list."
+        )
     if a.available_g is not None and grams > a.available_g:
-        warnings.append(f"Short by {grams - a.available_g:g} g before waste or retries.")
+        warnings.append(
+            f"Short by {grams - a.available_g:g} g before waste or retries."
+        )
     if a.hours is not None and seconds > a.hours * 3600:
         warnings.append("Slicer time alone exceeds the time available.")
     return dict(
@@ -269,10 +493,23 @@ def budget(a):
 
 def show(report):
     print(report["scope"])
+    for name, item in report["hardware"].items():
+        print(f"Measured {name} — diameter {item['diameter_mm']:g} mm, height {item['height_mm']:g} mm. Confirm this part.")
     for note in report["cautions"]:
         print("Review required —", note)
+    review = report.get("review", {})
+    for trial in review.get("related_trials", []):
+        print("Related trial —", trial["setting"] or "same filament labels", trial["value"] if trial["setting"] else "", trial["action"])
+    for issue in review.get("needs_attention", []):
+        print("Review first —", issue)
+    for check in review.get("checks", []):
+        print("Evidence —", check)
+    if report["tests"]:
+        print("\nSuggested experiments")
     for test in report["tests"]:
         print(f"\n[{test['focus']}] {test['risk']}")
+        if report["mode"] == "beginner":
+            print("  Why —", test["why"])
         print("  Try —", test["trial"])
         print("  Check —", test["check"])
         if "tool_help" in test:
@@ -280,16 +517,24 @@ def show(report):
         if test["focus"] == "art" and "swatches" in report:
             print(
                 "  Uniform layers —",
-                ", ".join(f"{s['layers']} layers ({s['mm']:g} mm)" for s in report["swatches"]),
+                ", ".join(
+                    f"{s['layers']} layers ({s['mm']:g} mm)" for s in report["swatches"]
+                ),
             )
-            print("  At first or variable layers sum the actual assigned heights in Preview instead.")
+            print(
+                "  At first or variable layers sum the actual assigned heights in Preview instead."
+            )
     b = report.get("budget")
     if b and b["status"] == "estimate":
         hours, rest = divmod(b["seconds"], 3600)
-        print(f"\n{b['plates']} full plate(s) · {b['grams']:g} g · {hours}h {rest // 60}m {rest % 60}s")
+        print(
+            f"\n{b['plates']} full plate(s) · {b['grams']:g} g · {hours}h {rest // 60}m {rest % 60}s"
+        )
         print(b["basis"])
         for f in b["by_filament"]:
-            print(f"  Project filament {f['filament']} {f['colour']} · {f['grams']:g} g")
+            print(
+                f"  Project filament {f['filament']} {f['colour']} · {f['grams']:g} g"
+            )
         for w in b["warnings"]:
             print("Check —", w)
     elif b:
@@ -299,7 +544,11 @@ def show(report):
 
 
 def number(value):
-    if not re.fullmatch(r"\d{0,9}(?:\.\d{1,6})?", value) or not value or Decimal(value) <= 0:
+    if (
+        not re.fullmatch(r"\d{0,9}(?:\.\d{1,6})?", value)
+        or not value
+        or Decimal(value) <= 0
+    ):
         raise argparse.ArgumentTypeError("Use a positive decimal")
     return Decimal(value)
 
@@ -313,17 +562,42 @@ def count(value):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mode", choices=owner.MODES)
     p.add_argument("job", nargs="*")
     p.add_argument("--list", action="store_true", help="List available checks")
     p.add_argument(
-        "--focus", action="append", choices=TESTS, default=[], help="Add a check. Repeat as needed."
+        "--focus",
+        action="append",
+        choices=TESTS,
+        default=[],
+        help="Add a check. Repeat as needed.",
     )
-    p.add_argument("--layer-height", type=number, help="Uniform artwork layers only, in mm")
-    p.add_argument("--slice", type=Path, help="Representative Bambu sliced 3MF or G-code")
+    p.add_argument(
+        "--layer-height", type=number, help="Uniform artwork layers only, in mm"
+    )
+    p.add_argument(
+        "--slice", type=Path, help="Representative Bambu sliced 3MF or G-code"
+    )
+    p.add_argument(
+        "--artwork",
+        nargs=5,
+        action="append",
+        metavar=("X", "Y", "TOP_Z", "FILAMENT", "MIN_MM"),
+        help="Check a point on the sliced design. Use a 1-based project filament number.",
+    )
+    p.add_argument("--case", help="Look up a named physical trial against this slice")
+    p.add_argument(
+        "--setup",
+        help="Declared printer, material lot, orientation and hardware for trial comparison",
+    )
     p.add_argument("--plate", type=count, default=1)
     p.add_argument("--quantity", type=count, help="Total pieces required")
-    p.add_argument("--per-plate", type=count, help="Actual pieces in the supplied plate")
-    p.add_argument("--available-g", type=number, help="Net grams available, excluding spool weight")
+    p.add_argument(
+        "--per-plate", type=count, help="Actual pieces in the supplied plate"
+    )
+    p.add_argument(
+        "--available-g", type=number, help="Net grams available, excluding spool weight"
+    )
     p.add_argument(
         "--stock",
         action="append",
@@ -335,8 +609,23 @@ def main():
     p.add_argument("--json", action="store_true")
     a = p.parse_args()
     if a.list:
-        print(json.dumps(list(TESTS)) if a.json else "\n".join(f"{k:12} {v[1]}" for k, v in TESTS.items()))
+        print(
+            json.dumps(list(TESTS))
+            if a.json
+            else "\n".join(f"{k:12} {v[1]}" for k, v in TESTS.items())
+        )
         return
+    if (
+        (a.case is not None or a.artwork)
+        and not a.slice
+        or a.setup is not None
+        and not a.case
+        or a.case is not None
+        and not a.case.strip()
+    ):
+        p.error("--case and --artwork require --slice. --setup requires --case.")
+    if len(a.artwork or []) > 10:
+        p.error("Use up to ten artwork points or run printmax coverage")
     available = {}
     for pair in a.stock:
         try:
@@ -366,6 +655,7 @@ def main():
         OverflowError,
         zipfile.BadZipFile,
         ET.ParseError,
+        argparse.ArgumentTypeError,
         csv.Error,
         RuntimeError,
     ) as exc:
@@ -376,6 +666,10 @@ def main():
         show(report)
     if report.get("budget", {}).get("status") == "unassessed":
         sys.exit(1)
+    if report.get("review", {}).get("artwork") and any(
+        p["points"][0]["status"] != "meets-target" for p in report["review"]["artwork"]
+    ):
+        sys.exit(2)
 
 
 if __name__ == "__main__":

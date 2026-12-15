@@ -5,6 +5,10 @@ description: Inspect or repair meshes, generate coupons and mating features, tra
 
 # print-edit
 
+Before calling your work ready, reopen the saved copy, compare protected geometry and assignment with the original, slice it and inspect the critical features against the owner's request. Carry `--generated --intent "GOAL"` and the relevant probes into [preflight](../print-send/PREFLIGHT.md#review-the-saved-design). Keep missing evidence explicit. For a known settings regression, use [one correction on a copy](../print-send/PREFLIGHT.md#correct-a-copy) and verify the new slice.
+
+When a user proposes a fix, check the symptom first. For washed-out artwork, [inspect the sliced tool and thickness](../print-guide/PLANNING.md#check-the-agents-work) before adding material. Show the cause, the smallest change and the result of checking the revised slice.
+
 For a cosmetic finish on STL or OBJ, run `printmax surface MODEL`, then [prepare a finish trial](../print-guide/FINISHING.md#before-slicing) with `--finish auto` and the known `--show-face`. Leave fuzzy skin opt-in. Keep seam painting and adaptive layers as explicit Studio steps. Preserve existing 3MF assignments.
 
 Use `printmax prepare MODEL.stl --material pla --out NEW_FOLDER` for a review copy. Keep existing 3MF assignments with `printmax prepare MODEL.3mf --share --out NEW_FOLDER`. Check `review.json` for holds. Review the geometry-only copy separately for rights, names, paint and colours. Keep the local project private.

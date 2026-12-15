@@ -1,0 +1,41 @@
+; Synthetic parser fixture only. Never send to a printer.
+; total layer number: 3
+; model printing time: 8m; total estimated time: 10m
+; total filament weight [g] : 1,2
+; filament_type = PLA;PLA
+; filament_colour = #FFFFFF;#FF00FF
+; nozzle_diameter = 0.4
+; printer_settings_id = Desk
+; curr_bed_type = PEI
+; layer_height = 0.12
+; fuzzy_skin = external
+M83
+M109 S190
+; LINE_WIDTH: 0.4
+; CHANGE_LAYER
+; Z_HEIGHT: 0.2
+; FEATURE: Top surface
+T0
+G0 X0 Y2
+G1 X10 Y2 E1
+T0
+G0 X0 Y6
+G1 X10 Y6 E1
+; CHANGE_LAYER
+; Z_HEIGHT: 0.32
+; FEATURE: Top surface
+T1
+G0 X0 Y2
+G1 X10 Y2 E1
+T0
+G0 X0 Y6
+G1 X10 Y6 E1
+; CHANGE_LAYER
+; Z_HEIGHT: 0.48
+; FEATURE: Top surface
+T1
+G0 X0 Y2
+G1 X10 Y2 E1
+T0
+G0 X0 Y6
+G1 X10 Y6 E1

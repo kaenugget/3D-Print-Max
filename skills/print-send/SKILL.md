@@ -5,6 +5,12 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+Carry the owner's goal into preflight with `--intent`. For models you created or edited, always supply `--generated`. Inspect the saved geometry, Preview and intended function before recording [the bound review](PREFLIGHT.md#review-the-saved-design). Surface checks use `--artwork 'Role:Slot:#RRGGBB:X:Y:TopZ:MinMM'`. Use the owner's tested depth for that combination. Sample each critical region and each copy. Include `--fit-spec` for measurable fit constraints and `--pocket-spec` for embedded magnets. A written observation cannot clear failed probes.
+
+For a reverted wall generator, seam or support recipe, [correct a copy once](PREFLIGHT.md#correct-a-copy), inspect the new Studio slice and repeat the checks. Keep the same job name. A failed correction stays on hold.
+
+For artwork, joints, rings or enclosed inserts, [review the actual slice](../print-guide/PLANNING.md#check-the-agents-work) before the send checklist. Use the named trial and declared setup when available. Explain unresolved checks and keep the full preflight and owner approval separate.
+
 When the user chose a surface trial, include `--finish-report FOLDER/review.json` in preflight. Review the final [finish evidence](../print-guide/FINISHING.md#verify-the-result) and inspect the actual visible face. Hold unexplained changes.
 
 For fine artwork, pass the requested wall generator into preflight. Show [the actual deposition order](PREFLIGHT.md#recheck-a-multicolour-plate), including layer-one changes and unused profiles. Resolve missing source mappings and duplicate pauses before asking for approval.

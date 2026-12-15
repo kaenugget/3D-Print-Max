@@ -5,6 +5,10 @@ description: Build or revise printable models from measurements or references, c
 
 # Model and compare
 
+Carry `--generated --intent "GOAL"` and the relevant probes into [preflight](../print-send/PREFLIGHT.md#review-the-saved-design). Reopen the saved copy, compare protected geometry and inspect the actual sliced layers before claiming readiness. Keep missing evidence explicit.
+
+Before presenting a model as ready to try, [check your own work](../print-guide/PLANNING.md#check-the-agents-work). Explain the biggest risk in ordinary language. Reopen the saved model and compare the critical feature with the brief. Keep unknown fit, opacity and printed strength explicit.
+
 Run `printmax` from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Begin with the real use, one measured dimension, important views, critical interfaces and surfaces that must stay unchanged. Keep unknown dimensions explicit.
 
 For a measured outline use `printmax trace --help`. Use `printmax assemble --help` for supported parametric hardware and joints. Use editable CAD for dimension-driven components and Blender for shaped surfaces when available. Block out front and side proportions first. Compare three recognisable landmarks before investing in texture or minor details. Keep editable source and export one common-coordinate model in mm for inspection.

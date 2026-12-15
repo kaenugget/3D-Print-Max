@@ -387,7 +387,7 @@ def compare(a, b):
     )
 
 
-def coverage_depth(a):
+def coverage_points(a):
     if not (
         0 < a.top <= 5000
         and 0 < a.min_mm <= 5000
@@ -399,8 +399,16 @@ def coverage_depth(a):
         raise ValueError("Use a positive height, target, filament and 1–50 finite XY points")
     if a.plate != 1 and not zipfile.is_zipfile(a.file):
         raise ValueError("Plate selection requires a sliced archive")
-    points = [dict(xy=xy, samples=[]) for xy in a.xy]
-    info = inspect(a.file, a.plate, coverage=points)
+    return [dict(xy=xy, samples=[]) for xy in a.xy]
+
+
+def coverage_depth(a):
+    points = coverage_points(a)
+    return measure_depth(a, inspect(a.file, a.plate, coverage=points), points)
+
+
+def measure_depth(a, info, points):
+    """Consume samples from a single inspection, including variable layer heights."""
     for p in points:
         samples = p.pop("samples")
         zs = [0] + [s["z"] for s in samples]
@@ -412,6 +420,9 @@ def coverage_depth(a):
         ):
             p.update(status="unassessed", reason="Check top Z, layer schedule and parser coverage")
             continue
+        surface = samples[index-1]
+        if not surface.get("unknown") and len(surface["tools"]) == 1:
+            p["surface_filament"] = next(iter(surface["tools"]))
         depth = 0
         uncertain = False
         count = 0

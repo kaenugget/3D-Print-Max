@@ -29,6 +29,9 @@ import prepare
 import trials
 import estimates
 import shop
+import intent
+import owner
+import correction
 
 HOME = Path(printlog.HOME)
 STATE = HOME / "jobs.json"
@@ -80,13 +83,16 @@ def artwork_points(entries):
         raise ValueError("Use at most 50 artwork points")
     points = []
     for entry in entries:
-        role, slot, shade, x, y, z = (field.strip() for field in entry.split(":"))
+        role, slot, shade, x, y, z, *depth = (field.strip() for field in entry.split(":"))
+        minimum = float(depth[0]) if depth else 0.24
+        if len(depth) > 1 or not math.isfinite(minimum) or minimum <= 0:
+            raise ValueError("Expected one positive minimum depth in mm")
         xy, top = [float(x), float(y)], float(z)
         if not (role and slot and re.fullmatch(r"#[0-9A-Fa-f]{6}|black|white", shade.lower())
                 and all(math.isfinite(n) for n in xy) and 0 < top <= 5000):
             raise ValueError("Use Role:Slot:#RRGGBB:X:Y:TopZ with finite bed coordinates")
         points.append(dict(role=role, expected_slot=slot, expected_colour=profiles.colour(shade),
-                           xy=xy, top=top, samples=[]))
+                           xy=xy, top=top, min_mm=minimum, samples=[]))
     return points
 
 
@@ -109,6 +115,12 @@ def check_artwork(points, gui, routes, issues):
                          and point["expected_colour"] == route["colour"]
                          and point["expected_colour"] == profiles.colour(route["slice_colour"]))
                 point["status"] = "match" if match else "mismatch"
+                if match:
+                    spec = argparse.Namespace(top=point["top"], filament=int(tool)+1, min_mm=point["min_mm"])
+                    depth = slices.measure_depth(spec, gui, [dict(xy=point["xy"], samples=samples)])["points"][0]
+                    point["depth"] = depth
+                    if depth["status"] != "meets-target":
+                        point["status"] = "thin" if depth["status"] == "thin-or-wrong-colour" else "unassessed"
         if point["status"] != "match":
             issues.append("artwork-" + point["status"])
 
@@ -118,7 +130,8 @@ def preflight(a, catalog):
     audit = catalog.audit(a.project)
     gui_sha = checksum(a.gui)
     points = artwork_points(a.artwork)
-    gui = slices.inspect(a.gui, a.plate, coverage=points)
+    spec = json.loads(a.fit_spec.read_text()) if a.fit_spec else None
+    gui = slices.inspect(a.gui, a.plate, spec, coverage=points)
     settings = gui["settings"]
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
@@ -126,6 +139,8 @@ def preflight(a, catalog):
     report["gui_sha"] = gui_sha
     report["audit"] = audit
     issues = list(gui["errors"])
+    if spec and spec.get("simplified"):
+        issues.append("simplified-fit-review")
     if audit["status"] != "match":
         issues.append("script-review")
     if zipfile.is_zipfile(a.gui):
@@ -145,6 +160,7 @@ def preflight(a, catalog):
     with zipfile.ZipFile(a.project) as z:
         project = json.loads(z.read("Metadata/project_settings.config"))
         report["project_overrides"] = slices.overrides(z)
+        names = intent.labels(z)
     for k in slices.SETTINGS:
         if k in project and k in settings and list(map(str, profiles.items(project[k]))) != settings[k]:
             issues.append("project-" + k)
@@ -217,6 +233,7 @@ def preflight(a, catalog):
         issues.append("unmapped-tools")
     if len({m["key"][-1] for m in mappings.values() if m}) < sum(bool(m) for m in mappings.values()):
         issues.append("duplicate-slot")
+    report["requirements"] = intent.requirements(a, gui, names, points, report, issues)
     if checksum(a.gui) != gui_sha:
         issues.append("changed-export")
     if checksum(a.project) != project_sha:
@@ -277,10 +294,11 @@ def update(a, report=None):
                 raise ValueError("No preflight recorded yet")
             return feedback(history[-1])
         if report is not None:
+            intent.bind(a, report, history)
             gui = report["gui"]
             key = profiles.fingerprint(
                 [a.printer, a.job, a.plate, gui["sha256"], report["project_sha"], report["mappings"],
-                 report["routes"], report["artwork"]]
+                 report["routes"], report["artwork"], report["self_review"]]
             )
             job = next((j for j in reversed(history) if j["printer"] == a.printer), None)
             if job and job["state"] in ("reserved", "active"):
@@ -299,6 +317,7 @@ def update(a, report=None):
                 issues=report["issues"],
                 unassessed=report["unassessed"],
                 mappings=report["mappings"],
+                requirements=report["requirements"], self_review=report["self_review"],
                 artwork=report["artwork"], routes=report["routes"],
                 plate=a.plate,
                 sha=gui["sha256"],
@@ -320,6 +339,8 @@ def update(a, report=None):
             elif a.cmd == "clear" and state in ("ready", "hold"):
                 job["clear_until"] = time.time() + 900 if a.observed == "clear" else 0
             elif a.cmd == "reserve" and state == "ready":
+                if not job.get("self_review") or job["self_review"]["status"] == "hold":
+                    raise ValueError("Repeat current preflight and review before reserving")
                 if not a.go or job["clear_until"] <= time.time() or not a.idle:
                     raise ValueError("Requires a current plate check, idle printer and explicit go")
                 if (
@@ -416,6 +437,9 @@ def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    owner.configure(sub)
+    correction.configure(sub)
+
     def context(p):
         for name in ("printer", "model", "nozzle"):
             p.add_argument("--" + name, required=True, type=float if name == "nozzle" else str)
@@ -439,6 +463,7 @@ def parser():
             p.add_argument("file")
         if verb == "preflight":
             context(p)
+            intent.configure(p)
             p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
             p.add_argument("--support-report", help="Approved support-lock JSON from a reference plate")
             p.add_argument("--finish-report", help="Require the finish settings from a prepared mesh review.json")
@@ -446,7 +471,7 @@ def parser():
             p.add_argument("--wall-generator", choices=("arachne", "classic"), help="Required project and slice wall generator")
             p.add_argument("--planned-pause", type=int, action="append", default=[], help="Expected G-code pause layer. Repeat per pause.")
             p.add_argument("--artwork", action="append", default=[],
-                           help="Top surface check Role:ExpectedSlot:#RRGGBB:X:Y:TopZ in mm. Repeat per point.")
+                           help="Top surface check Role:ExpectedSlot:#RRGGBB:X:Y:TopZ[:MinMM] in mm. Repeat per point.")
             p.add_argument("--brief", action="store_true", help="Compact send review with Studio estimates")
             p.add_argument("--job", required=True)
             p.add_argument("--case", help="Reusable design or test name for physical feedback")
@@ -542,7 +567,12 @@ def main():
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
     ok = True
-    if a.cmd in operations.COMMANDS:
+    if a.cmd == "correct":
+        result = correction.run(a, profiles.Catalog(), headless, checksum)
+        ok = not result["holds"]
+    elif a.cmd == "owner":
+        result = owner.run(a)
+    elif a.cmd in operations.COMMANDS:
         result = operations.run(a)
         ok = not result.get("holds")
     elif a.cmd == "prepare":
@@ -590,6 +620,7 @@ def main():
             result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"],
+                          self_review=result["self_review"], owner=result["owner"],
                           artwork=result["artwork"] or "unchecked", issues=result["issues"],
                           differences=result["differences"], unassessed=result["unassessed"],
                           next_step="Review Preview, live spools, bed and options before asking for go"
