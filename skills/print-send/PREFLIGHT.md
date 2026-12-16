@@ -1,6 +1,6 @@
 # Slicing and job receipts
 
-Use `printmax` from the repository or `python3 <print-send>/scripts/printmax.py`. The scripts use Python 3.10+ on macOS with the standard library. The CLI reads files and records observations locally. It cannot send, change a project, grant consent, read Studio's live status or check a physical bed. The operator or agent verifies those in Studio.
+Use `printmax` from the repository or `python3 <print-send>/scripts/printmax.py`. The scripts use Python 3.11+ on macOS. Whole-face proofs also use the uv workshop dependencies. The CLI reads files and records observations locally. It cannot send, change a project, grant consent, read Studio's live status or check a physical bed. The operator or agent verifies those in Studio.
 
 ## Reading the receipt
 
@@ -42,11 +42,14 @@ Any layer count or schedule difference, tracked settings, observed targets or av
 
 Start with the requested design. Identify each region and the physical spool the owner intended before reading the automatic colour match. A baby-pink swatch may be closer to white even when the owner wants the magenta spool. If only “pink” is known, ask once whether magenta is acceptable. Never substitute white or promise a pastel result with solid magenta.
 
+For coloured artwork first [generate the whole-face proof](PROOF.md). Pass the independent design with `--design`. Multiple intended colours, named shades beyond black and white on artwork, or multiple active tools can require it. Preflight checks the projected regions, observed palette, slot mapping and target thickness again. Include the actual intent and critical samples. For generated parts, keep `--generated` on every attempt. Review the saved mesh bounds and triangle counts as well as the actual shape, appearance and function.
+
 For flat, face-up artwork use the actual GUI plate's bed coordinates in mm and the top Z of the visible design layer. Pick interior points in each fill, thin stroke and contrasting background using Preview or known transformed geometry. Repeat for each copy. The agent does this work. Show the owner the marked regions or describe their locations. These example coordinates and hex codes are illustrative.
 
 ```sh
 printmax preflight --project coaster.3mf --gui studio.gcode.3mf --plate 1 \
   --printer Desk --model A1 --nozzle 0.4 --job Coaster \
+  --intent "pink logo over white" --design design.json --generated \
   --map '0:A1:PLA:white' --map '1:A2:PLA:#FF00FF' \
   --artwork 'pink fill:A2:#FF00FF:110:120:3.2:0.36' \
   --artwork 'white border:A1:white:138:120:3.2:0.36' --brief

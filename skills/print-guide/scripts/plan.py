@@ -17,7 +17,7 @@ import owner
 # Each row is a possible failure, the smallest useful test, and an observable result.
 TESTS = {
     "art": (
-        r"artwork|decals?|text layers?|coasters?|bookmarks?|logos?|lettering|inlays?|badges?|signs?|plaques?|colour layers?|color layers?|show through|see through",
+        r"flowers?|petals?|motifs?|emblems?|graphics?|monograms?|illustrations?|artwork|decals?|text layers?|coasters?|bookmarks?|logos?|lettering|inlays?|badges?|signs?|plaques?|colour layers?|color layers?|show through|see through",
         "Backing shows through or fine strokes vanish",
         "Slice the thinnest stroke over the actual backing. Try 0.24 mm of solid design colour rounded up to whole layers, then one and two extra layers. Keep the same face against the plate.",
         "Filament preview shows continuous strokes and the cooled swatch hides the backing in its intended light. For backlighting judge it lit.",

@@ -88,6 +88,12 @@ def parser():
     configure(tool)
     import builds
     builds.configure(tool)
+    import proof
+    proof.configure(tool)
+    import design_review
+    design_review.configure(tool)
+    import photocheck
+    photocheck.configure(tool)
     return p
 
 

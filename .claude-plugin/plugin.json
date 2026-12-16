@@ -1,6 +1,6 @@
 {
   "name": "3d-print-max",
   "description": "Plan FDM jobs, generate calibration parts, reconstruct flat profiles, check geometry and colour, compare model revisions, test joints, recover partial plates, estimate batch stock and costs, monitor Bambu prints and learn from tests.",
-  "version": "0.5.0-beta.1",
+  "version": "0.6.0-beta.1",
   "skills": "./skills/"
 }

@@ -243,6 +243,10 @@ def analyze(a, folder):
         )
     else:
         report["round_features"] = bores(m)
+        from design_review import access
+        report["access"]=access(m)
+        if report["access"]["inward_shells"] or report["access"]["blocked_in_five_directions"]:
+            flags.append("Check internal voids and support removal at the listed access locations.")
         for name, sign, threshold in [("walls", -1, a.wall), ("gaps", 1, a.gap)]:
             result = sample(m, sign, bounded(threshold))
             report[name] = result

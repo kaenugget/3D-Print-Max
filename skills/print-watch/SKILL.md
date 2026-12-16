@@ -5,6 +5,8 @@ description: Check on a running Bambu Lab print by reading Bambu Studio's Device
 
 # print-watch
 
+For retrospective diagnosis with a clear overhead image, [compare the completed layer, photo and model](../print-edit/DESIGN_CHECKS.md#investigate-a-failed-layer). Keep the normal watch schedule. Never use the overlay alone to confirm a failure or trigger Pause.
+
 Look at the print the way the owner would: read Bambu Studio's Device tab, then look at a picture of the printer. Bambu Studio is already signed in to the printer, so this works on a normal cloud-connected printer with no Developer Mode and no access codes.
 
 Reading the Device tab needs a computer-use tool that can see and click in desktop apps (in Codex, `@Computer`). Without one, a second camera can still give a picture; say that the printer's own readings are missing. Never use the printer's LAN protocols, network ports or access code.

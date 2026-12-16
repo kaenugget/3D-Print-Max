@@ -122,7 +122,7 @@ def recipe(a, stl, stage, support, finish=None):
                             plate.remove(e)
                     payload = ET.tostring(xml)
                 dest.writestr(n, payload)
-        info = slices.inspect(export, 1)
+        info = slices.inspect(export, 1, budget=True)
         requested = dict(printer_settings_id=names["machine"], filament_settings_id=names["filament"],
                          wall_generator=wall, enable_support="0" if support == "off" else "1",
                          nozzle_diameter="0.4", curr_bed_type="Textured PEI Plate")

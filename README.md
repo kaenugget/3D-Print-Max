@@ -22,6 +22,14 @@ The printer did exactly what the file asked. The pink artwork came out white.
 | The intended filament covers the logo, but the layer is thinner than your tested sample | Add solid colour where it matters and slice again. |
 | The sampled point has no clear toolpath | Zoom in on the stroke in Preview. Check whether it survived slicing and whether the sample landed on it. |
 
+### See what will actually print
+
+All three strokes below were meant to be magenta. The first two look identical in Preview. Only the left one meets this example's 0.36 mm target. The middle has just 0.28 mm of magenta. The right one is assigned to white.
+
+![A synthetic sliced plate with a passing magenta stroke, thin magenta stroke and wrong white stroke](examples/agent-check/proof.png)
+
+[Run this example or check your own plate](skills/print-send/PROOF.md). Your agent can find visible regions, compare them against the original design and check which spool Studio will use. Give it the original artwork too. A slice alone can't show a flower that disappeared.
+
 [Try the artwork check](skills/print-guide/PLANNING.md#check-the-agents-work) with your own slice. It measures selected points. Only a cooled sample can show how opaque your filament looks in the intended light.
 
 ## The printer said “Finished.” The camera showed spaghetti.
@@ -84,6 +92,8 @@ The [eight skills](skills) are plain Markdown instructions for agents that suppo
 3. Give the agent a real constraint. For example, attach a sliced plate and ask the agent to check the order.
 
 > I need 80 coasters by Friday. The logo must use the white spool in A1. Check the thinnest lettering, tell me how many plates I need and show me one test before we commit to the batch.
+
+Run `./printmax doctor` to see which tools are available. [Compare six print orientations, choose a spool, cut out a fit test or investigate a failed layer](skills/print-edit/DESIGN_CHECKS.md) before spending a full plate.
 
 Start with [design and materials](skills/print-guide/SKILL.md), [model preparation](skills/print-edit/WORKSHOP.md) or [monitoring a print](skills/print-watch/SKILL.md). The [workflow guide](WORKFLOWS.md) covers commands and dependencies. macOS is the tested platform. Some tools need uv, Blender or Bambu Studio.
 

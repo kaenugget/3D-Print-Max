@@ -30,6 +30,7 @@ import trials
 import estimates
 import shop
 import intent
+import advisor
 import owner
 import correction
 
@@ -126,6 +127,8 @@ def check_artwork(points, gui, routes, issues):
 
 
 def preflight(a, catalog):
+    evidence={str(Path(path).absolute()): checksum(path) for path in
+              (a.design,a.fit_spec,a.pocket_spec,a.support_report,a.finish_report) if path}
     project_sha = checksum(a.project)
     audit = catalog.audit(a.project)
     gui_sha = checksum(a.gui)
@@ -136,6 +139,7 @@ def preflight(a, catalog):
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
     report["project_sha"] = project_sha
+    report["evidence"] = evidence
     report["gui_sha"] = gui_sha
     report["audit"] = audit
     issues = list(gui["errors"])
@@ -233,7 +237,9 @@ def preflight(a, catalog):
         issues.append("unmapped-tools")
     if len({m["key"][-1] for m in mappings.values() if m}) < sum(bool(m) for m in mappings.values()):
         issues.append("duplicate-slot")
-    report["requirements"] = intent.requirements(a, gui, names, points, report, issues)
+    report["requirements"] = intent.requirements(a, gui, names, points, report, issues, routes)
+    if any(checksum(path)!=sha for path,sha in evidence.items()):
+        issues.append("review-input-changed")
     if checksum(a.gui) != gui_sha:
         issues.append("changed-export")
     if checksum(a.project) != project_sha:
@@ -317,7 +323,7 @@ def update(a, report=None):
                 issues=report["issues"],
                 unassessed=report["unassessed"],
                 mappings=report["mappings"],
-                requirements=report["requirements"], self_review=report["self_review"],
+                evidence=report["evidence"], requirements=report["requirements"], self_review=report["self_review"],
                 artwork=report["artwork"], routes=report["routes"],
                 plate=a.plate,
                 sha=gui["sha256"],
@@ -339,6 +345,8 @@ def update(a, report=None):
             elif a.cmd == "clear" and state in ("ready", "hold"):
                 job["clear_until"] = time.time() + 900 if a.observed == "clear" else 0
             elif a.cmd == "reserve" and state == "ready":
+                if "evidence" not in job or any(checksum(path)!=sha for path,sha in job["evidence"].items()):
+                    raise ValueError("Review files changed or preflight is outdated. Repeat preflight.")
                 if not job.get("self_review") or job["self_review"]["status"] == "hold":
                     raise ValueError("Repeat current preflight and review before reserving")
                 if not a.go or job["clear_until"] <= time.time() or not a.idle:
@@ -419,6 +427,10 @@ def update(a, report=None):
 
 WORKSHOP = Path(__file__).resolve().parents[2] / "print-edit/scripts/workshop"
 DESIGN = {
+    "photo": "Compare an overhead photo, mesh and sliced layer",
+    "orient": "Compare six orientations and optionally slice them in Studio",
+    "coupon": "Extract a real pocket or selected window from an existing part",
+    "proof": "Map face-up artwork and compare every grid cell with the intended design",
     "sample": "Generate calibration samples, support ledges, slides or hooks",
     "calibrate": "Generate colour, fit, thread and snap test pieces",
     "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
@@ -438,6 +450,7 @@ def parser():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     owner.configure(sub)
+    advisor.configure(sub)
     correction.configure(sub)
 
     def context(p):
@@ -567,7 +580,10 @@ def main():
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
     ok = True
-    if a.cmd == "correct":
+    if a.cmd in ("choose","doctor"):
+        result = getattr(advisor,a.cmd)(a)
+        ok = not result["holds"]
+    elif a.cmd == "correct":
         result = correction.run(a, profiles.Catalog(), headless, checksum)
         ok = not result["holds"]
     elif a.cmd == "owner":
@@ -620,7 +636,7 @@ def main():
             result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"],
-                          self_review=result["self_review"], owner=result["owner"],
+                          proof=result.get("proof"), self_review=result["self_review"], owner=result["owner"],
                           artwork=result["artwork"] or "unchecked", issues=result["issues"],
                           differences=result["differences"], unassessed=result["unassessed"],
                           next_step="Review Preview, live spools, bed and options before asking for go"
@@ -666,6 +682,7 @@ if __name__ == "__main__":
         AttributeError,
         StopIteration,
         OverflowError,
+        subprocess.TimeoutExpired,
         zipfile.BadZipFile,
         ET.ParseError,
     ) as error:

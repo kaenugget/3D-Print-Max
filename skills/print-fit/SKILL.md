@@ -5,6 +5,8 @@ description: Review mating parts, reversible assembly, insertion clearance, magn
 
 # Verify mechanical intent
 
+When testing one feature, [cut a true-scale coupon from the real model](../print-edit/DESIGN_CHECKS.md#test-a-real-connector). Check support removal and retain the root and surrounding walls. Explain how a crop could change stiffness or retention.
+
 Run the shared `printmax` CLI from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Record dimensions in mm, including whether a clearance is per side or on diameter. Identify intentional contacts, texture exclusions and the exact mating revisions.
 
 ## Insertion

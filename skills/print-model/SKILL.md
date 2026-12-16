@@ -5,6 +5,8 @@ description: Build or revise printable models from measurements or references, c
 
 # Model and compare
 
+For print-bound models [check for inaccessible supports and compare six orientations](../print-edit/DESIGN_CHECKS.md#compare-six-ways-to-place-one-part). Preserve the owner's intended artwork separately from the design you generate. Use it for [whole-face review](../print-send/PROOF.md) after slicing.
+
 Carry `--generated --intent "GOAL"` and the relevant probes into [preflight](../print-send/PREFLIGHT.md#review-the-saved-design). Reopen the saved copy, compare protected geometry and inspect the actual sliced layers before claiming readiness. Keep missing evidence explicit.
 
 Before presenting a model as ready to try, [check your own work](../print-guide/PLANNING.md#check-the-agents-work). Explain the biggest risk in ordinary language. Reopen the saved model and compare the critical feature with the brief. Keep unknown fit, opacity and printed strength explicit.

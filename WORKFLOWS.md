@@ -4,6 +4,12 @@
 
 Use the current checkout for these workflows. The [older beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.5.0-beta.1) predates some of the commands below.
 
+## Check the job before committing a plate
+
+- [Match a spool to the job, compare orientations and cut a small test from the actual connector](skills/print-edit/DESIGN_CHECKS.md). Start with `./printmax doctor` for a new installation.
+- [Inspect the sliced colours and thickness](skills/print-send/PROOF.md). Compare against the intended art and confirm the physical spool mapping.
+- [Compare a failed print with the model and sliced layers](skills/print-edit/DESIGN_CHECKS.md#investigate-a-failed-layer) using a registered overhead photograph.
+
 ## Choose a surface finish
 
 Ask “Make this look like a manufactured part. Keep the logo on top and preserve the fit.” The skill can [inspect the surfaces and prepare a Studio trial](skills/print-guide/FINISHING.md#before-slicing).

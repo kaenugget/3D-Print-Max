@@ -5,6 +5,8 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+On first use run `printmax doctor`. For material or orientation questions [compare local spools and print directions](../print-edit/DESIGN_CHECKS.md). For face-up artwork [compare the whole sliced face with the intended design](../print-send/PROOF.md). Bring the owner the first mismatch and a visual proof before proposing a fix.
+
 Use the local [owner mode and measurements](PLANNING.md#remember-a-measurement) when available. In expert mode lead with evidence, holds and the next action. Keep the same checks in both modes. Avoid including private history in shared reports.
 
 On face-up artwork run `printmax plan "GOAL" --slice FILE --artwork X Y TOP_Z FILAMENT MIN_MM` for each critical point in one command. FILAMENT is one-based. Compare with the intended spool again in send preflight. When the plate yield is unknown, omit both quantity flags and give only a one-plate estimate.

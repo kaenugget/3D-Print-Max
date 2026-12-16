@@ -50,6 +50,7 @@ def configure(sub):
     verbs.add_parser("list")
     verbs.add_parser("show").add_argument("spool")
     p = verbs.add_parser("record")
+    p.add_argument("--orientation", choices=("+X","-X","+Y","-Y","+Z","-Z"),help="Model axis facing up on this test")
     p.add_argument("spool")
     p.add_argument("test", choices=sorted(TESTS))
     p.add_argument("result", choices=("pass", "mixed", "fail"))
@@ -162,7 +163,7 @@ def record(a, entry, resolved):
             raise ValueError("Use a valid final value for a native calibration")
         if a.test == "temperature" and not (fields["range"] and fields["range"][0] <= a.value <= fields["range"][1]):
             raise ValueError("Temperature must be within the recorded spool limits")
-    row = dict(test=a.test, result=a.result, note=a.note.strip(), value=a.value,
+    row = dict(test=a.test, result=a.result, orientation=a.orientation, note=a.note.strip(), value=a.value,
                at=dt.datetime.now(dt.timezone.utc).isoformat(), context_id=entry["context_id"],
                evidence="owner observation")
     if a.slice:

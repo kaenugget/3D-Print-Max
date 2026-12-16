@@ -2,10 +2,14 @@
 
 import argparse
 import json
+import re
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import geometry
 import operations
 import owner
 import profiles
@@ -15,6 +19,7 @@ import plan
 
 
 def configure(parser):
+    parser.add_argument("--design", type=Path, help="Independent colour design in bed coordinates")
     parser.add_argument(
         "--intent", default="", help="Owner's description, including functional constraints"
     )
@@ -40,9 +45,69 @@ def labels(archive):
     return " ".join(m.get("value", "") for m in root.findall(".//metadata[@key='name']"))
 
 
-def requirements(a, gui, names, points, report, issues):
+COLOURS = r"black|white|red|orange|yellow|green|teal|blue|purple|violet|pink|magenta|cyan|grey|gray|brown|gold|silver|navy|beige|maroon|turquoise|lime|coral|lavender|#[0-9a-f]{6}"
+
+
+def colour_words(text):
+    return set(re.findall(r"(?<![a-z0-9])(?:" + COLOURS + r")(?![a-z0-9])", text.lower()))
+
+
+def verify_design(a, gui, routes, issues):
+    # Recompute rather than trusting a supplied screenshot or editable report.
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "proof"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(Path(__file__).with_name("printmax.py")),
+                "proof",
+                str(a.gui),
+                "--plate",
+                str(a.plate),
+                "--design",
+                str(a.design),
+                "--out",
+                str(out),
+                *(
+                    ["--reference", str(a.project)]
+                    if any("part" in x for x in json.loads(a.design.read_text())["regions"])
+                    else []
+                ),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if result.returncode not in (0, 2) or not (out / "report.json").is_file():
+            raise ValueError("Cannot verify design. Run printmax proof separately and check doctor.")
+        proof = json.loads((out / "report.json").read_text())
+    if proof["gcode_sha256"] != gui["sha256"]:
+        issues.append("design-slice-changed")
+    issues.extend(proof["holds"])
+    for region in proof["checks"]:
+        route = routes.get(str(region["tool"]), {})
+        if route.get("slot") != region["slot"] or route.get("colour") != region["colour"]:
+            issues.append("design-mapping")
+    return {
+        k: proof[k] for k in ("design_sha256", "gcode_sha256", "checks", "holds", "tools", "thin_cells")
+    }
+
+
+def requirements(a, gui, names, points, report, issues, routes):
     text = " ".join((a.job, a.intent, Path(a.project).stem, names))
     goals = plan.classify(text)
+    colours = colour_words(" ".join([a.job, a.intent, names]))
+    if a.design or len(colours) > 1:
+        goals.add("art")
+    try:
+        report["geometry_evidence"] = geometry.audit(a.project)
+    except (ValueError, KeyError, ET.ParseError):
+        report["geometry_evidence"] = None
+    if a.design:
+        report["proof"] = verify_design(a, gui, routes, issues)
+    if a.plain and (a.design or len(colours) > 1):
+        issues.append("conflicting-colour-intent")
     if (
         points
         or "opacity" in (a.feature or [])
@@ -50,6 +115,13 @@ def requirements(a, gui, names, points, report, issues):
         or "art" in plan.classify(a.case or "")
     ):
         goals.add("art")
+    if (
+        points
+        and "art" in goals
+        and all(re.search(r"\b(background|backing|base)\b", p["role"], re.I) for p in points)
+        and not a.design
+    ):
+        issues.append("foreground-unverified")
     if len({(p["role"], *p["xy"], p["top"]) for p in points}) != len(points):
         raise ValueError("Use distinct artwork samples for each role")
     if a.plain is not None and (not a.plain.strip() or points):
@@ -75,6 +147,14 @@ def requirements(a, gui, names, points, report, issues):
     )
     return dict(
         goals=sorted(goals),
+        colour_words=sorted(colours),
+        design_needed=bool(
+            a.design
+            or len(colours) > 1
+            or (("art" in goals and colours - {"white", "black"}) or len(gui["targets"]) > 1)
+            and not a.plain
+        ),
+        design_sha=report.get("proof", {}).get("design_sha256"),
         generated=a.generated,
         enclosed=enclosed,
         fit=bool(a.fit_spec),
@@ -98,7 +178,10 @@ def bind(a, report, history):
         if prior["state"] not in ("hold", "ready"):
             break
         old = prior.get("requirements", {})
-        for key in ("generated", "enclosed", "fit", "pockets"):
+        current["colour_words"] = sorted(set(current["colour_words"]) | set(old.get("colour_words", [])))
+        if old.get("design_sha") and current["design_sha"] != old["design_sha"]:
+            current["generated"] = True
+        for key in ("generated", "enclosed", "fit", "pockets", "design_needed"):
             current[key] |= old.get(key, False)
         current["goals"] = sorted(set(current["goals"]).union(old.get("goals", [])))
         if "requirements" not in prior and prior.get("artwork"):
@@ -142,17 +225,43 @@ def bind(a, report, history):
     goals = set(current["goals"])
     if a.relocate or a.plain:
         current["generated"] = True
-    if "art" in goals and not report["artwork"] and not a.plain:
+    if current["design_needed"] and not a.design:
+        issues.append("design-required")
+    if a.design:
+        palette = {r["colour"] for r in report["proof"]["checks"]}
+        aliases = {name.strip().lower() for r in report["proof"]["checks"] for name in r["names"]}
+        if len(current["colour_words"]) > 1 and len(palette) < 2:
+            issues.append("missing-intended-colour")
+        for name in current["colour_words"]:
+            if profiles.colour(name) not in palette and (
+                name.startswith("#") or name in ("black", "white") or name not in aliases
+            ):
+                issues.append("missing-intended-colour")
+    elif "art" in goals and not a.plain:
+        if not set(current["colour_words"]).issubset({p["expected_colour"] for p in report["artwork"]}):
+            issues.append("missing-intended-colour")
+    if "art" in goals and not report["artwork"] and not a.plain and not a.design:
         issues.append("artwork-required")
     if current["fit"] and not a.fit_spec:
         issues.append("fit-spec-required")
     if (current["pockets"] or current["enclosed"]) and not a.pocket_spec:
         issues.append("pocket-spec-required")
-    needed = current["generated"] or bool(goals - {"art", "batch"}) or current["fit"] or current["pockets"]
+    needed = (
+        bool(a.design)
+        or current["generated"]
+        or bool(goals - {"art", "batch"})
+        or current["fit"]
+        or current["pockets"]
+    )
+    if needed and not report["geometry_evidence"]:
+        issues.append("saved-geometry-unverified")
     key = profiles.fingerprint(
         [
-            a.printer, a.job, report["project_sha"],
+            a.printer,
+            a.job,
+            report["project_sha"],
             report["gui_sha"],
+            report["evidence"],
             a.plate,
             a.intent,
             a.relocate,
@@ -168,6 +277,7 @@ def bind(a, report, history):
         issues.append("self-review-required")
     report["self_review"] = dict(
         key=key,
+        measured_parts=len(report["geometry_evidence"] or []),
         required=needed,
         geometry=a.geometry if reviewed else None,
         function=a.function if reviewed else None,

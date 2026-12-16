@@ -5,6 +5,8 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+For a new setup run `printmax doctor`. For face-up artwork [scan the whole plate](PROOF.md) before presenting a send summary. Build the independent design from the owner's brief and original artwork. Show the proof and supply `--design` to preflight with every actual tool mapping. Verify critical points too. Treat unknown or conflicting intent, missing strokes and unverified depth as holds.
+
 Carry the owner's goal into preflight with `--intent`. For models you created or edited, always supply `--generated`. Inspect the saved geometry, Preview and intended function before recording [the bound review](PREFLIGHT.md#review-the-saved-design). Surface checks use `--artwork 'Role:Slot:#RRGGBB:X:Y:TopZ:MinMM'`. Use the owner's tested depth for that combination. Sample each critical region and each copy. Include `--fit-spec` for measurable fit constraints and `--pocket-spec` for embedded magnets. A written observation cannot clear failed probes.
 
 For a reverted wall generator, seam or support recipe, [correct a copy once](PREFLIGHT.md#correct-a-copy), inspect the new Studio slice and repeat the checks. Keep the same job name. A failed correction stays on hold.

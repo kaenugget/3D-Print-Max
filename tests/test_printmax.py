@@ -1,4 +1,5 @@
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -133,6 +134,8 @@ class Max(unittest.TestCase):
     def store(self):
         with zipfile.ZipFile(self.project, "w") as z:
             z.writestr("Metadata/project_settings.config", json.dumps(self.settings))
+            with zipfile.ZipFile(ROOT/"examples/workshop/verified-colour/colour.3mf") as template:
+                z.writestr("3D/3dmodel.model", template.read("3D/3dmodel.model"))
 
     def call(self, *args, rc=0):
         p = subprocess.run(
@@ -297,6 +300,48 @@ class Max(unittest.TestCase):
         report = self.call(*self.before, "--intent", "embedded magnet", rc=2)
         self.assertIn("pocket-spec-required", report["issues"])
         self.assertIn("pocket-spec-required", self.call(*self.before, rc=2)["issues"])
+
+    def test_implicit_artwork_and_background_only(self):
+        for path in (self.gui, self.cli):
+            path.write_text(plate().replace("#000000", "#FFFFFF"))
+        args = [*self.before[:-1], "0:A1:PLA:white:" + BLACK]
+        no_points = self.call(*args, "--intent", "baby pink flowers on a white base", rc=2)
+        self.assertIn("artwork-required", no_points["issues"])
+        background = self.call(*args, "--intent", "magenta logo on a white coaster",
+                               "--artwork", "background:A1:white:0:5:0.4", rc=2)
+        self.assertIn("design-required", background["issues"])
+        self.assertIn("design-required", self.call(*args, "--artwork", "background:A1:white:0:5:0.4", rc=2)["issues"])
+
+    def test_fit_with_artwork(self):
+        spec = self.root / "fit.json"
+        save(spec, dict(probes=[dict(axis="x",at=5,z=.2,centre=2,kind="gap",min=4.59,max=4.61)]))
+        r = self.call(*self.before, "--artwork", "logo:A1:black:0:5:0.4", "--fit-spec",spec,rc=2)
+        self.assertEqual(r["fit_probes"][0]["status"], "within-range")
+        self.assertEqual(r["artwork"][0]["status"], "match")
+        self.assertEqual(r["issues"],["self-review-required"])
+
+    @unittest.skipUnless(shutil.which("uv"), "Optional workshop")
+    def test_design_rechecked(self):
+        for path in (self.gui,self.cli):
+            path.write_text(plate().replace("LINE_WIDTH: 0.4","LINE_WIDTH: 0.15"))
+        path=self.root/"design.json"
+        regions=[dict(role="logo",slot="A1",tool=0,colour="black",min_mm=.36,
+                      polygon=[[x-.02,0],[x+.02,0],[x+.02,10],[x-.02,10]]) for x in (0,5)]
+        save(path,dict(regions=regions))
+        args=[*self.before,"--design",path]
+        r=self.call(*args,rc=2)
+        self.assertEqual(r["issues"],["self-review-required"])
+        verified=[*args,"--review-key",r["self_review"]["key"],"--geometry","opened 2 parts","--function","both strokes visible"]
+        job=self.call(*verified)["job"]
+        self.assertEqual(job["state"],"ready")
+        self.call("clear",job["id"],"clear")
+        regions[0]["min_mm"]=.6
+        save(path,dict(regions=regions))
+        self.call("reserve",job["id"],"--gui",self.gui,"--leveling","on","--flow-cal","auto","--bed-temp","60","--idle","--go",rc=1)
+        held=self.call(*verified,rc=2)
+        self.assertIn("thin-colour",held["issues"])
+        self.assertIn("self-review-required",held["issues"])
+        self.assertIn("design-required",self.call(*self.before,rc=2)["issues"])
 
     def test_magenta_fill_printed_white(self):
         for path in [self.gui, self.cli]:

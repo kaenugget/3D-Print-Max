@@ -108,7 +108,32 @@ def measure(probe):
     return dict(status=state, width_mm=round(width, 4) if width is not None else None, z=probe["z"])
 
 
-def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
+def segments(prev, end, op, args, width):
+    """Same nominal bead geometry for sections, single points and full-surface checks."""
+    if not width or not 0 < width <= 10 or None in (*prev,*end) or not all(map(math.isfinite, (*prev,*end))):
+        return []
+    if op in ("G0", "G1"):
+        return [(prev,end)]
+    if "R" in args or "P" in args or not ("I" in args or "J" in args):
+        return []
+    cx, cy = prev[0]+args.get("I",0), prev[1]+args.get("J",0)
+    radius = math.dist(prev,(cx,cy))
+    if not 0 < radius < 1e6 or abs(math.dist(end,(cx,cy))-radius) > .02:
+        return []
+    start = math.atan2(prev[1]-cy,prev[0]-cx)
+    sign = 1 if op=="G3" else -1
+    sweep = sign*((sign*(math.atan2(end[1]-cy,end[0]-cx)-start)) % math.tau or math.tau)
+    n = math.ceil(abs(sweep)*math.sqrt(radius/.016))
+    if n > 20000:
+        return []
+    points=[prev]
+    for j in range(1,n):
+        t=start+sweep*j/n
+        points.append((cx+radius*math.cos(t),cy+radius*math.sin(t)))
+    return list(zip(points,points[1:]+[end]))
+
+
+def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=None):
     probes = (spec or {}).get("probes", [])
     for p in probes:
         if (
@@ -163,6 +188,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                 elif text.startswith("Z_HEIGHT:"):
                     z = float(text.split(":")[1])
                     heights.append(z)
+                    if drawing is not None:
+                        drawing.layer(z)
                     if coverage:
                         layer_probes = []
                         for point in coverage:
@@ -286,38 +313,22 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None):
                     errors.add("unknown-deposition-state")
                 else:
                     active[int(count > 1)].add(target)
-                for p in probes if not coverage else layer_probes:
-                    if coverage:
-                        p["hits"].clear()
-                    if z is None or not math.isclose(p["z"], z, abs_tol=1e-5):
-                        continue
-                    if not width or width <= 0 or None in (*prev, x, y):
-                        p["unknown"] = True
-                    elif op in ("G0", "G1"):
-                        segment_hit(prev, (x, y), width / 2, p)
-                    elif "I" in args or "J" in args:
-                        cx, cy = prev[0] + args.get("I", 0), prev[1] + args.get("J", 0)
-                        radius = math.dist(prev, (cx, cy))
-                        if radius <= 0 or abs(math.dist((x, y), (cx, cy)) - radius) > 0.02:
+                if probes or coverage or drawing is not None:
+                    chords = segments(prev, (x, y), op, args, width)
+                    if drawing is not None:
+                        drawing.move(feature, tool, chords, width, z)
+                    for p in [*probes, *layer_probes]:
+                        if z is None or not math.isclose(p["z"], z, abs_tol=1e-5):
+                            continue
+                        if not chords:
                             p["unknown"] = True
                             continue
-                        start = math.atan2(prev[1] - cy, prev[0] - cx)
-                        sign = 1 if op == "G3" else -1
-                        sweep = sign * ((sign * (math.atan2(y - cy, x - cx) - start)) % math.tau or math.tau)
-                        n = math.ceil(abs(sweep) * math.sqrt(radius / 0.016))
-                        if n > 20000:
-                            p["unknown"] = True
-                            continue
-                        a = prev
-                        for j in range(1, n + 1):
-                            t = start + sweep * j / n
-                            b = (cx + radius * math.cos(t), cy + radius * math.sin(t)) if j < n else (x, y)
+                        if "tools" in p:
+                            p["hits"].clear()
+                        for a, b in chords:
                             segment_hit(a, b, width / 2, p)
-                            a = b
-                    else:
-                        p["unknown"] = True
-                    if coverage and any(l <= p["centre"] <= r for l, r in p["hits"]):
-                        p["tools"].add(tool + 1)
+                        if "tools" in p and any(l <= p["centre"] <= r for l, r in p["hits"]):
+                            p["tools"].add(tool + 1)
             elif count and (
                 op in ("G18", "G19", "G20", "G90.1", "M6")
                 or op.startswith(("M104", "M109"))
