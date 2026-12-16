@@ -194,7 +194,14 @@ class Distribution(unittest.TestCase):
                     else:
                         z.write(src, dest)
             if extra:
-                z.writestr("printmax_cli/skills/print-guide/" + extra, "no")
+                # Write a portable placeholder, then put the literal bytes in both ZIP headers.
+                original = ("printmax_cli/skills/print-guide/" + extra).encode()
+                marker = b"x" * len(original)
+                z.writestr(marker.decode(), "no")
+        if extra:
+            payload = path.read_bytes()
+            self.assertEqual(payload.count(marker), 2)
+            path.write_bytes(payload.replace(marker, original))
         return ["--wheel", str(path), "--sha256", hashlib.sha256(path.read_bytes()).hexdigest()]
 
     def test_update_all_or_none(self):
@@ -251,10 +258,11 @@ class Distribution(unittest.TestCase):
             self.assertRaises(ValueError),
         ):
             skill_update.latest(False)
-        for extra in ("../../escape", "case\\file", "C:drive"):
-            wheel = self.wheel(extra=extra)
-            with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
-                skill_update.unpack(Path(wheel[1]).read_bytes(), wheel[3], Path(tmp) / "skills")
+        for extra in ("../../escape", "case\\file", "C:drive", "NUL.txt", "con.x.md", "COM3", "a\0b"):
+            with self.subTest(name=extra), tempfile.TemporaryDirectory() as tmp:
+                wheel = self.wheel(extra=extra)
+                with self.assertRaisesRegex(ValueError, "archive path"):
+                    skill_update.unpack(Path(wheel[1]).read_bytes(), wheel[3], Path(tmp) / "skills")
         self.assertFalse((self.root / "escape").exists())
 
     def test_chat_and_scoring(self):

@@ -8,7 +8,7 @@ import stat
 import tempfile
 import urllib.request
 import zipfile
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 import skill_install as installer
 
@@ -78,6 +78,9 @@ def unpack(payload, digest, directory):
         if len(entries) > 2500 or sum(m.file_size for m in entries) > LIMIT * 3:
             raise ValueError("Unexpected release size")
         for info in entries:
+            # zipfile normalizes backslashes on Windows and truncates at NUL.
+            if info.orig_filename != info.filename or "\\" in info.orig_filename:
+                raise ValueError("Invalid skill archive path")
             if not info.filename.startswith(prefix) or info.is_dir():
                 continue
             name = info.filename[len(prefix) :]
@@ -90,7 +93,7 @@ def unpack(payload, digest, directory):
                     part in ("", ".", "..", installer.RECEIPT)
                     or part.endswith((" ", "."))
                     or not re.fullmatch(r"[\w. -]+", part)
-                    or PureWindowsPath(part).stem.upper() in {"CON", "PRN", "AUX", "NUL"}
+                    or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", part.split(".")[0].upper())
                     for part in parts
                 )
             ):
