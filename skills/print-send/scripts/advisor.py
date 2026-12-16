@@ -14,6 +14,7 @@ from pathlib import Path
 import onboarding
 import prepare
 import printlog
+import workbench
 import profiles
 import settings
 
@@ -109,7 +110,7 @@ def doctor(a):
         "skills": all(skills.values()),
         "owner_storage": root.is_dir() and os.access(root, os.W_OK | os.X_OK),
         "workshop": imports,
-        "library": (SKILLS.parent / "examples/workshop/fit/fit.stl").is_file(),
+        "library": (workbench.EX / "fit/fit.stl").is_file(),
         "repair": blender,
         "slicing": studio and all((factory / d).is_dir() for d in ("machine", "filament", "process")),
         "watch": sys.platform == "darwin" and all(perms.values()) and bool(shutil.which("swift")),
@@ -120,7 +121,7 @@ def doctor(a):
         skills="Install all eight sibling skill folders.",
         owner_storage="Choose a writable PRINTMAX_HOME.",
         workshop="Install uv and run printmax orient --help once online to cache dependencies.",
-        library="Run from the full source checkout for examples.",
+        library="Install the current release with its kits or run from the full ZIP.",
         slicing="Check BAMBU_STUDIO_BIN and the BBL factory profiles.",
         watch="Check Swift, Screen Recording and Accessibility for the actual capture host on macOS.",
         movie="Install ffmpeg and ffprobe.",

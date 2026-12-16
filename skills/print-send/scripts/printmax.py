@@ -34,6 +34,10 @@ import advisor
 import owner
 import correction
 import skill_install
+import skill_update
+import shared_memory
+import print_mcp
+import model_check
 import walkthrough
 import community
 
@@ -450,9 +454,14 @@ DESIGN = {
 
 def parser():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--version", action="version", version=skill_install.VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     skill_install.configure(sub)
+    skill_update.configure(sub)
+    print_mcp.configure(sub)
+    model_check.configure(sub)
+    shared_memory.configure(sub)
     walkthrough.configure(sub)
     owner.configure(sub)
     advisor.configure(sub)
@@ -586,13 +595,26 @@ def main():
     if sys.argv[1:2] == ["watch"]:
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
-    if a.cmd in ("install", "uninstall"):
+    if a.cmd in ("clients", "install", "uninstall"):
         skill_install.run(a)
+        return 0
+    if a.cmd == "chat-pack":
+        model_check.chat_pack(a.out)
+        return 0
+    if a.cmd == "benchmark":
+        return model_check.run(a)
+    if a.cmd == "update":
+        skill_update.run(a)
+        return 0
+    if a.cmd == "mcp":
+        print_mcp.server(a.slice, check_artwork).run(transport="stdio")
         return 0
     if a.cmd == "demo":
         return walkthrough.run(a, check_artwork)
     ok = True
-    if a.cmd == "recipes":
+    if a.cmd == "memory":
+        result = shared_memory.summary(a)
+    elif a.cmd == "recipes":
         result = dict(recipes=community.recipes(a.material, a.goal, a.tested_only),
                       scope="Reported trials only. Null means unknown. Test with your own setup before reuse.")
     elif a.cmd == "feedback" and a.anonymous:

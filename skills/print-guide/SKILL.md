@@ -5,6 +5,8 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.
+
 For a first-use walkthrough run `python3 ../print-send/scripts/printmax.py demo` from this skill's folder (Windows uses `py -3`). Show which stroke has the wrong spool, which needs more depth and what changed after the second measurement. This synthetic exercise needs no printer. Use `demo --proofs NEW_FOLDER` when a visual is requested and the workshop is available.
 
 For community settings use `printmax recipes`. Distinguish a reported result from an unverified trial. Prefer the owner's own measured test for the same setup. When the owner explicitly opts into sharing feedback, prepare a local card with `printmax feedback --anonymous --topic TOPIC --result RESULT`. Show it before sharing. Public GitHub posts reveal the author's account.
@@ -58,7 +60,7 @@ For colour artwork record the intended region and spool before palette matching.
 
 ## Start with a practical test
 
-Use `printmax library` for example kits in the full release, `printmax supports pla|petg|tpu` for sliced ledge evidence and `printmax diagnose "observed symptom"` for possible causes. Use one material argument. With a user-provided photo, compare visible signs against the intended model and the same layer in Preview. Explain uncertainty, distinguish camera obstruction from defects and suggest a single-variable test. The CLI ranks text symptoms only.
+Use `printmax library` for bundled example kits, `printmax supports pla|petg|tpu` for sliced ledge evidence and `printmax diagnose "observed symptom"` for possible causes. Use one material argument. With a user-provided photo, compare visible signs against the intended model and the same layer in Preview. Explain uncertainty, distinguish camera obstruction from defects and suggest a single-variable test. The CLI ranks text symptoms only.
 
 Keep creator examples separate from calibrated settings. Do not carry a temperature workaround for damp material to a new spool. Use the product drying guidance and retest the correct profile.
 

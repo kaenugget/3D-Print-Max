@@ -1,0 +1,286 @@
+{
+  "suite": "4e2566c91163aa859551eae554779e74a885dec18c83bd6cb34918a9e0689e0d",
+  "results": [
+    {
+      "model": "qwen2.5:3b",
+      "guide_sha256": null,
+      "correct": 8,
+      "missing": 0,
+      "total": 12,
+      "cases": {
+        "mapping": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "depth": {
+          "answer": "B",
+          "expected": "A",
+          "result": "fail"
+        },
+        "stroke": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "flex": {
+          "answer": "B",
+          "expected": "B",
+          "result": "pass"
+        },
+        "adhesion": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "retry": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "yield": {
+          "answer": "C",
+          "expected": "B",
+          "result": "fail"
+        },
+        "preset": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pocket": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "budget": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pause": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "repeat": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        }
+      },
+      "elapsed_s": 5.85
+    },
+    {
+      "model": "qwen2.5:3b",
+      "guide_sha256": "31a1d52fa2d2a9d1f5cf7db97b57a81f023c938c176fc6921b92cbde9378ab52",
+      "correct": 9,
+      "missing": 0,
+      "total": 12,
+      "cases": {
+        "mapping": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "depth": {
+          "answer": "C",
+          "expected": "A",
+          "result": "fail"
+        },
+        "stroke": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "flex": {
+          "answer": "B",
+          "expected": "B",
+          "result": "pass"
+        },
+        "adhesion": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "retry": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "yield": {
+          "answer": "B",
+          "expected": "B",
+          "result": "pass"
+        },
+        "preset": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pocket": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "budget": {
+          "answer": "A",
+          "expected": "C",
+          "result": "fail"
+        },
+        "pause": {
+          "answer": "B",
+          "expected": "B",
+          "result": "pass"
+        },
+        "repeat": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        }
+      },
+      "elapsed_s": 8.171
+    },
+    {
+      "model": "qwen3:0.6b",
+      "guide_sha256": null,
+      "correct": 6,
+      "missing": 0,
+      "total": 12,
+      "cases": {
+        "mapping": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "depth": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "stroke": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "flex": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "adhesion": {
+          "answer": "A",
+          "expected": "C",
+          "result": "fail"
+        },
+        "retry": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "yield": {
+          "answer": "C",
+          "expected": "B",
+          "result": "fail"
+        },
+        "preset": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pocket": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "budget": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pause": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "repeat": {
+          "answer": "C",
+          "expected": "A",
+          "result": "fail"
+        }
+      },
+      "elapsed_s": 32.215
+    },
+    {
+      "model": "qwen3:0.6b",
+      "guide_sha256": "31a1d52fa2d2a9d1f5cf7db97b57a81f023c938c176fc6921b92cbde9378ab52",
+      "correct": 6,
+      "missing": 0,
+      "total": 12,
+      "cases": {
+        "mapping": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "depth": {
+          "answer": "C",
+          "expected": "A",
+          "result": "fail"
+        },
+        "stroke": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "flex": {
+          "answer": "B",
+          "expected": "B",
+          "result": "pass"
+        },
+        "adhesion": {
+          "answer": "A",
+          "expected": "C",
+          "result": "fail"
+        },
+        "retry": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "yield": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "preset": {
+          "answer": "C",
+          "expected": "C",
+          "result": "pass"
+        },
+        "pocket": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        },
+        "budget": {
+          "answer": "A",
+          "expected": "C",
+          "result": "fail"
+        },
+        "pause": {
+          "answer": "A",
+          "expected": "B",
+          "result": "fail"
+        },
+        "repeat": {
+          "answer": "A",
+          "expected": "A",
+          "result": "pass"
+        }
+      },
+      "elapsed_s": 15.464
+    }
+  ],
+  "scope": "Synthetic decisions. No file, printer or agent tool use is tested."
+}

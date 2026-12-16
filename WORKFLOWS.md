@@ -2,7 +2,7 @@
 
 [Start here](README.md) · [Model library](MODELS.md) · [Contribute a trial](CONTRIBUTING.md)
 
-Use the [0.6 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1) or the current checkout. [Install the skills](docs/INSTALL.md), run `python3 printmax demo` and compare [real print photos](docs/prints/README.md). Use `python3 printmax recipes --goal supports` to see community trials and their limitations.
+Use the [0.7 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1) or the current checkout. [Install the skills](docs/INSTALL.md), run `python3 printmax demo` and compare [real print photos](docs/prints/README.md). Use `python3 printmax recipes --goal supports` to see community trials and their limitations.
 
 ## Check the job before committing a plate
 
@@ -67,7 +67,7 @@ python3 printmax supports pla
 python3 printmax diagnose "corners lifting"
 ```
 
-To use an AI agent, install the eight [skill directories](skills) together in a compatible skill location. Keep the full checkout for models and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
+To use an AI agent, install the eight [skill directories](skills) together in a compatible skill location. The installer includes all 21 kits. Keep the checkout for the repository examples and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
 
 ## Ask your agent
 

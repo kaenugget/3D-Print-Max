@@ -5,6 +5,8 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.
+
 For the simulated coaster walkthrough use `python3 scripts/printmax.py demo` from this skill folder. For an opt-in category-only feedback card, use `feedback --anonymous --topic TOPIC --result RESULT`. Only add `--last-job` when the owner wants to include broad check categories from the latest job. Share nothing automatically.
 
 For a new setup run `printmax doctor`. For face-up artwork [scan the whole plate](PROOF.md) before presenting a send summary. Build the independent design from the owner's brief and original artwork. Show the proof and supply `--design` to preflight with every actual tool mapping. Verify critical points too. Treat unknown or conflicting intent, missing strokes and unverified depth as holds.

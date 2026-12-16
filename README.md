@@ -10,13 +10,19 @@ The printer did exactly what the file asked. The pink artwork came out white.
 
 3D Print Max gives your AI assistant eight skills and local tools to check its own work. Keep using your favourite agent and Bambu Studio. Give the agent your design, describe what matters, and ask it to explain the first thing that could go wrong.
 
-[Download the beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1) · [Install a skill set](docs/INSTALL.md) · [Browse 21 test kits](MODELS.md) · [Workflow guide](WORKFLOWS.md)
+[Download the beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1) · [Install a skill set](docs/INSTALL.md) · [Browse 21 test kits](MODELS.md) · [Workflow guide](WORKFLOWS.md)
+
+### Start with what you already use
+
+- **Chat only** — [Download the one-file guide](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/3D-Print-Max-for-Chat.md), attach it to your chat and describe the part. [Read it first](skills/print-guide/CHAT.md). No terminal required.
+- **Local assistant** — [Install the eight skills](docs/INSTALL.md) for one assistant or several. They share your local printer notebook and include all 21 test kits.
+- **An app with MCP** — [Connect eight read-only tools](docs/ASSISTANTS.md#connect-a-local-mcp-client). Pick the slices an assistant can inspect.
 
 ## Could you spot both mistakes?
 
-[![Watch the 42-second demo. Two strokes look magenta, but one has white underneath.](docs/media/coaster-demo.png)](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/coaster-demo.mp4)
+[![Watch the 42-second demo. Two strokes look magenta, but one has white underneath.](docs/media/coaster-demo.png)](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/coaster-demo.mp4)
 
-[Watch the 42-second demo](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/coaster-demo.mp4) · [Read the walkthrough](docs/media/README.md)
+[Watch the 42-second demo](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/coaster-demo.mp4) · [Read the walkthrough](docs/media/README.md)
 
 ## One symptom, three different fixes
 
@@ -67,7 +73,7 @@ It also changed what we check *before* printing. A brim setting can look right w
 
 ## Try it in a minute
 
-Unzip the [full release](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1). From the folder containing `printmax`, run the coaster check with Python 3.11 or later. On Windows use `py -3` instead of `python3`.
+Unzip the [full release](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1). From the folder containing `printmax`, run the coaster check with Python 3.11 or later. On Windows use `py -3` instead of `python3`.
 
 ```sh
 python3 printmax demo
@@ -100,7 +106,7 @@ python3 printmax plan "80 magenta logo coasters" --slice examples/agent-check/ar
   --artwork 5 2 0.48 2 0.36 --artwork 5 6 0.48 2 0.36 --artwork 5 9 0.48 2 0.36
 ```
 
-Expect exit code 2. This is synthetic data for the checker only. Never print it. The [same exercise](tests/test_agent_copies.py) also runs offline against four copied skill layouts.
+Expect exit code 2. This is synthetic data for the checker only. Never print it. The [same exercise](tests/test_agent_copies.py) also runs offline against five copied skill layouts. [Compare how two local models handled twelve printing decisions](docs/BENCHMARK.md). Both missed the wrong spool in the text exercise. Use the toolpath check for your actual plate.
 
 For your own project, [save a measured magnet or choose shorter replies](skills/print-guide/PLANNING.md#remember-a-measurement). If Studio reverts a setting, your agent can [correct a copy and slice it again](skills/print-send/PREFLIGHT.md#correct-a-copy).
 
@@ -108,10 +114,10 @@ For your own project, [save a measured magnet or choose shorter replies](skills/
 
 The [eight skills](skills) are plain Markdown instructions for agents that support `SKILL.md`. No particular AI model is required. The local `printmax` commands do the measuring. You can inspect the results yourself.
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, one command adds the eight skills to Codex. Replace `codex` with `claude`, `gemini` or `copilot` for another client.
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, this command previews where the skills would go. Remove `--dry-run` to install for detected clients. Replace `auto` with names like `codex claude` to choose.
 
 ```sh
-uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/three_d_print_max-0.6.0b1-py3-none-any.whl printmax install codex
+uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/three_d_print_max-0.7.0b1-py3-none-any.whl printmax install auto --dry-run
 ```
 
 Already downloaded the full ZIP? Run `python3 printmax install codex` instead. [Check client paths, updates and removal](docs/INSTALL.md). Start a fresh assistant session and ask it to run the coaster demo. Then give it your own design, a sliced plate and a real constraint.
@@ -128,7 +134,7 @@ The CLI never sends a print. An agent needs your go-ahead for each send. Monitor
 
 ## Make the next print easier
 
-If a white logo worked on black PLA, keep the measurement with the spool, orientation and slice. Next time, [compare your own trials](skills/print-send/LEARNING.md) before picking a thickness. A new roll or a different backing is a reason to test again. Your notebook stays on your machine.
+If a white logo worked on black PLA, keep the measurement with the spool, orientation and slice. Next time, [compare your own trials](skills/print-send/LEARNING.md) before picking a thickness. A new roll or a different backing is a reason to test again. Your notebook stays on your machine. [Check what another local assistant can recall](docs/ASSISTANTS.md#switch-assistants) or [update the skills](docs/INSTALL.md#update-your-copies) without replacing your records.
 
 ## Learn from other prints
 

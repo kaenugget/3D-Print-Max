@@ -6,7 +6,9 @@ import json
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-EX = ROOT / "examples/workshop"
+EX = ROOT / "skills/print-guide/kits"
+if not EX.is_dir():
+    EX = ROOT / "examples/workshop"
 MODELS = {
     "first-layer": "Single-layer adhesion square",
     "flow-tile": "Flat top extrusion check",
@@ -67,7 +69,7 @@ def run(a):
         return dict(models=MODELS)
     folder = EX / a.kind
     if not folder.is_dir():
-        raise ValueError("This skills-only installation needs the full release archive for sample files")
+        raise ValueError("Missing sample files. Install the current release with its kits or use the full ZIP.")
     doc = json.loads((folder / "report.json").read_text())
     files = []
     for entry in doc.get("files", [doc]) + ([doc["project"]] if "project" in doc else []):

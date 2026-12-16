@@ -2,7 +2,7 @@
 
 ## First run
 
-[Download the complete beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or newer. On Windows substitute `py -3` for `python3`.
+[Download the complete beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or newer. On Windows substitute `py -3` for `python3`.
 
 ```sh
 python3 printmax demo
@@ -10,9 +10,18 @@ python3 printmax demo
 
 You should see three strokes. The second is too thin, the third uses white, and the corrected example measures 0.48 mm of magenta on all three. The data is synthetic. The test runs offline and leaves your printer, projects and job history alone. For the optional visual walkthrough use `python3 printmax demo --proofs my-first-check` with a new folder. That command uses the workshop and may download dependencies via [uv](https://docs.astral.sh/uv/getting-started/installation/) on the first run.
 
-## Pick one assistant
+## Pick your assistants
 
-Run the command for your client from the unzipped folder. It copies the eight skill folders to your personal skill directory. Restart the client or start a fresh session.
+From the unzipped folder, see what the installer detects. It checks the command search path and local configuration directories. A directory can outlast the app, so review the preview.
+
+```sh
+python3 printmax clients
+python3 printmax install auto --dry-run
+```
+
+Use `python3 printmax install auto` to accept the detected list, or `python3 printmax install codex claude` to choose. If nothing is detected, choose explicitly. No client settings or shell startup files change.
+
+Each installation includes eight skills, a local CLI and 21 test kits. Start a fresh assistant session after installation.
 
 | Client | Command | Discovery location |
 | --- | --- | --- |
@@ -20,18 +29,23 @@ Run the command for your client from the unzipped folder. It copies the eight sk
 | [Claude Code](https://code.claude.com/docs/en/skills) | `python3 printmax install claude` | `~/.claude/skills` |
 | [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `python3 printmax install gemini` | `~/.gemini/skills` |
 | [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/customizations/agent-skills) | `python3 printmax install copilot` | `~/.copilot/skills` |
+| [OpenCode](https://opencode.ai/docs/skills/) | `python3 printmax install opencode` | `~/.agents/skills` |
+| [Cursor / Grok Build](https://docs.grok.com/build/agents-window/skills) | `python3 printmax install cursor` | `~/.agents/skills` |
+| [Cline](https://docs.cline.bot/customization/skills) | `python3 printmax install cline` | `~/.cline/skills` |
+
+Codex, OpenCode and Cursor share one location. Installing several of them writes one copy. Removing that copy affects all readers. In auto mode, Gemini uses the shared directory when another client already calls for it, unless Gemini has its own managed copy.
 
 Some assistants also discover `~/.agents/skills`. Check the skill picker before installing a second copy. The installer doesn't change client configuration or put a command on your PATH. If you already installed these skills via a plugin, update through that plugin instead of creating duplicate copies.
 
 ### One command without the ZIP
 
-With uv installed, run this from any directory. Replace the final word with your client from the table.
+With uv installed, run this from any directory. Substitute one or more clients from the table or use `auto --dry-run`.
 
 ```sh
-uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/three_d_print_max-0.6.0b1-py3-none-any.whl printmax install codex
+uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/three_d_print_max-0.7.0b1-py3-none-any.whl printmax install codex
 ```
 
-This installs the skills and demo. Keep the full archive if you want the 21 printable kits. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
+This installs the same skills, demo and printable kits. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
 
 ### Ask for a first check
 
@@ -39,16 +53,24 @@ This installs the skills and demo. Keep the full archive if you want the 21 prin
 
 If the assistant needs a path, the installer prints the location of `printmax.py`. If the client cannot run local commands, run the demo yourself and paste the results. A successful install confirms file placement. Client discovery and available tools depend on your session.
 
-### Manage your installation
+## Update your copies
+
+Use the 0.7 CLI or newer. For a 0.6 installation, unzip the new release first and run these commands from that folder. The first command only checks. The second updates all managed copies, including the CLI inside each skill set, the guide and printable kits.
 
 ```sh
-python3 printmax doctor
-python3 printmax install codex --dry-run
-python3 printmax install codex --update
-python3 printmax uninstall codex
+python3 printmax update --check
+python3 printmax update
 ```
 
-Run management commands from the distribution, with the same client name you used to install. Updates and removal check every managed folder against its receipt. Move any manual installation or edited skill to a safe place before retrying. Removal leaves your local print history in place. The CLI can also run directly from a download without installing any skills.
+Pass names to limit the upgrade, for example `python3 printmax update claude`. The default includes beta releases. Use `--stable` to exclude them. The updater queries the [GitHub releases API](https://docs.github.com/en/rest/releases/releases#list-releases) only when invoked. It compares versions, checks the release wheel against the SHA-256 reported by GitHub, stages the replacement and rolls back failed file swaps. This relies on the publisher and GitHub. It refuses modified or unmanaged copies. Inspect the reported folder and keep edits separately before retrying.
+
+For an offline upgrade use `python3 printmax update --wheel FILE.whl --sha256 DIGEST` with the published checksum. To install the exact contents of a local checkout use `python3 printmax install codex --update`. That manual command uses your source even if it is older.
+
+Restart your assistant after an update. Git checkouts, downloaded ZIPs, plugin-managed links and a separately installed uv or pip executable keep their own versions. Upgrade those through their original installation method. Use `python3 printmax --version` to identify the CLI you're running.
+
+To remove managed skills use `python3 printmax uninstall claude`. Preview a shared removal with `python3 printmax uninstall codex --dry-run`. Uninstallation leaves the printer notebook in place.
+
+[Use the notebook, chat guide or MCP server](ASSISTANTS.md) · [Run the model comparison](BENCHMARK.md)
 
 ## Compatibility
 
