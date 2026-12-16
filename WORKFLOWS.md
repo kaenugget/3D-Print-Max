@@ -2,7 +2,7 @@
 
 [Start here](README.md) · [Model library](MODELS.md) · [Contribute a trial](CONTRIBUTING.md)
 
-Use the current checkout for these workflows. The [older beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.5.0-beta.1) predates some of the commands below.
+Use the [0.6 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1) or the current checkout. [Install the skills](docs/INSTALL.md), run `python3 printmax demo` and compare [real print photos](docs/prints/README.md). Use `python3 printmax recipes --goal supports` to see community trials and their limitations.
 
 ## Check the job before committing a plate
 
@@ -122,7 +122,7 @@ See the [workshop guide](skills/print-edit/WORKSHOP.md) for commands, dimensions
 
 ## Using the package
 
-For CLI use, unpack the folder, open a terminal there and run `python3 printmax --help`. For an agent, install the eight folders from `skills/` side by side in its skill directory. If `printmax` is absent from PATH use `python3 skills/print-send/scripts/printmax.py`. The package contains no account or printer settings.
+For CLI use, unpack the folder, open a terminal there and run `python3 printmax --help`. For an agent, run `python3 printmax install codex` or choose [another client](docs/INSTALL.md). If `printmax` is absent from PATH use `python3 skills/print-send/scripts/printmax.py`. The package contains no account or printer settings.
 
 Keep the eight skill folders together. On macOS, run `./printmax` from this folder with Python 3. The standalone planner and gauge generator also run directly with Python 3 and the standard library. Budgeting needs the bundled slice reader and a Bambu Studio sliced plate. The workshop uses uv and a pinned Python 3.11 environment downloaded on first use. The original print-edit diagnostics and project repairs use Blender. Studio controls and camera window capture use macOS. No command above operates a printer.
 
@@ -159,4 +159,4 @@ Observation is the default. Each owner can opt in with `./printmax watch policy 
 
 ## Scope and license
 
-The MIT license covers original code, documentation and sample models. External programs, linked references and dependencies retain their own terms. This project is independent of printer and slicer vendors. Slicer results cannot establish physical fit or certify a part for critical use.
+The MIT license covers original code, documentation and sample models. The [two research figures](docs/prints/README.md) carry separate CC BY 4.0 credits. External programs, linked references and dependencies retain their own terms. This project is independent of printer and slicer vendors. Slicer results cannot establish physical fit or certify a part for critical use.

@@ -10,7 +10,13 @@ The printer did exactly what the file asked. The pink artwork came out white.
 
 3D Print Max gives your AI assistant eight skills and local tools to check its own work. Keep using your favourite agent and Bambu Studio. Give the agent your design, describe what matters, and ask it to explain the first thing that could go wrong.
 
-[Download the latest source](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip) · [Try it in a minute](#try-it-in-a-minute) · [Browse 21 model kits](MODELS.md) · [Read the workflow guide](WORKFLOWS.md)
+[Download the beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1) · [Install a skill set](docs/INSTALL.md) · [Browse 21 test kits](MODELS.md) · [Workflow guide](WORKFLOWS.md)
+
+## Could you spot both mistakes?
+
+[![Watch the 42-second demo. Two strokes look magenta, but one has white underneath.](docs/media/coaster-demo.png)](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/coaster-demo.mp4)
+
+[Watch the 42-second demo](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/coaster-demo.mp4) · [Read the walkthrough](docs/media/README.md)
 
 ## One symptom, three different fixes
 
@@ -26,7 +32,14 @@ The printer did exactly what the file asked. The pink artwork came out white.
 
 All three strokes below were meant to be magenta. The first two look identical in Preview. Only the left one meets this example's 0.36 mm target. The middle has just 0.28 mm of magenta. The right one is assigned to white.
 
-![A synthetic sliced plate with a passing magenta stroke, thin magenta stroke and wrong white stroke](examples/agent-check/proof.png)
+<details>
+<summary>Compare the measured slice before and after the fix</summary>
+
+| First slice | Corrected slice |
+| --- | --- |
+| ![Colour proof with a thin stroke and a white stroke](examples/agent-check/proof.png) | ![All three corrected strokes meet the target](docs/prints/corrected.png) |
+
+</details>
 
 [Run this example or check your own plate](skills/print-send/PROOF.md). Your agent can find visible regions, compare them against the original design and check which spool Studio will use. Give it the original artwork too. A slice alone can't show a flower that disappeared.
 
@@ -54,9 +67,17 @@ It also changed what we check *before* printing. A brim setting can look right w
 
 ## Try it in a minute
 
-Imagine you're making black coasters with white lettering. The preview looks crisp. Then you hold one under a light and the white looks grey. How much more white do you need?
+Unzip the [full release](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.6.0-beta.1). From the folder containing `printmax`, run the coaster check with Python 3.11 or later. On Windows use `py -3` instead of `python3`.
 
-With Python 3.11 or later, run this from the downloaded folder. No printer or AI account required.
+```sh
+python3 printmax demo
+```
+
+The demo measures the flawed synthetic slice, explains the two fixes and rechecks the result. It works offline without a printer or an AI account. To make your own before-and-after proof images run `python3 printmax demo --proofs first-check` with [the workshop dependencies](docs/INSTALL.md#first-run).
+
+### Try a physical sample
+
+Imagine you're making black coasters with white lettering. The preview looks crisp. Then you hold one under a light and the white looks grey. How much more white do you need?
 
 ```sh
 python3 printmax plan "black coasters with white lettering for a wedding" --layer-height 0.12
@@ -79,7 +100,7 @@ python3 printmax plan "80 magenta logo coasters" --slice examples/agent-check/ar
   --artwork 5 2 0.48 2 0.36 --artwork 5 6 0.48 2 0.36 --artwork 5 9 0.48 2 0.36
 ```
 
-Expect exit code 2. This is synthetic data for the checker only. Never print it. The [same exercise](tests/test_agent_copies.py) also runs offline against three copied skill layouts.
+Expect exit code 2. This is synthetic data for the checker only. Never print it. The [same exercise](tests/test_agent_copies.py) also runs offline against four copied skill layouts.
 
 For your own project, [save a measured magnet or choose shorter replies](skills/print-guide/PLANNING.md#remember-a-measurement). If Studio reverts a setting, your agent can [correct a copy and slice it again](skills/print-send/PREFLIGHT.md#correct-a-copy).
 
@@ -87,15 +108,19 @@ For your own project, [save a measured magnet or choose shorter replies](skills/
 
 The [eight skills](skills) are plain Markdown instructions for agents that support `SKILL.md`. No particular AI model is required. The local `printmax` commands do the measuring. You can inspect the results yourself.
 
-1. [Download and unzip the repository](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip). Keep the whole folder for the examples.
-2. For Codex, copy the eight folders inside `skills/` into `~/.agents/skills/` side by side. Start a fresh session in the repository. Other agents can use the same folders if they support `SKILL.md`.
-3. Give the agent a real constraint. For example, attach a sliced plate and ask the agent to check the order.
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, one command adds the eight skills to Codex. Replace `codex` with `claude`, `gemini` or `copilot` for another client.
+
+```sh
+uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.6.0-beta.1/three_d_print_max-0.6.0b1-py3-none-any.whl printmax install codex
+```
+
+Already downloaded the full ZIP? Run `python3 printmax install codex` instead. [Check client paths, updates and removal](docs/INSTALL.md). Start a fresh assistant session and ask it to run the coaster demo. Then give it your own design, a sliced plate and a real constraint.
 
 > I need 80 coasters by Friday. The logo must use the white spool in A1. Check the thinnest lettering, tell me how many plates I need and show me one test before we commit to the batch.
 
 Run `./printmax doctor` to see which tools are available. [Compare six print orientations, choose a spool, cut out a fit test or investigate a failed layer](skills/print-edit/DESIGN_CHECKS.md) before spending a full plate.
 
-Start with [design and materials](skills/print-guide/SKILL.md), [model preparation](skills/print-edit/WORKSHOP.md) or [monitoring a print](skills/print-watch/SKILL.md). The [workflow guide](WORKFLOWS.md) covers commands and dependencies. macOS is the tested platform. Some tools need uv, Blender or Bambu Studio.
+Start with [design and materials](skills/print-guide/SKILL.md), [model preparation](skills/print-edit/WORKSHOP.md) or [monitoring a print](skills/print-watch/SKILL.md). The [workflow guide](WORKFLOWS.md) covers commands and dependencies. Use macOS for Studio control and window capture. See [Windows and Linux coverage](docs/INSTALL.md#compatibility) for offline tools. Some tools need uv, Blender or Bambu Studio.
 
 ## You stay in control
 
@@ -105,8 +130,16 @@ The CLI never sends a print. An agent needs your go-ahead for each send. Monitor
 
 If a white logo worked on black PLA, keep the measurement with the spool, orientation and slice. Next time, [compare your own trials](skills/print-send/LEARNING.md) before picking a thickness. A new roll or a different backing is a reason to test again. Your notebook stays on your machine.
 
+## Learn from other prints
+
+[Compare real prints before and after calibration and ironing](docs/prints/README.md). The researchers who made those parts photographed the surface changes. Our coaster walkthrough uses synthetic data.
+
+Try `python3 printmax recipes --goal supports` to compare reported setups. Use `--tested-only` to require a physical observation. Keep your own successful settings alongside the spool and process.
+
 ## Help the next person waste less filament
+
+[Share first-use feedback](CONTRIBUTING.md#give-first-use-feedback) with an optional anonymous card. The CLI sends nothing. Posting on GitHub reveals your profile.
 
 A failed test is useful when someone else can repeat it. [Share a print trial](CONTRIBUTING.md) with your material, nozzle, the setting you changed and what happened after the part cooled. A photo of a perfect first layer can't tell us whether the latch survived its tenth use.
 
-[MIT licensed](LICENSE) · Independent of printer and slicer vendors.
+[MIT licensed code](LICENSE) · [Research photos and credits](docs/prints/README.md) · Independent of printer and slicer vendors.

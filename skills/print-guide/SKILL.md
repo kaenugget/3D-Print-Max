@@ -5,6 +5,10 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 # print-guide
 
+For a first-use walkthrough run `python3 ../print-send/scripts/printmax.py demo` from this skill's folder (Windows uses `py -3`). Show which stroke has the wrong spool, which needs more depth and what changed after the second measurement. This synthetic exercise needs no printer. Use `demo --proofs NEW_FOLDER` when a visual is requested and the workshop is available.
+
+For community settings use `printmax recipes`. Distinguish a reported result from an unverified trial. Prefer the owner's own measured test for the same setup. When the owner explicitly opts into sharing feedback, prepare a local card with `printmax feedback --anonymous --topic TOPIC --result RESULT`. Show it before sharing. Public GitHub posts reveal the author's account.
+
 On first use run `printmax doctor`. For material or orientation questions [compare local spools and print directions](../print-edit/DESIGN_CHECKS.md). For face-up artwork [compare the whole sliced face with the intended design](../print-send/PROOF.md). Bring the owner the first mismatch and a visual proof before proposing a fix.
 
 Use the local [owner mode and measurements](PLANNING.md#remember-a-measurement) when available. In expert mode lead with evidence, holds and the next action. Keep the same checks in both modes. Avoid including private history in shared reports.

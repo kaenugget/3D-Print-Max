@@ -1,0 +1,40 @@
+[
+  {
+    "id": "pla-release",
+    "preset": "Everyday tree supports",
+    "goal": "supports",
+    "material": "pla",
+    "product": null,
+    "printer": "A1",
+    "nozzle_mm": null,
+    "sample": "support",
+    "check": "Inspect every unsupported roof in Preview. After cooling, compare removal effort and underside scars on the same ledge.",
+    "evidence": [
+      {"source": "Owner PLA removal report recorded in presets.csv", "outcome": "pass", "count": null, "observation": "Supports came off cleanly. Exact spool and repeat count were not recorded."}
+    ]
+  },
+  {
+    "id": "stone-texture",
+    "preset": "Fuzzy skin, stone texture",
+    "goal": "texture",
+    "material": null,
+    "product": null,
+    "printer": null,
+    "nozzle_mm": 0.4,
+    "sample": "texture",
+    "check": "Compare the outside at 0.20 mm layer height. Measure the growth at each mating face before reusing the texture.",
+    "evidence": []
+  },
+  {
+    "id": "polyflex-support",
+    "preset": "TPU supports",
+    "goal": "supports",
+    "material": "tpu",
+    "product": "PolyFlex TPU95",
+    "printer": "P1S",
+    "nozzle_mm": 0.4,
+    "sample": "support",
+    "check": "Inspect the actual interface gap, then check a cooled test for sag, tearing and removal effort.",
+    "evidence": []
+  }
+]

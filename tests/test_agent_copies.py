@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class SkillCopies(unittest.TestCase):
     def test_artwork(self):
-        for client in (".agents", ".claude", ".gemini"):
+        for client in (".agents", ".claude", ".gemini", ".copilot"):
             with self.subTest(client=client), tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp) / client / "skills"
                 shutil.copytree(ROOT / "skills", base, ignore=shutil.ignore_patterns("__pycache__"))

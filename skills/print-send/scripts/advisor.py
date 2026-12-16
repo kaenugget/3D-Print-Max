@@ -178,7 +178,7 @@ def choose(a):
         cautions.append("Specify the part's function, environment and stiffness before choosing a spool.")
     if sun and not a.enclosed:
         cautions.append("Check enclosure and material requirements for outdoor use.")
-    with (settings.GUIDE / "data/materials.csv").open() as f:
+    with (settings.GUIDE / "data/materials.csv").open(encoding="utf-8") as f:
         rows = {r["material"]: r for r in csv.DictReader(f)}
     options = [rows["TPU 95A" if k == "TPU" else k] for k in kinds]
     inventory = read(HOME / "shop.json").get("spools", {})

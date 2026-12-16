@@ -106,7 +106,7 @@ GOALS = {
     ),
     "supports": (
         "0.20mm Standard",
-        "pla petg",
+        "pla petg tpu",
         "Compare rotated, normal and tree-supported slices of the same overhang.",
         "Check unsupported islands, removal access, scarring and material use.",
     ),
@@ -216,6 +216,14 @@ def run(a):
         scope="Planning only. Experimental settings are unvalidated. Check actual spool, plate, owner preset and sliced temperatures.",
         guide="skills/print-guide/SLICING.md",
     )
+    from community import recipes
+
+    result["community_trials"] = [
+        trial for trial in recipes(family, a.goal)
+        if (not a.model or trial["printer"] == a.model)
+        and (not a.nozzle or trial["nozzle_mm"] == a.nozzle)
+        and (not trial["product"] or trial["product"] == result["filament"])
+    ]
     if a.material == "tpu-ams":
         result["material_note"] = (
             "Stiffer TPU for AMS. Confirm compatibility with the exact feeder. Retest flexibility."

@@ -1,0 +1,18 @@
+name: First-use feedback
+description: Let us know where the first check helped or got stuck. Your GitHub account is public.
+title: "[First use] "
+body:
+  - type: markdown
+    attributes:
+      value: GitHub displays your username. Share only what you want published. Keep projects, camera images, personal paths and credentials private.
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you try and what happened?
+      description: A short summary or the optional category-only card from printmax feedback --anonymous is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Which step should work differently?

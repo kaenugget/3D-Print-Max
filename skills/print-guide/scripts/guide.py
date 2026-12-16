@@ -39,7 +39,7 @@ STOP = set("a an and are be can do does for has have how i in is it its me my of
 
 def read_csv(path):
     try:
-        with open(path, newline="") as f:
+        with open(path, encoding="utf-8", newline="") as f:
             return list(csv.DictReader(f))
     except OSError:
         return []
@@ -184,7 +184,7 @@ def cmd_check(args):
     if os.path.exists(PERSONAL):
         paths.append(("presets", PERSONAL))
     for t, path in paths:
-        with open(path, newline="") as f:
+        with open(path, encoding="utf-8", newline="") as f:
             reader = csv.reader(f)
             header = next(reader)
             seen, i = set(), 1
@@ -248,7 +248,7 @@ def cmd_preset_args(args):
 
 def write_presets(path, rs):
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, quoting=csv.QUOTE_ALL, lineterminator="\n")
         w.writerow(PRESET_COLS)
         for r in rs:

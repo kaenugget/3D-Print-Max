@@ -4,7 +4,6 @@
 Standard library only. The log is one JSON object per line in ~/.3d-print-max/printlog.jsonl.
 """
 import argparse, json, os, sys, time
-import fcntl
 import tempfile
 from contextlib import contextmanager
 
@@ -25,8 +24,15 @@ def read():
 @contextmanager
 def locked():
     os.makedirs(HOME, mode=0o700, exist_ok=True)
-    with open(os.path.join(HOME, '.lock'), 'a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(os.path.join(HOME, ".lock"), "a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        # Closing the handle releases the file lock on either platform.
         yield
 
 

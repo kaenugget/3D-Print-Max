@@ -5,6 +5,8 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+For the simulated coaster walkthrough use `python3 scripts/printmax.py demo` from this skill folder. For an opt-in category-only feedback card, use `feedback --anonymous --topic TOPIC --result RESULT`. Only add `--last-job` when the owner wants to include broad check categories from the latest job. Share nothing automatically.
+
 For a new setup run `printmax doctor`. For face-up artwork [scan the whole plate](PROOF.md) before presenting a send summary. Build the independent design from the owner's brief and original artwork. Show the proof and supply `--design` to preflight with every actual tool mapping. Verify critical points too. Treat unknown or conflicting intent, missing strokes and unverified depth as holds.
 
 Carry the owner's goal into preflight with `--intent`. For models you created or edited, always supply `--generated`. Inspect the saved geometry, Preview and intended function before recording [the bound review](PREFLIGHT.md#review-the-saved-design). Surface checks use `--artwork 'Role:Slot:#RRGGBB:X:Y:TopZ:MinMM'`. Use the owner's tested depth for that combination. Sample each critical region and each copy. Include `--fit-spec` for measurable fit constraints and `--pocket-spec` for embedded magnets. A written observation cannot clear failed probes.

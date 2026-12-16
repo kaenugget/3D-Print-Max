@@ -33,6 +33,9 @@ import intent
 import advisor
 import owner
 import correction
+import skill_install
+import walkthrough
+import community
 
 HOME = Path(printlog.HOME)
 STATE = HOME / "jobs.json"
@@ -449,6 +452,8 @@ def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    skill_install.configure(sub)
+    walkthrough.configure(sub)
     owner.configure(sub)
     advisor.configure(sub)
     correction.configure(sub)
@@ -549,7 +554,7 @@ def parser():
     sub.add_parser("gauge", help="Make a dimensioned bore test strip. See gauge --help.")
     sub.add_parser("watch", help="Record timestamped checks and a local timelapse. See watch --help.")
     sub.add_parser("status").add_argument("--printer", required=True)
-    sub.add_parser("feedback").add_argument("--last-job", action="store_true", required=True)
+    community.configure(sub)
     return ap
 
 
@@ -576,11 +581,25 @@ def main():
     if sys.argv[1:2] in (["plan"], ["gauge"]):
         script = Path(__file__).resolve().parents[2] / "print-guide/scripts" / (sys.argv[1] + ".py")
         return subprocess.call([sys.executable, "-B", str(script), *sys.argv[2:]])
+    if sys.argv[1:2] == ["watch"] and sys.platform == "win32":
+        raise ValueError("Camera monitoring needs the macOS capture host. Offline demo and planning work here.")
     if sys.argv[1:2] == ["watch"]:
         return subprocess.call([sys.executable, "-B", str(WATCH), *sys.argv[2:]])
     a = parser().parse_args()
+    if a.cmd in ("install", "uninstall"):
+        skill_install.run(a)
+        return 0
+    if a.cmd == "demo":
+        return walkthrough.run(a, check_artwork)
     ok = True
-    if a.cmd in ("choose","doctor"):
+    if a.cmd == "recipes":
+        result = dict(recipes=community.recipes(a.material, a.goal, a.tested_only),
+                      scope="Reported trials only. Null means unknown. Test with your own setup before reuse.")
+    elif a.cmd == "feedback" and a.anonymous:
+        result = community.card(a, jobs() if a.last_job else [])
+    elif a.cmd == "feedback" and (not a.last_job or a.topic or a.result or a.recipe or a.outcome):
+        raise ValueError("Choose feedback --last-job or feedback --anonymous --topic TOPIC --result RESULT")
+    elif a.cmd in ("choose","doctor"):
         result = getattr(advisor,a.cmd)(a)
         ok = not result["holds"]
     elif a.cmd == "correct":
