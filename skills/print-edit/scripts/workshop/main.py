@@ -21,11 +21,11 @@ def parser():
             s.add_argument("--out", required=True, type=Path, help="New output directory")
         return s
 
-    from library import make
+    from library import make, BUILDERS
     from filament_samples import NOTES
 
     sample = tool("sample")
-    sample.add_argument("kind", choices=("support", "slide", "hooks", *NOTES))
+    sample.add_argument("kind", choices=("support", "slide", "hooks", *NOTES, *BUILDERS))
     sample.set_defaults(run=make)
 
     for family, run, defaults in [

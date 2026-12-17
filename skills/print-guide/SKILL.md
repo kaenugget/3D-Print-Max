@@ -60,6 +60,10 @@ For colour artwork record the intended region and spool before palette matching.
 
 ## Start with a practical test
 
+Read the planner's `reference_kits` and choose one small test for the observed problem. Run `printmax library NAME` to verify the files and read the instructions. Use [these examples](PLANNING.md#choose-the-first-sample) to interpret symptoms the planner missed. Report any `reference_slices` as examples for the named profile. A sample in the library has no physical pass until the owner tests it.
+
+For fine artwork, check stroke width and open gaps in Preview even when the user only mentions colour. A vanished stroke needs a path before adding layers can help. Distinguish steps on slopes, a vertical seam and a rough flat top. For supports, show how they come out before tuning release. If the owner has a working recipe for that spool, keep it as the control.
+
 Use `printmax library` for bundled example kits, `printmax supports pla|petg|tpu` for sliced ledge evidence and `printmax diagnose "observed symptom"` for possible causes. Use one material argument. With a user-provided photo, compare visible signs against the intended model and the same layer in Preview. Explain uncertainty, distinguish camera obstruction from defects and suggest a single-variable test. The CLI ranks text symptoms only.
 
 Keep creator examples separate from calibrated settings. Do not carry a temperature workaround for damp material to a new spool. Use the product drying guidance and retest the correct profile.

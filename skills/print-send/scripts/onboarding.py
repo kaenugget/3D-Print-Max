@@ -18,8 +18,8 @@ import workbench
 MODES = {
     "quick": "first-layer corner",
     "standard": "first-layer temperature dynamics flow-ratio flow-tile stringing",
-    "precision": "first-layer dynamics flow-ratio flow-tile slide fit",
-    "cosmetic": "first-layer flow-tile swatch verified-colour ironing texture support",
+    "precision": "first-layer dynamics flow-ratio flow-tile dimensions slide fit",
+    "cosmetic": "first-layer flow-tile linework swatch verified-colour contour seam ironing texture support support-channel",
     "performance": "first-layer temperature max-flow dynamics flow-ratio stringing bridge overhang",
 }
 NATIVE = {

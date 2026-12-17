@@ -59,6 +59,31 @@ class Geometry(unittest.TestCase):
                 self.assertAlmostEqual(min(v[2] for v in vertices(f)), 0)
             run("sample", kind, "--out", folder, fail=True)
 
+    def test_saved_mechanisms(self):
+        result = subprocess.run(
+            ["uv", "run", "--no-project", "--python", "3.11", "--with-requirements",
+             str(ROOT / "skills/print-edit/scripts/workshop/requirements.txt"),
+             "python", "-B", str(ROOT / "tests/mechanism_checks.py")],
+            text=True, capture_output=True, check=True,
+        )
+        report = json.loads(result.stdout)
+        self.assertEqual(report["turn-button"]["tested_poses"], 152)
+        self.assertEqual(report["keyhole"]["tested_poses"], 152)
+
+    def test_detail_models(self):
+        samples = json.loads((EX / "detail-slices.json").read_text())["samples"]
+        for kind, sample in samples.items():
+            with self.subTest(kind=kind):
+                out = self.d / kind
+                result = run("sample", kind, "--out", out)
+                self.assertEqual(result["physical_test"], "pending")
+                self.assertEqual(result["instructions"], json.loads((EX/kind/"report.json").read_text())["instructions"])
+                self.assertEqual({entry["file"] for entry in result["files"]}, set(sample["files"]))
+                for name in sample["files"]:
+                    points = vertices(out/name)
+                    self.assertAlmostEqual(min(p[2] for p in points), 0)
+                    self.assertEqual(points, vertices(EX/kind/name))
+
     def test_calibration(self):
         for k in ("fit", "thread", "snap", "colour"):
             folder = self.d / k

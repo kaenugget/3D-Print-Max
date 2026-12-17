@@ -1,7 +1,10 @@
 import argparse
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/print-send/scripts"))
 import shop
@@ -16,10 +19,53 @@ class Samples(unittest.TestCase):
 
     def test_library(self):
         models = self.cli("library")["models"]
-        self.assertEqual(len(models), 21)
+        self.assertEqual(len(models), 30)
         for k in models:
             self.assertTrue(self.cli("library", k)["files"])
         self.assertIn("colour.3mf", self.cli("library", "verified-colour")["files"][-1])
+
+    def test_detail_trials(self):
+        samples = json.loads((workbench.EX / "detail-slices.json").read_text())["samples"]
+        self.assertEqual(len(samples), 9)
+        self.assertEqual(sum(len(s["trials"]) for s in samples.values()), 38)
+        for kind in samples:
+            result = self.cli("library", kind)
+            ref = result["reference_slices"]
+            self.assertEqual(ref["physical_test"], "pending")
+            self.assertEqual(set(ref["files"]), {trial["file"] for trial in ref["trials"]})
+            for t in ref["trials"]:
+                self.assertGreater(min(t["layers"], t["grams"], t["seconds"]), 0)
+                if kind == "linework":
+                    expected = (
+                        [0] * 4 + [15] * 5 if t["settings"]["wall_generator"] == "classic" else [15] * 9
+                    )
+                    self.assertEqual(t["raised_matches"], expected)
+                    self.assertEqual(t["engraved_matches"], [15] * 9)
+                if kind == "seam":
+                    self.assertEqual(
+                        bool(t["rising_outer_wall_layers"]),
+                        t["settings"]["seam_slope_type"] == "external",
+                    )
+                if kind == "support-channel":
+                    self.assertAlmostEqual(
+                        12 - max(t["interface_z_mm"]), float(t["settings"]["support_top_z_distance"])
+                    )
+
+    def test_reject_stale_slice_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            kit = root / "seam"
+            kit.mkdir()
+            for name in ("report.json", "seam.stl"):
+                (kit / name).write_bytes((workbench.EX / "seam" / name).read_bytes())
+            (root / "detail-slices.json").write_text(
+                json.dumps({"samples": {"seam": {"files": {"seam.stl": "bad"}}}})
+            )
+            with (
+                patch.object(workbench, "EX", root),
+                self.assertRaisesRegex(ValueError, "different sample"),
+            ):
+                self.cli("library", "seam")
 
     def test_support_paths(self):
         for material in ("pla", "petg", "tpu"):
@@ -35,8 +81,8 @@ class Samples(unittest.TestCase):
         self.assertEqual(self.cli("diagnose", "corners lifting")["hypotheses"][0]["problem"], "Warping")
 
     def test_allocation(self):
-        db = {"printers": {k: dict(since=0, interval=10, hourly=i) for i, k in enumerate("abc")}}
-        machines = [dict(printer=k, review=[] if k != "c" else ["Too large"]) for k in "abc"]
+        db = {"printers": {k: {"since": 0, "interval": 10, "hourly": i} for i, k in enumerate("abc")}}
+        machines = [{"printer": k, "review": [] if k != "c" else ["Too large"]} for k in "abc"]
         self.assertEqual(shop.distribute(machines, db, 5, 3600, [])["plates"], {"a": 3, "b": 2})
         self.assertEqual(shop.distribute(machines, db, 5, 3600, ["stock"])["status"], "hold")
         self.assertEqual(shop.distribute(machines, db, 20, 3600, [])["unassigned"], 2)

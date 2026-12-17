@@ -1,0 +1,807 @@
+{
+  "studio": "02.08.02.61",
+  "machine": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard @BBL A1",
+  "plate": "Textured PEI Plate",
+  "physical_test": "pending",
+  "scope": "Factory CLI, each file alone with the listed overrides. Verify your actual slice and cooled result.",
+  "samples": {
+    "linework": {
+      "files": {
+        "linework.stl": "add68533f8c91a49d085c044beed359e22a9cfaa3441b5eac4f4a8509e7347ba"
+      },
+      "trials": [
+        {
+          "file": "linework.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "classic"
+          },
+          "layers": 9,
+          "seconds": 752,
+          "grams": 2.34,
+          "raised_matches": [
+            0,
+            0,
+            0,
+            0,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "file": "linework.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne"
+          },
+          "layers": 9,
+          "seconds": 754,
+          "grams": 2.35,
+          "raised_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "file": "linework.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "classic"
+          },
+          "layers": 9,
+          "seconds": 806,
+          "grams": 2.32,
+          "raised_matches": [
+            0,
+            0,
+            0,
+            0,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "file": "linework.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne"
+          },
+          "layers": 9,
+          "seconds": 809,
+          "grams": 2.33,
+          "raised_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "file": "linework.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "classic"
+          },
+          "layers": 9,
+          "seconds": 1103,
+          "grams": 2.39,
+          "raised_matches": [
+            0,
+            0,
+            0,
+            0,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "file": "linework.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne"
+          },
+          "layers": 9,
+          "seconds": 1105,
+          "grams": 2.39,
+          "raised_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ],
+          "engraved_matches": [
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        }
+      ],
+      "widths_mm": [
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.5,
+        0.6,
+        0.8,
+        1.0
+      ],
+      "measure": "Matches out of 15 per width. Five centre points on the two legs at three heights. Raised needs nominal deposited material, engraved needs an empty centre. Samples cannot prove continuous coverage, width, legibility or colour depth."
+    },
+    "contour": {
+      "files": {
+        "contour.stl": "45e05216b3b08312432ec595fbca0b47f01a833730284b9daca97a3571c9cf61"
+      },
+      "trials": [
+        {
+          "file": "contour.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 36,
+          "seconds": 968,
+          "grams": 3.07,
+          "layer_steps": {
+            "min_mm": 0.2,
+            "max_mm": 0.2,
+            "variable_after_first": false
+          }
+        },
+        {
+          "file": "contour.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.12"
+          },
+          "layers": 59,
+          "seconds": 1236,
+          "grams": 3.08,
+          "layer_steps": {
+            "min_mm": 0.12,
+            "max_mm": 0.12,
+            "variable_after_first": false
+          }
+        },
+        {
+          "file": "contour.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 36,
+          "seconds": 1095,
+          "grams": 3.05,
+          "layer_steps": {
+            "min_mm": 0.2,
+            "max_mm": 0.2,
+            "variable_after_first": false
+          }
+        },
+        {
+          "file": "contour.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.12"
+          },
+          "layers": 59,
+          "seconds": 1432,
+          "grams": 3.06,
+          "layer_steps": {
+            "min_mm": 0.12,
+            "max_mm": 0.12,
+            "variable_after_first": false
+          }
+        },
+        {
+          "file": "contour.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 36,
+          "seconds": 1421,
+          "grams": 3.13,
+          "layer_steps": {
+            "min_mm": 0.2,
+            "max_mm": 0.2,
+            "variable_after_first": false
+          }
+        },
+        {
+          "file": "contour.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.12"
+          },
+          "layers": 59,
+          "seconds": 1571,
+          "grams": 3.14,
+          "layer_steps": {
+            "min_mm": 0.12,
+            "max_mm": 0.12,
+            "variable_after_first": false
+          }
+        }
+      ]
+    },
+    "seam": {
+      "files": {
+        "seam.stl": "ce55756a782123c861d29d1b3b1361e340594c43155b7265742e691d478c23c8"
+      },
+      "trials": [
+        {
+          "file": "seam.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "none"
+          },
+          "layers": 90,
+          "seconds": 1198,
+          "grams": 3.02,
+          "rising_outer_wall_layers": 0
+        },
+        {
+          "file": "seam.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "external"
+          },
+          "layers": 90,
+          "seconds": 1213,
+          "grams": 3.02,
+          "rising_outer_wall_layers": 89
+        },
+        {
+          "file": "seam.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "none"
+          },
+          "layers": 90,
+          "seconds": 1553,
+          "grams": 3.0,
+          "rising_outer_wall_layers": 0
+        },
+        {
+          "file": "seam.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "external"
+          },
+          "layers": 90,
+          "seconds": 1567,
+          "grams": 3.0,
+          "rising_outer_wall_layers": 89
+        },
+        {
+          "file": "seam.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "none"
+          },
+          "layers": 90,
+          "seconds": 1428,
+          "grams": 3.08,
+          "rising_outer_wall_layers": 0
+        },
+        {
+          "file": "seam.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "seam_position": "aligned",
+            "override_filament_scarf_seam_setting": "1",
+            "seam_slope_type": "external"
+          },
+          "layers": 90,
+          "seconds": 1496,
+          "grams": 3.08,
+          "rising_outer_wall_layers": 89
+        }
+      ]
+    },
+    "support-channel": {
+      "files": {
+        "support-channel.stl": "8b3be8a2f5133102dc13d2db7591d0b8137aa9646f70d47670791f04f512dfaf"
+      },
+      "trials": [
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.2"
+          },
+          "layers": 112,
+          "seconds": 1312,
+          "grams": 4.06,
+          "interface_z_mm": [
+            11.5238,
+            11.8
+          ],
+          "roof_gap_mm": 0.2
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.24"
+          },
+          "layers": 114,
+          "seconds": 1314,
+          "grams": 4.05,
+          "interface_z_mm": [
+            11.4848,
+            11.76
+          ],
+          "roof_gap_mm": 0.24
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.28"
+          },
+          "layers": 113,
+          "seconds": 1305,
+          "grams": 4.04,
+          "interface_z_mm": [
+            11.4457,
+            11.72
+          ],
+          "roof_gap_mm": 0.28
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.2"
+          },
+          "layers": 112,
+          "seconds": 1534,
+          "grams": 4.04,
+          "interface_z_mm": [
+            11.5238,
+            11.8
+          ],
+          "roof_gap_mm": 0.2
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.24"
+          },
+          "layers": 114,
+          "seconds": 1536,
+          "grams": 4.02,
+          "interface_z_mm": [
+            11.4848,
+            11.76
+          ],
+          "roof_gap_mm": 0.24
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_slim",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.28"
+          },
+          "layers": 113,
+          "seconds": 1528,
+          "grams": 4.01,
+          "interface_z_mm": [
+            11.4457,
+            11.72
+          ],
+          "roof_gap_mm": 0.28
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_strong",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.2"
+          },
+          "layers": 112,
+          "seconds": 1898,
+          "grams": 4.36,
+          "interface_z_mm": [
+            11.5238,
+            11.8
+          ],
+          "roof_gap_mm": 0.2
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_strong",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.24"
+          },
+          "layers": 114,
+          "seconds": 1886,
+          "grams": 4.31,
+          "interface_z_mm": [
+            11.4848,
+            11.76
+          ],
+          "roof_gap_mm": 0.24
+        },
+        {
+          "file": "support-channel.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "1",
+            "layer_height": "0.2",
+            "support_type": "tree(auto)",
+            "support_style": "tree_strong",
+            "support_threshold_angle": "35",
+            "support_interface_top_layers": "2",
+            "support_object_xy_distance": "0.35",
+            "support_on_build_plate_only": "1",
+            "support_top_z_distance": "0.28"
+          },
+          "layers": 113,
+          "seconds": 1902,
+          "grams": 4.37,
+          "interface_z_mm": [
+            11.4457,
+            11.72
+          ],
+          "roof_gap_mm": 0.28
+        }
+      ]
+    },
+    "dimensions": {
+      "files": {
+        "dimensions.stl": "b38563b43dbea0c143eef311f2cd607b92aec4211916bdeb97ac44b6a6bba3a5"
+      },
+      "trials": [
+        {
+          "file": "dimensions.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 50,
+          "seconds": 900,
+          "grams": 2.36
+        },
+        {
+          "file": "dimensions.stl",
+          "filament": "Generic PETG",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 50,
+          "seconds": 1079,
+          "grams": 2.34
+        },
+        {
+          "file": "dimensions.stl",
+          "filament": "Generic TPU",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 50,
+          "seconds": 1179,
+          "grams": 2.41
+        }
+      ]
+    },
+    "turn-button": {
+      "files": {
+        "key.stl": "0e7fc476108bc32880ab3c120b7e62b4677f2b26a7f9038c7b8f5ede4a0445e5",
+        "plate.stl": "8b0f465b7d2cc65991efd9a4e2a83c0a71e714aaf62a19fc62f5bdd60f4d66f1"
+      },
+      "trials": [
+        {
+          "file": "key.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 85,
+          "seconds": 895,
+          "grams": 0.69
+        },
+        {
+          "file": "plate.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 15,
+          "seconds": 664,
+          "grams": 1.73
+        }
+      ]
+    },
+    "nut-trap": {
+      "files": {
+        "nut-trap.stl": "ab26a021d289e13d0e60ec5ffa612108cc4ae00b6db76c2ff5d8302580536a40"
+      },
+      "trials": [
+        {
+          "file": "nut-trap.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 25,
+          "seconds": 779,
+          "grams": 1.93
+        }
+      ]
+    },
+    "keyhole": {
+      "files": {
+        "peg.stl": "50567cce8536f9f1f089e2328907ad6d28a1257cdf774986741cf7766b4b2a0e",
+        "plate.stl": "ade6502d95dd06b558991186f813470e71c32d26b481d454cb3982682ffb5175"
+      },
+      "trials": [
+        {
+          "file": "peg.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 70,
+          "seconds": 733,
+          "grams": 0.39
+        },
+        {
+          "file": "plate.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 15,
+          "seconds": 637,
+          "grams": 1.42
+        }
+      ]
+    },
+    "cable-clip": {
+      "files": {
+        "clip-55.stl": "3875921ef01b95d7c1e8a79a0411184923bbbf948c775b7228b649937b7862ad",
+        "clip-60.stl": "885c1b273bb8971e526d5d3b5b9c6708e0020c07cbc0538fe368b6244be23422",
+        "rod.stl": "cf33120b857bd902f2969447f8f3316744b8005bec8c92081b103def386c3a77"
+      },
+      "trials": [
+        {
+          "file": "clip-55.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 30,
+          "seconds": 677,
+          "grams": 0.6
+        },
+        {
+          "file": "clip-60.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 30,
+          "seconds": 672,
+          "grams": 0.59
+        },
+        {
+          "file": "rod.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2"
+          },
+          "layers": 80,
+          "seconds": 804,
+          "grams": 0.45
+        }
+      ]
+    }
+  }
+}

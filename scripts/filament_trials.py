@@ -10,8 +10,7 @@ from support_trials import EXE, ROOT, profiles, slices
 SAMPLES = "first-layer flow-tile stringing bridge overhang texture ironing flex swatch corner".split()
 
 
-def trial(catalog, kind, filament):
-    model = ROOT / "examples/workshop" / kind / (kind + ".stl")
+def slice_sample(catalog, model, filament, settings, *, drawing=None, coverage=None):
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp)
         names = dict(machine="Bambu Lab A1 0.4 nozzle", process="0.20mm Standard @BBL A1",
@@ -22,19 +21,29 @@ def trial(catalog, kind, filament):
                 config.pop(field, None)
             if category == "process":
                 config.update(curr_bed_type="Textured PEI Plate", enable_support="0")
+                config.update(settings)
             (p / (category + ".json")).write_text(json.dumps(config))
         subprocess.run([EXE, "--datadir", str(p / "data"), "--debug", "1",
                         "--load-settings", f"{p}/machine.json;{p}/process.json",
                         "--load-filaments", str(p / "filament.json"), "--slice", "0",
                         "--outputdir", str(p), "--arrange", "1", "--orient", "0", model],
                        cwd=p, capture_output=True, check=True, timeout=120)
-        data = slices.inspect(p / "plate_1.gcode", budget=True)
+        data = slices.inspect(p / "plate_1.gcode", budget=True, drawing=drawing, coverage=coverage)
         if (data["errors"] or data["settings"].get("printer_settings_id") != [names["machine"]]
                 or data["settings"].get("filament_settings_id") != [names["filament"]]
-                or (kind == "first-layer" and data["layers"] != 1)
-                or (kind == "swatch" and data["layers"] != 5)):
-            raise ValueError((kind, data))
-        return {key: data[key] for key in ("layers", "grams", "seconds")}
+                or data["settings"].get("curr_bed_type") != ["Textured PEI Plate"]
+                or any(data["settings"].get(k) != [v] for k, v in settings.items())):
+            raise ValueError((model.name, data["errors"], data["settings"]))
+        return data
+
+
+def trial(catalog, kind, filament):
+    model = ROOT / "examples/workshop" / kind / (kind + ".stl")
+    data = slice_sample(catalog, model, filament, {})
+    if ((kind == "first-layer" and data["layers"] != 1)
+            or (kind == "swatch" and data["layers"] != 5)):
+        raise ValueError((kind, data))
+    return {key: data[key] for key in ("layers", "grams", "seconds")}
 
 
 if __name__ == "__main__":

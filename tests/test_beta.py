@@ -80,7 +80,11 @@ class FirstUse(unittest.TestCase):
                 entry = base / "print-send/scripts/printmax.py"
                 self.assertEqual(self.cli("demo", "--json", path=entry), self.cli("demo", "--json"))
                 self.assertTrue(json.loads(self.cli("recipes", path=entry))["recipes"])
-                self.cli("plan", "white logo on black", "--json", path=entry)
+                job = json.loads(self.cli("plan", "white logo on black", "--json", path=entry))
+                self.assertIn("linework", [item["kind"] for item in job["reference_kits"]])
+                kit = json.loads(self.cli("library", "linework", path=entry))
+                self.assertEqual(len(kit["reference_slices"]["trials"]), 6)
+                self.assertTrue(Path(kit["files"][0]).samefile(base / "print-guide/kits/linework/linework.stl"))
                 self.cli("uninstall", name)
                 self.assertFalse(list(base.iterdir()))
         self.assertFalse(self.home.exists())

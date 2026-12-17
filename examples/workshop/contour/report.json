@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "contour.stl",
+      "size_mm": [
+        32.0,
+        35.0,
+        7.2
+      ],
+      "shells": 1,
+      "sha256": "45e05216b3b08312432ec595fbca0b47f01a833730284b9daca97a3571c9cf61"
+    }
+  ],
+  "instructions": "Each ramp rises 6 mm over 30, 15 or 6 mm. The fourth strip has a rounded crown. Hold orientation, first layer, lighting and filament fixed. Compare two supported layer heights or try finer layers only around the crown. Check the steps under side light and compare time. Use the coarsest result that looks good at the intended distance.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "contour",
+    "--out",
+    "examples/workshop/contour"
+  ]
+}

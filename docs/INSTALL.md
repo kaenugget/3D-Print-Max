@@ -2,7 +2,7 @@
 
 ## First run
 
-[Download the complete beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or newer. On Windows substitute `py -3` for `python3`.
+[Download the source ZIP with the latest kits](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or newer. On Windows substitute `py -3` for `python3`.
 
 ```sh
 python3 printmax demo
@@ -21,7 +21,7 @@ python3 printmax install auto --dry-run
 
 Use `python3 printmax install auto` to accept the detected list, or `python3 printmax install codex claude` to choose. If nothing is detected, choose explicitly. No client settings or shell startup files change.
 
-Each installation includes eight skills, a local CLI and 21 test kits. Start a fresh assistant session after installation.
+The current source includes eight skills, a local CLI and 30 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1) contains the original 21 kits. Start a fresh assistant session after installation.
 
 | Client | Command | Discovery location |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ With uv installed, run this from any directory. Substitute one or more clients f
 uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/three_d_print_max-0.7.0b1-py3-none-any.whl printmax install codex
 ```
 
-This installs the same skills, demo and printable kits. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
+This command installs the pinned beta with 21 kits. Use the source ZIP above for all 30 and the new kit suggestions. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
 
 ### Ask for a first check
 

@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "seam.stl",
+      "size_mm": [
+        24.0,
+        24.0,
+        18.0
+      ],
+      "shells": 1,
+      "sha256": "ce55756a782123c861d29d1b3b1361e340594c43155b7265742e691d478c23c8"
+    }
+  ],
+  "instructions": "Print upright. Compare an aligned seam with a contour scarf on the same side of this round sleeve. Check the seam markers and outside paths in Preview. Feel the cooled join, inspect for gaps under side light and check both diameters before using it on a fit. A vertical join differs from horizontal steps.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "seam",
+    "--out",
+    "examples/workshop/seam"
+  ]
+}

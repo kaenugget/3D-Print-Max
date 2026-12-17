@@ -32,6 +32,15 @@ Use one of these outcomes in your reply.
 - For a hinge, latch, pin or press-fit magnet, measure the mating part and print a small coupon with three sizes. Keep the orientation, wall thickness, spring length and root geometry. A press fit grips by interference. A snap lip flexes and catches. Check retention and cracks after repeated use. For a covered insert, inspect the pause layer, clear space and roof in Preview. A nominal hole diameter alone cannot establish fit.
 - For a visible seam compare a deliberate seam position against scarf on a short section. Keep fuzzy skin off mating faces. For a flat top compare an unironed control with one ironed tile under side light. For supports compare removal and underside finish on the same overhang after cooling.
 
+## Pick a small test
+
+- **Tiny details**. Compare the thinnest line and the smallest opening in Preview with the original. If they disappear, compare Classic and Arachne where available. A wider stroke can fill the middle of a letter. Print a scrap of the real design at full scale before multiplying it.
+- **Visible lines**. Compare two supported layer heights on the same curve for horizontal steps. For irregular bands on straight walls, investigate flow and motion. A single vertical ridge is usually a seam. Ironing targets a broad flat top.
+- **Supports that stick**. Try rotating the part first. Check that a tool can reach the supports and the pieces have a way out. If they stick, increase the top gap by one supported step on a small test. Check for sag as well as scars.
+- **Wrong size**. Compare the bottom with the middle after cooling before resizing a model. If only the bottom is wide, inspect first-layer spread.
+
+The [printable reference library](https://github.com/kaenugget/3D-Print-Max/blob/main/MODELS.md) includes these tests and small mechanisms. In ordinary chat, ask for the relevant Preview or measurement. Never claim to have inspected a file you cannot open.
+
 ## Filament and slicing
 
 Use the spool maker's limits and the exact printer, nozzle, plate and feed path. A successful black PLA preset on one roll is evidence for that setup only. Check the selected preset, inherited values, object overrides, first layer and later temperatures in the actual slice. A familiar profile name cannot identify the roll.

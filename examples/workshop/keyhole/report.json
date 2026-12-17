@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "file": "plate.stl",
+      "size_mm": [
+        20.0,
+        32.0,
+        3.0
+      ],
+      "shells": 1,
+      "sha256": "ade6502d95dd06b558991186f813470e71c32d26b481d454cb3982682ffb5175"
+    },
+    {
+      "file": "peg.stl",
+      "size_mm": [
+        9.0,
+        9.0,
+        14.0
+      ],
+      "shells": 1,
+      "sha256": "50567cce8536f9f1f089e2328907ad6d28a1257cdf774986741cf7766b4b2a0e"
+    }
+  ],
+  "instructions": "Print separately, peg head down. Pass the 9 mm head through the 10 mm opening. Slide the 4 mm stem along the 5 mm slot. Check head clearance and reverse the motion to remove it. This loose hand sample has no anchoring or load rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "keyhole",
+    "--out",
+    "examples/workshop/keyhole"
+  ]
+}

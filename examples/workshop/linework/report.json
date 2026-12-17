@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "linework.stl",
+      "size_mm": [
+        56.0,
+        28.0,
+        1.8
+      ],
+      "shells": 1,
+      "sha256": "add68533f8c91a49d085c044beed359e22a9cfaa3441b5eac4f4a8509e7347ba"
+    }
+  ],
+  "instructions": "Cut corner at lower left. From left to right, both rows are 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60, 0.80, 1.00 mm wide. Bottom row raised 0.60 mm, top row engraved 0.60 mm. Slice flat at 100% scale. Compare Classic and Arachne with all other settings fixed. Check each leg and corner in Preview and after cooling. Record the smallest intact raised L and the smallest open groove separately. Test the actual lettering one size wider. Check colour depth separately.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "linework",
+    "--out",
+    "examples/workshop/linework"
+  ]
+}

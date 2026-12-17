@@ -26,6 +26,12 @@ printmax calibrate snap --length 22 --thickness 1.6 --width 5 --out clips
 - **Thread**. Try the supplied screw against each numbered nut. The custom printed mating pair uses a continuous helical profile. Clearances here are radial. Use a supplier drawing or gauge for standard hardware.
 - **Snap**. Print the arm and catches flat. Align them in the plane of the bed. Smaller clearances deflect the arm more. Test for permanent set, wear and cracking before repeating with the actual root and wall. Keep trials separated and in order.
 
+### Reuse a reference part
+
+Use `printmax library` to find existing models. To regenerate a kit in a new folder, use `printmax sample linework --out my-lines`. Also available through `sample` are `contour`, `seam`, `dimensions`, `support-channel`, `turn-button`, `keyhole`, `nut-trap` and `cable-clip`. Read the generated instructions and retain the nominal dimensions when comparing slicer settings. These are fixed references. Edit a copy for custom hardware.
+
+Arrange each STL as a separate object for these trials. The peg head and crossbar print flat on the bed. Leave space behind the slotted plate to insert and turn the crossbar. Use the cable clip's rigid test rod before trying a loose cable. These demonstrate geometry, with no load or retention rating.
+
 ## Reconstruct a flat replacement
 
 ```sh

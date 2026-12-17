@@ -70,6 +70,22 @@ class Guide(unittest.TestCase):
         r = plan("replacement snap-fit electronics enclosure for outdoor use")
         self.assertEqual([i["focus"] for i in r["tests"]], ["replacement", "snap", "heat", "case"])
 
+    def test_reference_kit_routing(self):
+        for job, kits in [
+            ("easy support removal, hiding layer lines and thick enough lines", ["linework", "support", "contour"]),
+            ("supports trapped in a recess", ["support-channel"]),
+            ("visible vertical line on a vase", ["seam"]),
+            ("elephant's foot", ["dimensions"]),
+            ("a lid that clicks shut", ["snap"]),
+            ("magenta logo", ["linework", "verified-colour"]),
+            ("quarter turn, cable clip, keyhole and captive nut", ["keyhole", "turn-button", "nut-trap", "cable-clip"]),
+            ("flow calibration on a new spool", ["first-layer"]),
+        ]:
+            with self.subTest(job=job):
+                self.assertEqual([r["kind"] for r in plan(job)["reference_kits"]], kits)
+        self.assertNotIn("reference_kits", plan("magnetic toy for kids"))
+        self.assertIn("printmax library linework", command(ROOT / "printmax", "plan", "raised text"))
+
     def test_scenarios(self):
         for job, key in [
             ("wedding favours", "batch"),

@@ -35,7 +35,7 @@ TESTS = {
         "Check flush depth and retention through repeated mating without cracks. Confirm on the final wall before use.",
     ),
     "snap": (
-        r"snaps?|snapfit|latches|latch|clips?|flexure|living hinges?|friction bumps?|flex tabs?",
+        r"snaps?|snapfit|clicks? (?:shut|closed|into place)|latches|latch|clips?|flexure|living hinges?|friction bumps?|flex tabs?",
         "A short test changes the spring force",
         "Print one complete arm with its real root, stops, neighbouring wall, layer direction and mating catch. Check that the bump survives slicing.",
         "Cycle it after cooling. It engages and releases as intended without whitening, cracks or permanent set.",
@@ -172,6 +172,176 @@ def classify(text):
     return {key for key, (pat, *_) in TESTS.items() if match(pat, text)}
 
 
+# Suggest the smallest relevant experiment before asking for technical vocabulary.
+# These prompts never override explicit dimensions, slice holds or safety screening.
+KIT_PROMPTS = (
+    (
+        "linework",
+        r"(?:thin|tiny|fine|small|missing|narrow|thicker|thick enough|raised|engraved) "
+        r"(?:lines?|text|letters?|strokes?|details?|type|print|grooves?)|line (?:widths?|thickness)|"
+        r"lettering|engraving|logos?|(?:lines?|strokes?|text|letters?) (?:are |is )?"
+        r"(?:too thin|vanish|disappear|missing|thick enough)",
+        "Check that the narrowest strokes and gaps survive slicing. Compare Classic and Arachne, then test the actual lettering at size.",
+    ),
+    (
+        "support-channel",
+        r"trapped supports?|supports? (?:are |get |is )?(?:stuck|trapped|inside|in a (?:hole|pocket|recess))|(?:channels?|cavit(?:y|ies)|recess(?:es|ed)?|inside|pockets?) (?:with )?supports?",
+        "Look for an exit path from the recess. Rotate it first, then test removal and sag after cooling.",
+    ),
+    (
+        "support",
+        r"supports?|supported (?:roof|ledge)|interface gaps?|top z (?:gap|distance)",
+        "Try turning the overhang first. If it still needs supports, vary only the top gap. Compare release effort, scars and sag.",
+    ),
+    (
+        "contour",
+        r"layer lines?|layer steps?|stair ?stepping|staircase|visible layers?|shallow slopes?|smooth(?:er)? curves?|variable layer height",
+        "For steps on slopes, compare a finer layer height on the same curve. For irregular bands on straight walls, check flow and motion first.",
+    ),
+    (
+        "seam",
+        r"seams?|vertical (?:joins?|lines?|scars?|zits?)",
+        "Compare seam placement and a scarf seam on a round wall. Check the cooled join for ridges and gaps.",
+    ),
+    (
+        "dimensions",
+        r"dimensions?|dimensional (?:accuracy|calibration)|elephant(?: s|s)? foot|first layer spread|calibration cubes?|undersized|oversized|too (?:big|small) at the (?:base|bottom)",
+        "Measure the cooled outside and opening halfway up. Compare the bottom before compensating the whole model.",
+    ),
+    (
+        "keyhole",
+        r"key ?holes?|screw head slots?|hang on a screw",
+        "Check that the head enters and the narrower slot retains it. The sample has no load rating.",
+    ),
+    (
+        "turn-button",
+        r"quarter turn|twist (?:locks?|latches?)|turn buttons?|rotating (?:tabs?|latches?)",
+        "Check the crossbar clears the far face and has room to turn behind the panel. This sample has no detent.",
+    ),
+    (
+        "nut-trap",
+        r"(?:hex|captured|captive|trapped) nuts?|nut (?:traps?|pockets?|seats?)",
+        "Measure the nut across flats and in height, then check for spinning and screw access.",
+    ),
+    (
+        "cable-clip",
+        r"(?:wire|cord|cable) (?:clips?|holders?)|clip (?:a )?(?:cable|wire|cord)",
+        "Try the rigid test rod first. Inspect the mouth for cracking and the cable jacket for marks.",
+    ),
+    (
+        "snap",
+        r"clicks? (?:shut|closed|into place)|snap ?fits?|snap latches?|latch(?:es)?",
+        "Compare catches with the full spring arm, then repeat at the actual wall.",
+    ),
+    (
+        "slide",
+        r"slides? (?:on|into)|sliding (?:door|lid|cover|rail|joint)s?|dovetails?",
+        "Check the entire insertion path and play after cooling.",
+    ),
+    (
+        "hinge",
+        r"hinges?|doors? (?:that )?swings?",
+        "Try both leaves and the pin. Check what keeps the pin in place.",
+    ),
+    (
+        "verified-colour",
+        r"show(?:ing|s)? (?:through|thru)|see (?:through|thru)|opacity|logos?|colour layers?|color layers?",
+        "Verify the spool first. Compare solid colour depth on the actual backing under the intended light.",
+    ),
+    (
+        "first-layer",
+        r"first layers?|new (?:roll|spool|filament)|bed adhesion|calibrat(?:e|ion)(?: my| a| the)?(?: printer| filament)?$",
+        "Check first-layer contact. For a new spool, confirm the profile and condition, then calibrate flow dynamics and flow rate in the slicer before judging fine details.",
+    ),
+    (
+        "flow-tile",
+        r"flow (?:rate|ratio)|surface gaps?|rough top|top surface",
+        "Use a plain top with ironing off. Use the slicer calibration routine for a numeric adjustment.",
+    ),
+    (
+        "texture",
+        r"fuzzy skin|textured (?:wall|grip)",
+        "Compare plain and textured faces. Keep sliding surfaces and text smooth.",
+    ),
+    (
+        "stringing",
+        r"stringing|cobwebs?|wisps?|hairy prints?",
+        "Check moisture and the spool profile before changing retraction. Compare the strands between posts.",
+    ),
+    (
+        "bridge",
+        r"bridg(?:e|es|ing)|unsupported gaps?|span a gap",
+        "Inspect the undersides across a range of spans before adding supports.",
+    ),
+    (
+        "overhang",
+        r"overhangs?|unsupported slopes?",
+        "Find which slope starts curling or sagging on this roll.",
+    ),
+    (
+        "flex",
+        r"bends? (?:and|then) returns?|spring back|flexible (?:strip|part)|recovery strip",
+        "Compare the cooled strips at the same bend radius. Keep the real part's orientation.",
+    ),
+    (
+        "swatch",
+        r"translucen(?:t|cy)|lamp ?shades?|light (?:to )?(?:pass|shine) through",
+        "Check light transmission at several thicknesses with the intended light source.",
+    ),
+    (
+        "corner",
+        r"bulging corners?|pressure advance|flow dynamics",
+        "Look for changes at corners. Use the slicer calibration routine for a measured setting.",
+    ),
+    (
+        "hooks",
+        r"j hooks?|open hooks?|loose cables?|cable hooks?",
+        "Try the open channels for loose cable routing. No load rating.",
+    ),
+    (
+        "screw",
+        r"screw (?:holes?|clearance|access)|bolt holes?",
+        "Check head clearance and screwdriver access as well as shaft size.",
+    ),
+    (
+        "insert",
+        r"heat set|threaded inserts?|metal inserts?",
+        "Compare the insert maker's seat drawing with the surrounding wall and pocket depth.",
+    ),
+    (
+        "thread",
+        r"printed (?:screws?|threads?|nuts?)|threaded (?:caps?|bolts?)",
+        "Compare play and binding. The custom printed pair cannot validate standard threads.",
+    ),
+    (
+        "fit",
+        r"magnets?|magnetic|press fit|friction fit|dowel holes?|pin holes?",
+        "Measure your part first. Test around its actual diameter and check retention after cooling.",
+    ),
+    (
+        "split",
+        r"split (?:model|part|joint)|alignment pins?|dowel joints?|halves (?:that )?line up",
+        "Dry-fit both pins together and inspect edge alignment before bonding.",
+    ),
+    (
+        "ironing",
+        r"ironing|smooth (?:flat )?top",
+        "Compare ironing off and on. Check the rim as well as the flat face.",
+    ),
+)
+
+
+def suggested_kits(text):
+    result = []
+    for kind, pattern, trial in KIT_PROMPTS:
+        if not match(pattern, text):
+            continue
+        if kind == "support" and any(r["kind"] == "support-channel" for r in result):
+            continue
+        result.append(dict(kind=kind, trial=trial, command="printmax library " + kind))
+    return result
+
+
 def plan(a):
     text = re.sub(r"[^a-z0-9]+", " ", " ".join(a.job).lower()).strip()
     if not text and not a.focus:
@@ -212,6 +382,7 @@ def plan(a):
             "Who could be exposed if this fails, and can the functional part be replaced with a rated component?"
         )
         return out
+    out["reference_kits"] = suggested_kits(text)
     out["review"] = dict(checks=[], needs_attention=[])
     enclosed = bool(match(r"embedded|enclosed|sealed inside|pause for", text))
     if "magnet" in selected and match(r"press fit|snap fit", text) and enclosed:
@@ -259,7 +430,7 @@ def plan(a):
             if key == "magnet" and enclosed:
                 item["tool_help"] = "printmax pockets --help"
             out["tests"].append(item)
-    if not selected or selected == {"batch"}:
+    if (not selected or selected == {"batch"}) and not out["reference_kits"]:
         out["questions"].append(
             "What has to fit, move, hold or look right, and what would count as a failure?"
         )
@@ -524,6 +695,10 @@ def show(report):
             print(
                 "  At first or variable layers sum the actual assigned heights in Preview instead."
             )
+    if report.get("reference_kits"):
+        print("\nReference kits — choose one test first")
+        for kit in report["reference_kits"]:
+            print(f"  {kit['command']} — {kit['trial']}")
     b = report.get("budget")
     if b and b["status"] == "estimate":
         hours, rest = divmod(b["seconds"], 3600)

@@ -438,7 +438,7 @@ DESIGN = {
     "orient": "Compare six orientations and optionally slice them in Studio",
     "coupon": "Extract a real pocket or selected window from an existing part",
     "proof": "Map face-up artwork and compare every grid cell with the intended design",
-    "sample": "Generate calibration samples, support ledges, slides or hooks",
+    "sample": "Generate finish, calibration and mechanism samples",
     "calibrate": "Generate colour, fit, thread and snap test pieces",
     "assemble": "Cut keyed joints, add hardware seats or generate a hinge",
     "trace": "Rebuild a flat part from a calibrated silhouette",

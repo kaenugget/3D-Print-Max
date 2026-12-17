@@ -171,6 +171,21 @@ def server(paths, check):
         return {"recipes": community.recipes(tested=tested_only)}
 
     @app.tool(annotations=hints)
+    def reference_kits(kind: str = "") -> dict:
+        """List printable kits or get one kit's instructions and stock slice evidence by name."""
+        if not kind:
+            return dict(models=workbench.MODELS)
+        if kind not in workbench.MODELS:
+            raise ValueError("Choose a listed kit.")
+        try:
+            kit = workbench.run(argparse.Namespace(cmd="library", kind=kind))
+            kit.pop("report")
+            kit["files"] = [Path(f).name for f in kit["files"]]
+            return kit
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ValueError("Cannot verify the installed kit. Check the installation.") from None
+
+    @app.tool(annotations=hints)
     def diagnose(symptom: str) -> dict:
         """Rank possible causes from the built-in defect guide using a short description."""
         if not 1 <= len(symptom.strip()) <= 500:

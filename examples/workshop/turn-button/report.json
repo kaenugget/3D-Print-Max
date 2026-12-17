@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "file": "plate.stl",
+      "size_mm": [
+        32.0,
+        24.0,
+        3.0
+      ],
+      "shells": 1,
+      "sha256": "8b0f465b7d2cc65991efd9a4e2a83c0a71e714aaf62a19fc62f5bdd60f4d66f1"
+    },
+    {
+      "file": "key.stl",
+      "size_mm": [
+        18.0,
+        6.0,
+        17.0
+      ],
+      "shells": 1,
+      "sha256": "0e7fc476108bc32880ab3c120b7e62b4677f2b26a7f9038c7b8f5ede4a0445e5"
+    }
+  ],
+  "instructions": "Print separately, crossbar flat. Slide the 18 \u00d7 6 mm bar through the 19 \u00d7 7 mm slot, clear the far face and turn the 5 mm stem a quarter turn by hand. Check that it catches, then turn back to release. Leave room behind the plate for the sweep. No detent, clamping force or load rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "turn-button",
+    "--out",
+    "examples/workshop/turn-button"
+  ]
+}

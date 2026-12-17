@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "dimensions.stl",
+      "size_mm": [
+        30.0,
+        20.0,
+        10.0
+      ],
+      "shells": 1,
+      "sha256": "b38563b43dbea0c143eef311f2cd607b92aec4211916bdeb97ac44b6a6bba3a5"
+    }
+  ],
+  "instructions": "Cut corner at front left. Leave at 100% scale. After cooling measure the 30 \u00d7 20 mm outside and 24 \u00d7 14 mm opening at mid-height away from the seam. Compare the outside near the bed and measure the 10 mm height. A wide base alone suggests first-layer spread. Check flow and repeat before changing compensation. One frame cannot establish machine calibration.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "dimensions",
+    "--out",
+    "examples/workshop/dimensions"
+  ]
+}

@@ -67,7 +67,7 @@ python3 printmax supports pla
 python3 printmax diagnose "corners lifting"
 ```
 
-To use an AI agent, install the eight [skill directories](skills) together in a compatible skill location. The installer includes all 21 kits. Keep the checkout for the repository examples and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
+To use an AI agent, install the eight [skill directories](skills) together in a compatible skill location. The installer includes all 30 kits from the current source. Keep the checkout for the repository examples and replay scripts. Review the code and permission prompts first. Camera monitoring is optional. Printer actions require a separate go for the current job. The CLI never sends a print.
 
 ## Ask your agent
 

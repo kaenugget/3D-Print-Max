@@ -20,6 +20,22 @@ Choose points inside the thinnest stroke and the centre of a fill. Use up to ten
 
 For an existing trial add `--case "coaster logo" --setup "Desk, PLA lot 12, face up"` with your real saved case and setup. The planner returns counts and separates matching declared setups and slice settings from other tests. It omits private notes and does not infer identical geometry or a successful physical print. Without a named case the planner still looks for related tests by goal and filament labels. If you do not know the usable pieces per plate, leave out both quantity flags and report the estimate for one plate only. With `--json`, inspect the report as well as the exit code. A command syntax error also exits 2 and gives no JSON report.
 
+### Choose the first sample
+
+Run `printmax plan "USER GOAL"` with the original request. The planner suggests kits from words in the request. Inspect the model and use judgement. Do not ask a beginner to identify the technical term. Use `printmax library NAME` with one of the names below.
+
+| What could spoil the result | First useful comparison |
+| --- | --- |
+| New spool or unfamiliar machine | Confirm the profile, condition and first layer. Use [onboarding](ONBOARDING.md) for the slicer calibrations. The `dimensions` frame separates a swollen bottom from an overall size error. |
+| Narrow stroke vanishes or tiny hole closes | On `linework`, compare Classic with Arachne. Inspect both legs and the open spaces, then test the actual font at size. The generator can widen a stroke to keep it. |
+| Background shows through a solid stroke | Verify the project filament and spool. Use `verified-colour` with both intended materials. A wider outline cannot supply missing depth. |
+| Supports stick to the part | On `support`, confirm an interface exists. Change only the top gap. Ask about removal effort, damage and sag after cooling. A supported cutout also needs an exit path. Try `support-channel` or turn the opening. |
+| Horizontal steps on a curve | Compare `contour` at two supported heights in identical lighting. For irregular bands on straight walls, check flow consistency and motion before assuming finer layers will help. |
+| One vertical mark or a rough top | Compare the join on `seam` or check `flow-tile` before `ironing`. [Finish trials](FINISHING.md) cover the differences. |
+| A reusable joint | Try `snap` for a lid, `turn-button` for a rotating tab, `keyhole` for a headed peg, `nut-trap` for hex hardware or `cable-clip` for a removable cord. Check entry, movement and release with the actual dimensions. |
+
+Keep a passing control and one change. Record the spool, nozzle, face direction, setting, measurement and observed failure. For a registered spool use `printmax filament record SPOOL linework mixed --note "..."` with a real observation and result. Never infer a physical pass from a slicer estimate or camera alone.
+
 ### Show where advice came from
 
 | Evidence | How to present it |

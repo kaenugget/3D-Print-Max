@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "file": "clip-55.stl",
+      "size_mm": [
+        9.8,
+        19.0,
+        6.0
+      ],
+      "shells": 1,
+      "sha256": "3875921ef01b95d7c1e8a79a0411184923bbbf948c775b7228b649937b7862ad"
+    },
+    {
+      "file": "clip-60.stl",
+      "size_mm": [
+        9.8,
+        19.0,
+        6.0
+      ],
+      "shells": 1,
+      "sha256": "885c1b273bb8971e526d5d3b5b9c6708e0020c07cbc0538fe368b6244be23422"
+    },
+    {
+      "file": "rod.stl",
+      "size_mm": [
+        6.0,
+        6.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "cf33120b857bd902f2969447f8f3316744b8005bec8c92081b103def386c3a77"
+    }
+  ],
+  "instructions": "Print clips flat and rod standing, arranged separately. Both channels are 6.6 mm inside. Test the 6 mm rod sideways through the 6.0 mm mouth (clip-60), then 5.5 mm (clip-55). Check release, stress marks and permanent spread after cycling. Try a loose, unpowered cable only if the jacket stays unmarked. No load or strain-relief rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "cable-clip",
+    "--out",
+    "examples/workshop/cable-clip"
+  ]
+}

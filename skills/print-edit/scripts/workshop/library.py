@@ -1,12 +1,15 @@
 """Original cross-section trials, millimetres. No print profiles embedded."""
 
+from detail_samples import BUILDERS
 from core import box, add, check, cut, extrude, save, require
 
 
 def make(a, folder):
     parts = {}
     from filament_samples import NOTES, sample
-    if a.kind in NOTES:
+    if a.kind in BUILDERS:
+        parts, note = BUILDERS[a.kind]()
+    elif a.kind in NOTES:
         parts[a.kind] = sample(a.kind)
         note = NOTES[a.kind]
     elif a.kind == "support":

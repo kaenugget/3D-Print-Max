@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "nut-trap.stl",
+      "size_mm": [
+        36.0,
+        14.0,
+        5.0
+      ],
+      "shells": 1,
+      "sha256": "ab26a021d289e13d0e60ec5ffa612108cc4ae00b6db76c2ff5d8302580536a40"
+    }
+  ],
+  "instructions": "Print pockets up. From the clipped end, hex seats measure 5.6, 5.8 and 6.0 mm across flats, 2.6 mm deep with a 3.5 mm through-hole. Measure your own nut and screw first. Try the widest seat first. Check finger seating, resistance to spinning and screw access. The nut can fall out when inverted.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "nut-trap",
+    "--out",
+    "examples/workshop/nut-trap"
+  ]
+}

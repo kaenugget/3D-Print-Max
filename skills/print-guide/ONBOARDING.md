@@ -21,12 +21,12 @@ The current process trials cover 0.4 mm nozzles. Use `printmax settings` for sup
 |---|---|
 | quick | Familiar roll. Check first-layer lines and corners |
 | standard | New brand. Temperature, dynamics, flow ratio, surface and strings |
-| precision | Mating parts. Check extrusion, sliding fit and a nominal 6 mm pocket |
-| cosmetic | Coasters and gifts. Compare opacity, ironing, texture and support release |
+| precision | Mating parts. Check extrusion, first-layer spread on an open frame, sliding fit and a nominal 6 mm pocket |
+| cosmetic | Coasters and gifts. Compare lettering width, opacity, curved surfaces, seams, ironing, texture and support release on an open ledge and in a recess |
 | performance | Speed limits, bridging and unsupported slopes |
 | full | The combined standard, performance, precision and cosmetic checks |
 
-TPU plans add a recovery strip. Regenerate the fit gauge for the actual hardware. Confirm that the test matches the finished part's walls and stiffness. For critical designs test a representative section of the original part as well.
+For a specific issue, pick the [smallest relevant sample](PLANNING.md#choose-the-first-sample) from the packet. There is no need to print the full set. TPU plans add a recovery strip. Regenerate the fit gauge for the actual hardware. Confirm that the test matches the finished part's walls and stiffness. For critical designs test a representative section of the original part as well.
 
 ## Guide one test at a time
 

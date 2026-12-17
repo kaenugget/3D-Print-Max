@@ -43,6 +43,9 @@ class Onboard(unittest.TestCase):
         self.assertTrue((folder / "verified-colour/colour.3mf").is_file())
         self.assertFalse((folder / "verified-colour/artwork.stl").exists())
         self.assertFalse((folder / "temperature").exists())
+        for k in ("dimensions", "linework", "contour", "seam", "support-channel"):
+            self.assertTrue((folder / k / f"{k}.stl").is_file())
+        self.assertFalse((folder / "turn-button").exists())
         self.cli(*self.args, "--out", folder, rc=1)
         self.assertEqual(self.cli("filament", "list")["spools"], ["one"])
         self.assertFalse(list(folder.rglob("*.gcode")))

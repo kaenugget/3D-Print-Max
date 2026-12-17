@@ -2,7 +2,7 @@
 
 ## Try it in an ordinary chat
 
-[Download 3D Print Max for Chat](https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/3D-Print-Max-for-Chat.md) or [open the text](../skills/print-guide/CHAT.md) and copy it into a fresh chat. From the full release, `python3 printmax chat-pack --out print-guide.md` creates the same file. It contains no personal settings or history.
+[Download 3D Print Max for Chat](https://raw.githubusercontent.com/kaenugget/3D-Print-Max/main/skills/print-guide/CHAT.md) or [open the text](../skills/print-guide/CHAT.md) and copy it into a fresh chat. From the full release, `python3 printmax chat-pack --out print-guide.md` creates the same file. It contains no personal settings or history.
 
 > Use this guide. My coaster should have magenta artwork on white. I can see the backing through the logo. Which screenshot do you need first, and what would tell us whether to change the spool or the thickness?
 
@@ -61,6 +61,9 @@ To measure a file, append `"--slice", "/absolute/path/to/plate.gcode.3mf"` to th
 | `trial_settings` | A small test and what to look for on a 0.4 mm nozzle |
 | `print_recipes` | Reported trials with evidence, with an option to include unverified trials |
 | `diagnose` | Possible causes ranked by symptom words |
+| `reference_kits` | Current source only. List kits or request a name such as `linework` for instructions and available slice evidence. No file access is required from the chat client. |
+
+For the new tool, use a local copy of the current source and start the server with `python3 /absolute/path/to/printmax mcp`. The pinned beta above predates it.
 
 Example for the [synthetic slice](../examples/agent-check/artwork.gcode.txt) as the first allowed file follows.
 

@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "support-channel.stl",
+      "size_mm": [
+        28.8,
+        20.0,
+        14.4
+      ],
+      "shells": 1,
+      "sha256": "8b3be8a2f5133102dc13d2db7591d0b8137aa9646f70d47670791f04f512dfaf"
+    }
+  ],
+  "instructions": "Keep the 24 mm wide, 12 mm high opening on the bed. First check whether turning the part roof-down avoids supports. To test removal, slice roof-up with same-material supports. Confirm interface paths under the roof and an exit through the front or open bottom. Change only the top Z gap between trials. After cooling compare release effort, trapped pieces, scars and sag. Check the real part has the same access.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "support-channel",
+    "--out",
+    "examples/workshop/support-channel"
+  ]
+}

@@ -1,15 +1,24 @@
 """Find local test models, compare support evidence and triage observed print failures."""
 
-from pathlib import Path
 import hashlib
 import json
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 EX = ROOT / "skills/print-guide/kits"
 if not EX.is_dir():
     EX = ROOT / "examples/workshop"
 MODELS = {
+    "linework": "Raised strokes and engraved gaps from 0.20 to 1.00 mm",
+    "contour": "Shallow ramps and a rounded crown for layer lines",
+    "seam": "Round sleeve for seam placement and scarf trials",
+    "support-channel": "Three-sided recess for support access and release",
+    "dimensions": "Open frame for first-layer spread and dimensional checks",
+    "keyhole": "Keyhole slot and a loose headed peg",
+    "turn-button": "Quarter-turn crossbar and slotted plate",
+    "nut-trap": "Three hex nut seats with screw access",
+    "cable-clip": "Two flexible clip openings and a loose test rod",
     "first-layer": "Single-layer adhesion square",
     "flow-tile": "Flat top extrusion check",
     "stringing": "Two-post travel and stringing test",
@@ -49,27 +58,29 @@ def run(a):
         import guide
 
         rows = guide.search(" ".join(a.symptom), ["problems"], 3)
-        return dict(
-            hypotheses=[row for _, _, row in rows],
-            scope="Text matches only. Compare the actual photo with Preview at the first affected layer. Test one change.",
-        )
+        return {
+            "hypotheses": [row for _, _, row in rows],
+            "scope": "Text matches only. Compare the actual photo with Preview at the first affected layer. Test one change.",
+        }
     if a.cmd == "supports":
         data = json.loads((EX / "support/trials.json").read_text())
         if data["model_sha256"] != digest(EX / "support/ledge.stl"):
             raise ValueError("Support test model differs from the sliced reference")
-        return dict(
-            material=a.material,
-            process=data["process"],
-            machine=data["machine"],
-            first_trial_mm=0.24 if a.material == "tpu" else 0.20,
-            trials=[r for r in data["trials"] if r["filament"] == "Generic " + a.material.upper()],
-            evidence="Factory CLI slices only. Owner reports easy PLA removal on a separate print. Verify actual Preview, cooling, removal and sag.",
-        )
+        return {
+            "material": a.material,
+            "process": data["process"],
+            "machine": data["machine"],
+            "first_trial_mm": 0.24 if a.material == "tpu" else 0.20,
+            "trials": [r for r in data["trials"] if r["filament"] == "Generic " + a.material.upper()],
+            "evidence": "Factory CLI slices only. Owner reports easy PLA removal on a separate print. Verify actual Preview, cooling, removal and sag.",
+        }
     if not a.kind:
-        return dict(models=MODELS)
+        return {"models": MODELS}
     folder = EX / a.kind
     if not folder.is_dir():
-        raise ValueError("Missing sample files. Install the current release with its kits or use the full ZIP.")
+        raise ValueError(
+            "Missing sample files. Install the current release with its kits or use the full ZIP."
+        )
     doc = json.loads((folder / "report.json").read_text())
     files = []
     for entry in doc.get("files", [doc]) + ([doc["project"]] if "project" in doc else []):
@@ -77,13 +88,23 @@ def run(a):
         if p.resolve().parent != folder.resolve() or p.is_symlink() or digest(p) != entry["sha256"]:
             raise ValueError("Sample checksum mismatch")
         files.append(str(p))
-    return dict(
-        purpose=MODELS[a.kind],
-        files=files,
-        report=str(folder / "report.json"),
-        instructions=doc.get("instructions", doc.get("note")),
-        scope="Millimetres. Inspect orientation and fit before use. Separate parts can overlap on import.",
-    )
+    result = {
+        "purpose": MODELS[a.kind],
+        "files": files,
+        "report": str(folder / "report.json"),
+        "instructions": doc.get("instructions", doc.get("note")),
+        "scope": "Millimetres. Inspect orientation and fit before use. Separate parts can overlap on import.",
+    }
+
+    evidence = EX / "detail-slices.json"
+    if evidence.is_file():
+        reference = json.loads(evidence.read_text())
+        sample = reference.pop("samples").get(a.kind)
+        if sample:
+            if sample["files"] != {entry["file"]: entry["sha256"] for entry in doc["files"]}:
+                raise ValueError("Reference slices belong to a different sample")
+            result["reference_slices"] = {**reference, **sample}
+    return result
 
 
 def digest(p):
