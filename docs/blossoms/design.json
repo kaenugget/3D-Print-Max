@@ -1,0 +1,44 @@
+{
+  "regions": [
+    {
+      "role": "White base",
+      "part": "1/1",
+      "tool": 0,
+      "slot": "A1",
+      "colour": "#FFFFFF",
+      "min_mm": 0.24
+    },
+    {
+      "role": "Left blossom",
+      "part": "1/2",
+      "tool": 1,
+      "slot": "A2",
+      "colour": "#CE1375",
+      "min_mm": 0.36
+    },
+    {
+      "role": "Right blossom",
+      "part": "1/3",
+      "tool": 1,
+      "slot": "A2",
+      "colour": "#CE1375",
+      "min_mm": 0.36
+    },
+    {
+      "role": "Top blossom",
+      "part": "1/4",
+      "tool": 1,
+      "slot": "A2",
+      "colour": "#CE1375",
+      "min_mm": 0.36
+    },
+    {
+      "role": "Rim and petals",
+      "part": "1/5",
+      "tool": 1,
+      "slot": "A2",
+      "colour": "#CE1375",
+      "min_mm": 0.36
+    }
+  ]
+}

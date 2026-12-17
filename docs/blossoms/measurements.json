@@ -1,0 +1,238 @@
+{
+  "before": {
+    "model_sha256": "053a038a964f622efd28ee73cd66637c9911f60bb5ec8cc398846d6eed733fd7",
+    "project_filaments": [
+      1,
+      2,
+      2,
+      1,
+      2
+    ],
+    "gcode_sha256": "c7eb41e07acdd78117ed8dc05a3bc543d18644f5b7020e066396bd596d78e9b4",
+    "surface_sha256": "6c532a817938311608eb8e28d2363db4e6fc0db2a36cd82fdbcdd872c2f8d0ed",
+    "points": [
+      {
+        "xy": [
+          115.0,
+          125.0
+        ],
+        "surface_filament": 2,
+        "assigned_mm": 0.48,
+        "layers": 4,
+        "base_unknown": false,
+        "status": "meets-target"
+      },
+      {
+        "xy": [
+          142.0,
+          129.0
+        ],
+        "surface_filament": 2,
+        "assigned_mm": 0.12,
+        "layers": 1,
+        "base_unknown": false,
+        "status": "thin-or-wrong-colour"
+      },
+      {
+        "xy": [
+          124.0,
+          152.0
+        ],
+        "surface_filament": 1,
+        "assigned_mm": 0,
+        "layers": 0,
+        "base_unknown": false,
+        "status": "thin-or-wrong-colour"
+      }
+    ],
+    "proof": {
+      "reference_sha256": "5a075956b213a4d40fc91c0b7ffb0353f7c9128bc06d771a4e7db6d47370c168",
+      "design_sha256": "4781a270e2bb27c623736382ba379ec753c7f71afe94e83d193bea4a0138d945",
+      "step_mm": 0.1,
+      "checks": [
+        {
+          "role": "White base",
+          "names": [],
+          "slot": "A1",
+          "tool": 0,
+          "colour": "white",
+          "min_mm": 0.24,
+          "cells": 357617,
+          "wrong_or_missing": 1464,
+          "thin": 844
+        },
+        {
+          "role": "Left blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 48669,
+          "wrong_or_missing": 773,
+          "thin": 473
+        },
+        {
+          "role": "Right blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 31253,
+          "wrong_or_missing": 634,
+          "thin": 30619
+        },
+        {
+          "role": "Top blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 21809,
+          "wrong_or_missing": 21809,
+          "thin": 0
+        },
+        {
+          "role": "Rim and petals",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 44566,
+          "wrong_or_missing": 2632,
+          "thin": 66
+        }
+      ],
+      "unassessed_segments": 615,
+      "holds": [
+        "ambiguous-tool",
+        "thin-colour",
+        "unassessed-paths",
+        "wrong-or-missing-artwork"
+      ],
+      "thin_cells": 32002,
+      "limits": "Top XY grid of nominal model beads. Supports, brim and ironing excluded. No opacity or sub-grid guarantee."
+    }
+  },
+  "after": {
+    "model_sha256": "5a075956b213a4d40fc91c0b7ffb0353f7c9128bc06d771a4e7db6d47370c168",
+    "project_filaments": [
+      1,
+      2,
+      2,
+      2,
+      2
+    ],
+    "gcode_sha256": "46109b6ae6b9bdaf1359954331016b80cd3a6163dc63b9eba062b9ea84193c8c",
+    "surface_sha256": "0d46bb4bc626c5dfcbdef537e573bbc4516b84083c5f9032600c8fb768642347",
+    "points": [
+      {
+        "xy": [
+          115.0,
+          125.0
+        ],
+        "surface_filament": 2,
+        "assigned_mm": 0.48,
+        "layers": 4,
+        "base_unknown": false,
+        "status": "meets-target"
+      },
+      {
+        "xy": [
+          142.0,
+          129.0
+        ],
+        "surface_filament": 2,
+        "assigned_mm": 0.48,
+        "layers": 4,
+        "base_unknown": false,
+        "status": "meets-target"
+      },
+      {
+        "xy": [
+          124.0,
+          152.0
+        ],
+        "surface_filament": 2,
+        "assigned_mm": 0.48,
+        "layers": 4,
+        "base_unknown": false,
+        "status": "meets-target"
+      }
+    ],
+    "proof": {
+      "reference_sha256": "5a075956b213a4d40fc91c0b7ffb0353f7c9128bc06d771a4e7db6d47370c168",
+      "design_sha256": "4781a270e2bb27c623736382ba379ec753c7f71afe94e83d193bea4a0138d945",
+      "step_mm": 0.1,
+      "checks": [
+        {
+          "role": "White base",
+          "names": [],
+          "slot": "A1",
+          "tool": 0,
+          "colour": "white",
+          "min_mm": 0.24,
+          "cells": 357617,
+          "wrong_or_missing": 1470,
+          "thin": 1130
+        },
+        {
+          "role": "Left blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 48669,
+          "wrong_or_missing": 773,
+          "thin": 473
+        },
+        {
+          "role": "Right blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 31253,
+          "wrong_or_missing": 607,
+          "thin": 347
+        },
+        {
+          "role": "Top blossom",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 21809,
+          "wrong_or_missing": 541,
+          "thin": 253
+        },
+        {
+          "role": "Rim and petals",
+          "names": [],
+          "slot": "A2",
+          "tool": 1,
+          "colour": "#ce1375",
+          "min_mm": 0.36,
+          "cells": 44566,
+          "wrong_or_missing": 2632,
+          "thin": 67
+        }
+      ],
+      "unassessed_segments": 822,
+      "holds": [
+        "ambiguous-tool",
+        "thin-colour",
+        "unassessed-paths",
+        "wrong-or-missing-artwork"
+      ],
+      "thin_cells": 2270,
+      "limits": "Top XY grid of nominal model beads. Supports, brim and ironing excluded. No opacity or sub-grid guarantee."
+    }
+  }
+}
