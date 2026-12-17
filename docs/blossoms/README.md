@@ -1,24 +1,26 @@
-# Two ways to lose a flower
+# One missing flower, one thin flower
 
 [First model](before.3mf) · [Revised model](after.3mf) · [Intended colours](design.json) · [Measured results](measurements.json)
 
-This example puts two deliberate mistakes on one 80 mm coaster. The files are unsliced 3MF models with five named parts. Both keep the top flat at 2.60 mm.
+The design calls for **three magenta flowers on a white coaster**. We put two mistakes in the first model. You can spot one by eye. To find the other, look at the layers under the surface.
 
-| Before | Check | After |
-| :---: | :---: | :---: |
-| ![The top flower blends into the white base](before.png) | ![Red marks the absent top flower. Orange marks the thin right flower.](check.png) | ![All three flowers use magenta](after.png) |
+| Top view | What to look for |
+| --- | --- |
+| ![Only two flowers are visible on the white coaster](before.png) | **1. What would print.** The top flower uses white filament, so it disappears against the white base. The other two look equally pink. |
+| ![The map marks the top flower red and the right flower orange](check.png) | **2. What went wrong.** This is a map of problems. **Red** at the top means missing magenta. **Orange** on the right means too little magenta. **Green** marks samples that meet the target. The left flower has four layers of colour and the right has just one. |
+| ![The revised slice shows three magenta flowers](after.png) | **3. What changed.** We switched the top flower to magenta and deepened the right inlay. All three flowers now have four layers of colour at the sample points. The coaster stays flat. |
 
-The images show toolpaths from Bambu Studio as measured by `printmax proof`. No physical coaster was printed for this example. The check uses the intended artwork as a reference. Without that reference, the blank area at the top could be deliberate.
+These images come from Bambu Studio toolpaths measured by `printmax proof`. The check compares the slice with the intended artwork. Without that reference, the blank area at the top could be deliberate. We haven't printed this example.
 
 ## What changed
 
-Each point sits inside a petal, away from the white centre. This example calls for at least 0.36 mm of continuous magenta above the white base.
+Both downloads are unsliced 80 mm coasters with five named parts and a flat top at 2.60 mm. Each sample point sits inside a petal, away from the white centre. This example calls for at least 0.36 mm of continuous magenta above the white base.
 
-| Flower | Bed X, Y in mm | First slice | Edit | Revised slice |
-| --- | --- | --- | --- | --- |
-| Left | 115, 125 | 0.48 mm | Kept as a control | 0.48 mm |
-| Right | 142, 129 | 0.12 mm | Replaced 0.36 mm of backing with magenta | 0.48 mm |
-| Top | 124, 152 | 0 mm | Assigned the existing inlay to filament 2 | 0.48 mm |
+| Flower | Magenta before | Magenta after |
+| --- | --- | --- |
+| Left | 0.48 mm | 0.48 mm |
+| Right | 0.12 mm | 0.48 mm |
+| Top | 0 mm | 0.48 mm |
 
 The three revised points meet the target. **The full scan still needs review.** It flags thin areas and colour mismatches around the outlines, mixed paths and segments it couldn't assess. The right flower went from 30,619 thin grid cells to 347. A grid cell is a sample of the nominal toolpath, so inspect the individual layers in Preview before drawing conclusions about those edges.
 
