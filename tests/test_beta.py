@@ -85,6 +85,8 @@ class FirstUse(unittest.TestCase):
                 kit = json.loads(self.cli("library", "linework", path=entry))
                 self.assertEqual(len(kit["reference_slices"]["trials"]), 6)
                 self.assertTrue(Path(kit["files"][0]).samefile(base / "print-guide/kits/linework/linework.stl"))
+                joint = json.loads(self.cli("library", "captive-slider", path=entry))
+                self.assertEqual(len(joint["reference_slices"]["trials"][0]["probes"]),8)
                 self.cli("uninstall", name)
                 self.assertFalse(list(base.iterdir()))
         self.assertFalse(self.home.exists())

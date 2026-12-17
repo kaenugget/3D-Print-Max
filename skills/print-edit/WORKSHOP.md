@@ -28,7 +28,7 @@ printmax calibrate snap --length 22 --thickness 1.6 --width 5 --out clips
 
 ### Reuse a reference part
 
-Use `printmax library` to find existing models. To regenerate a kit in a new folder, use `printmax sample linework --out my-lines`. Also available through `sample` are `contour`, `seam`, `dimensions`, `support-channel`, `turn-button`, `keyhole`, `nut-trap` and `cable-clip`. Read the generated instructions and retain the nominal dimensions when comparing slicer settings. These are fixed references. Edit a copy for custom hardware.
+Use `printmax library` to find existing models. To regenerate a kit in a new folder, use `printmax sample linework --out my-lines`. Also available through `sample` are `contour`, `seam`, `dimensions`, `support-channel`, `turn-button`, `keyhole`, `nut-trap` and `cable-clip`. Read the generated instructions and retain the nominal dimensions when comparing slicer settings. Use `sample` with `button-release`, `sliding-lock`, `ratchet`, `gears`, `adjustable-hinge`, `gasket` or `leak-cup` for assembly experiments. For `in-place-hinge` and `captive-slider` preserve the two aligned shells in one STL. Check moving gaps, brim and bridging in Preview. These are fixed references. Edit a copy for custom hardware.
 
 Arrange each STL as a separate object for these trials. The peg head and crossbar print flat on the bed. Leave space behind the slotted plate to insert and turn the crossbar. Use the cable clip's rigid test rod before trying a loose cable. These demonstrate geometry, with no load or retention rating.
 

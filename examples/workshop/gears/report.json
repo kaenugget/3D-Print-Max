@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "file": "gear-18.stl",
+      "size_mm": [
+        30.0,
+        29.66939,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "af295701b6f1630dfd47ca10020bef6237bbff1d8f980104d46c9c57d4b789a4"
+    },
+    {
+      "file": "gear-24.stl",
+      "size_mm": [
+        39.0,
+        39.0,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "8bc17c19c966524285d099cf700e3879260f998f4874ef993e4d95a4f19b04d4"
+    },
+    {
+      "file": "centres.stl",
+      "size_mm": [
+        43.5,
+        12.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "87517b1808e62d781e5cfaaccc92ad4bdbe239e8ab30a7a79579e9f64f0c6cd9"
+    }
+  ],
+  "instructions": "Print three pieces separately, flat. Place the 18 and 24 tooth wheels on the two posts 31.5 mm apart. Start with a tooth facing a valley. Four hand turns of the smaller wheel should give three reverse turns of the larger one. Check binding and backlash. No powered use.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "gears",
+    "--out",
+    "examples/workshop/gears"
+  ]
+}

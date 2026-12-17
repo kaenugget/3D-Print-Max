@@ -1,10 +1,10 @@
 # Find a part to learn from
 
-Start with what you want the part to do. Each of these **30 kits** gives you and your assistant a model to inspect, a small experiment to try and something to look for after printing.
+Start with what you want the part to do. Each of these **39 kits** gives you and your assistant a model to inspect, a small experiment to try and something to look for after printing.
 
 [Start here](#where-should-i-start) · [Lettering](#will-the-letters-survive-slicing) · [Layer lines](#which-lines-can-you-see) · [Easy support removal](#support-release-experiment)
 
-[Clips and moving parts](#clips-and-moving-parts) · [Holes and fasteners](#holes-and-fasteners) · [Colour and finish](#colour-and-finish) · [Filament and supports](#filament-and-supports)
+[Clips and moving parts](#clips-and-moving-parts) · [Print in place](#print-in-place) · [Gears and locks](#choose-a-mechanism) · [Leaks](#where-is-the-water-getting-out) · [Holes and fasteners](#holes-and-fasteners) · [Colour and finish](#colour-and-finish) · [Filament and supports](#filament-and-supports)
 
 ## Where should I start?
 
@@ -69,6 +69,47 @@ The [saved model tests](tests/mechanism_checks.py) check the keyhole and quarter
 Open the [arm](examples/workshop/snap/arm.stl) and the three catches in your slicer. Arrange them separately, flat and in order. The catches leave [0.15 mm](examples/workshop/snap/catch-1.stl), [0.25 mm](examples/workshop/snap/catch-2.stl) and [0.35 mm](examples/workshop/snap/catch-3.stl) of space. These are trial dimensions.
 
 After cooling, hold the fixed end of the arm and try the free end in each catch. Look for cracks, white stress marks or a bend that stays after release. When adapting the latch, repeat the test with the actual arm length, attachment wall and print direction. [See the kit dimensions](examples/workshop/snap/report.json).
+
+![Sections through four assembled kits showing how the hinge, release button, gears and ratchet engage](examples/workshop/mechanisms.svg)
+
+*Sections through the [actual model files](scripts/mechanism_sections.py). Colours distinguish the pieces. Only the captive hinge and slider print already assembled.*
+
+### Print in place
+
+**Keep both moving pieces in one STL.** Leave them flat as supplied. In Preview, look for an empty line between the parts on the first layer. Check every layer around the moving surfaces for bridges, brims or supports that join them. Let the print cool and stop if it resists.
+
+- [Captive hinge](examples/workshop/in-place-hinge/pivot.stl) · The split collar wraps around a pin with flared ends. Look through the C-shaped gap. Try turning the leaf 15° each way. If the base fused, compare first-layer spread on the [frame](examples/workshop/dimensions/dimensions.stl).
+- [Captive slider](examples/workshop/captive-slider/carriage.stl) · Try sliding the carriage 8 mm each way. Check for sag beneath the roof. The designed space above the rail is 0.60 mm. For a separate slider you can sand or replace, use the [dovetail set](examples/workshop/slide) instead.
+
+### Choose a mechanism
+
+These kits come in separate files. Arrange them individually and print at 100%. Each folder has a `report.json` with dimensions and assembly instructions. Ask your assistant to get them with `printmax library gears` or use another kit name.
+
+| What you want | What to try |
+| --- | --- |
+| Press to release a latch | Slide the [spring fork](examples/workshop/button-release) into its open tray until the tooth reaches the window. Push the tooth in to release. Check that you can reach it and that it springs back. |
+| Lock a lid with a sliding bolt | Stand the [guide and keeper](examples/workshop/sliding-lock) with their holes upright for printing. Lay them down 4 mm apart for assembly. The fully inserted bolt needs 18 mm of travel to clear the keeper. Allow room for your fingers. |
+| Hold a stand at different angles | Stack the [indexed arms](examples/workshop/adjustable-hinge). Fit the centre pin and choose a second hole at 0°, 30°, 60° or 90°. Pull the outer pin before turning. Check play at the tip. |
+| Click forward and catch in reverse | Place the [ratchet wheel and spring pawl](examples/workshop/ratchet) on the three pins. Turn gently by hand to feel the ramp and stop. Check for stress marks. |
+| Turn one shaft slower than another | Put the [18 and 24 tooth gears](examples/workshop/gears) on the jig. Start with a tooth facing a valley. Four turns of the small wheel should give three turns in the opposite direction. Feel for binding and play. |
+
+The gear pair uses 1.5 mm module, a 20° pressure angle and 31.5 mm between centres. The [generator](skills/print-edit/scripts/workshop/mechanism_samples.py) approximates involute flanks and thins each tooth by 0.22 mm at pitch for this experiment. [Gear dimension reference](https://khkgears.net/new/gear_knowledge/gear_technical_reference/calculation_gear_dimensions.html).
+
+### Where is the water getting out?
+
+Start with the wall, then test the joint. Use room-temperature water over a catch tray on dry tissue away from electronics.
+
+1. Fill the [open vessel](examples/workshop/leak-cup/cup.stl) to 5 mm. Look for damp spots at the base and seam after 5 and 30 minutes. Dry it, change one setting and compare.
+2. For a lid joint, use the [flat seat and open well](examples/workshop/gasket). Check both mating faces. Put a soft O-ring with a 24 mm inside diameter and 2 mm cross-section in the groove. Centre the well and hold the flat faces together. Add a few drops inside. Repeat without the ring on fresh tissue.
+3. Measure the cooled groove. The trial is 2.70 mm wide and 1.50 mm deep, based on [Trelleborg's axial O-ring table](https://www.trelleborg.com/seals/-/media/tss-media-repository/tss_website/pdf-and-other-literature/catalogs/o_ring_gb_en.pdf#page=60). A 2 mm section in a 1.50 mm space would compress by 25% if the faces fully meet. Check actual contact, tilt and surface texture.
+
+These are unpressurised learning exercises. A dry tissue check gives no waterproof rating. Keep the mechanisms hand-operated and unloaded. Printed fit, flex life, sealing and holding force remain untested.
+
+### What we checked on the nine new kits
+
+The [saved STL checks](tests/mechanism_checks.py) sample 61 positions on each captive joint and 41 gear positions across one tooth pitch. They check the release window, bolt travel, indexed pins, pawl placement, groove depth and fill space. They do not simulate flexing or continuous motion.
+
+[20 Bambu Studio slices](examples/workshop/mechanism-slices.json) cover all files in these nine kits. The in-place samples also have material and gap checks at selected points. Repeat locally with `python3 -B scripts/mechanism_trials.py > my-slices.json` on macOS with Bambu Studio installed. Use a new output file. Inspect your own paths and test the cooled parts.
 
 ## Holes and fasteners
 

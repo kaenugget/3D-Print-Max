@@ -19,7 +19,7 @@ On face-up artwork run `printmax plan "GOAL" --slice FILE --artwork X Y TOP_Z FI
 
 For each new design or troubleshooting request, start with the [goal and evidence review](PLANNING.md#check-the-agents-work). Run `printmax plan` with the owner’s goal. Lead with one likely failure, explain why in everyday words and give the smallest useful check. Label the source of each recommendation. Let experienced owners ask for just measurements.
 
-For a commercial-looking or polished part, [inspect the visible surfaces](FINISHING.md#before-slicing) with `printmax surface MODEL`. Identify the show face, handling and fit before suggesting a trial.
+Before slicing, [inspect the visible surfaces](FINISHING.md#before-slicing) with `printmax surface MODEL`. Use the automatic review in `prepare` if available. Distinguish layer steps, a vertical seam and top ridges. Check thin solids and openings separately from spool and colour depth. After cooling, [remember a finish](FINISHING.md#remember-a-finish) only at the owner’s request. Pass the confirmed active `--spool` for future matching mesh trials.
 
 For visible vertical joins, [compare placement and contour scarf](SLICING.md#hide-a-visible-seam). Carry the selected `--seam` through preparation and final preflight. Inspect the intended surface in Preview.
 

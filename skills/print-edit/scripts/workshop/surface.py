@@ -24,6 +24,20 @@ def select(choices, face):
     return choices[0]
 
 
+def details(m, axis):
+    from inspect_mesh import sample
+
+    if not m.is_volume or m.area_faces.min() <= 1.e-10:
+        return {"state": "unassessed", "reason": "Inspect mesh defects first."}
+    if len(m.faces) > 250000:
+        return {"state": "unassessed", "reason": "Use a smaller representative section for detailed checks."}
+    solid = sample(m, -1, .4, horizontal_axis=axis)
+    gaps = sample(m, 1, .4, horizontal_axis=axis)
+    return dict(state="sampled" if solid["sampled_faces"] else "unassessed",
+                narrow_solids=solid, narrow_gaps=gaps,
+                scope="Rays from near-vertical faces in source coordinates, mm. A 0.40 mm screen is a prompt for a 0.4 mm nozzle. It can miss strokes and cannot establish printability, colour depth or opacity.")
+
+
 def describe(m, up):
     axis = "XYZ".index(up[1])
     side = 1 if up[0] == "+" else -1
@@ -54,7 +68,22 @@ def describe(m, up):
         "Skip automatic ironing. Check the highest flat region and layer count.",
         "Use fuzzy skin only on an approved exterior. Mask interfaces and lettering with Studio modifiers.",
     ]
-    return dict(up=up, single_layer_trial=single_layer, top_mm2=round(cap, 2), top_fraction=round(cap/footprint, 4),
+    detail = details(m, axis)
+    kits = []
+    if detail["state"] != "sampled":
+        notes.insert(0, "Fine detail unassessed. Check the thinnest solid strokes and open gaps in Preview.")
+    elif detail["narrow_solids"]["below_threshold"] or detail["narrow_gaps"]["below_threshold"]:
+        kits.append("linework")
+        notes.insert(0, "Inspect the marked solids and openings. Compare Classic and Arachne in Preview. A wider line can close a letter. Check spool assignment and solid colour depth separately.")
+    if slopes >= .08:
+        kits.append("contour")
+    if curves:
+        kits.append("seam")
+    if broad and not single_layer:
+        kits.append("flow-tile")
+    if m.body_count > 1:
+        notes.insert(0, "Keep intended moving gaps free of supports, brim and texture. Verify shell placement.")
+    return dict(detail=detail, kits=kits, up=up, single_layer_trial=single_layer, top_mm2=round(cap, 2), top_fraction=round(cap/footprint, 4),
                 sloping_fraction=round(slopes, 4), wall_directions=directions,
                 curved_walls=bool(curves), broad_top=bool(broad), recommendations=notes)
 

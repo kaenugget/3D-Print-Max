@@ -1,0 +1,588 @@
+{
+  "studio": "02.08.02.61",
+  "machine": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard @BBL A1",
+  "plate": "Textured PEI Plate",
+  "physical_test": "pending",
+  "scope": "One original STL per offline slice. Probe positions are relative to the plate centre. Nominal material at selected points cannot prove continuous clearance, movement or sealing.",
+  "samples": {
+    "in-place-hinge": {
+      "files": {
+        "pivot.stl": "47139fbc407840642b25e7995eab887128037cb7cb23feef67525f5460c77f1f"
+      },
+      "trials": [
+        {
+          "file": "pivot.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 50,
+          "seconds": 908,
+          "grams": 1.88,
+          "probes": [
+            {
+              "offset_xy_mm": [
+                0,
+                -2.3
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -2.825
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -3.4
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -4.3
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -4.3
+              ],
+              "z_mm": [
+                10,
+                10
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -6.2
+              ],
+              "z_mm": [
+                0.2,
+                10
+              ],
+              "checks": 50,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                2.3
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                2.825
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                3.4
+              ],
+              "z_mm": [
+                2,
+                8
+              ],
+              "checks": 31,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                4.3
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                4.3
+              ],
+              "z_mm": [
+                10,
+                10
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                6.2
+              ],
+              "z_mm": [
+                0.2,
+                10
+              ],
+              "checks": 50,
+              "deposition": true
+            }
+          ]
+        }
+      ]
+    },
+    "captive-slider": {
+      "files": {
+        "carriage.stl": "83e2c1ec19d6f6f4f37986245bb1bd9e66755e2b4413f10639092f7203b75242"
+      },
+      "trials": [
+        {
+          "file": "carriage.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 40,
+          "seconds": 968,
+          "grams": 3.21,
+          "probes": [
+            {
+              "offset_xy_mm": [
+                0,
+                -4
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                -2.95
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                0
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                2.95
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                4
+              ],
+              "z_mm": [
+                0.2,
+                0.2
+              ],
+              "checks": 1,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                0
+              ],
+              "z_mm": [
+                5,
+                5
+              ],
+              "checks": 1,
+              "deposition": true
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                0
+              ],
+              "z_mm": [
+                5.2,
+                5.6
+              ],
+              "checks": 3,
+              "deposition": false
+            },
+            {
+              "offset_xy_mm": [
+                0,
+                0
+              ],
+              "z_mm": [
+                5.8,
+                5.8
+              ],
+              "checks": 1,
+              "deposition": true
+            }
+          ]
+        }
+      ]
+    },
+    "button-release": {
+      "files": {
+        "receiver.stl": "5a67fe68219238adbc30d7839b10a9702c47ee93515f64b762817a69e141ef4a",
+        "spring.stl": "82bf7f9a8e2c5b852196301b8bee3858fa5b8b2cf817398571df30ce2b469c56"
+      },
+      "trials": [
+        {
+          "file": "receiver.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 30,
+          "seconds": 759,
+          "grams": 1.82
+        },
+        {
+          "file": "spring.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 604,
+          "grams": 0.92
+        }
+      ]
+    },
+    "sliding-lock": {
+      "files": {
+        "bolt.stl": "f5b2929fedfe8df491c048058cec4fbf2476be53d4c1f880a4687ff8c791ea64",
+        "guide.stl": "28cda77de55ddac92e55b01f8087077a6345a3093de6ef4ae7a6339914072d00",
+        "keeper.stl": "cf0e54a307804b33ea094ad8e41ea5c40cc605c5a57323bdd0cafd1da8bb0174"
+      },
+      "trials": [
+        {
+          "file": "bolt.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 610,
+          "grams": 1.02
+        },
+        {
+          "file": "guide.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 80,
+          "seconds": 1111,
+          "grams": 1.25
+        },
+        {
+          "file": "keeper.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 40,
+          "seconds": 755,
+          "grams": 0.66
+        }
+      ]
+    },
+    "ratchet": {
+      "files": {
+        "pawl.stl": "5f668c3fa82621fea4e1135ce5159e42ccbf33813b8417b9db13cc8ff94871ec",
+        "pivot.stl": "03451fb5523adedfc6dab52466bf8d90d4bba4f8d026f0c10d6013b651232efa",
+        "wheel.stl": "b029742e51f4e077e28f07bd4bd9ef36853a609cb0bf3eefe6354b2bb6584c67"
+      },
+      "trials": [
+        {
+          "file": "pawl.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 601,
+          "grams": 0.59
+        },
+        {
+          "file": "pivot.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 40,
+          "seconds": 840,
+          "grams": 1.74
+        },
+        {
+          "file": "wheel.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 710,
+          "grams": 1.74
+        }
+      ]
+    },
+    "gears": {
+      "files": {
+        "centres.stl": "87517b1808e62d781e5cfaaccc92ad4bdbe239e8ab30a7a79579e9f64f0c6cd9",
+        "gear-18.stl": "af295701b6f1630dfd47ca10020bef6237bbff1d8f980104d46c9c57d4b789a4",
+        "gear-24.stl": "8bc17c19c966524285d099cf700e3879260f998f4874ef993e4d95a4f19b04d4"
+      },
+      "trials": [
+        {
+          "file": "centres.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 40,
+          "seconds": 818,
+          "grams": 1.49
+        },
+        {
+          "file": "gear-18.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 773,
+          "grams": 1.8
+        },
+        {
+          "file": "gear-24.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 919,
+          "grams": 3.05
+        }
+      ]
+    },
+    "adjustable-hinge": {
+      "files": {
+        "index.stl": "b1a27fd3594df3c3527a96c2cb78f1bce5fbc318bf2c347d81830962581a246e",
+        "link.stl": "8223029112fc1de1c86b585cc9af36707db8a03540f1959c1d0daf3f8753f244",
+        "pivot.stl": "b1a27fd3594df3c3527a96c2cb78f1bce5fbc318bf2c347d81830962581a246e",
+        "sector.stl": "681409cd2c7cca3238fb546c8b2fa0de55377fcb79946595813a8d9ae91267be"
+      },
+      "trials": [
+        {
+          "file": "index.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 50,
+          "seconds": 636,
+          "grams": 0.27
+        },
+        {
+          "file": "link.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 15,
+          "seconds": 742,
+          "grams": 2.64
+        },
+        {
+          "file": "pivot.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 50,
+          "seconds": 636,
+          "grams": 0.27
+        },
+        {
+          "file": "sector.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 15,
+          "seconds": 781,
+          "grams": 2.6
+        }
+      ]
+    },
+    "gasket": {
+      "files": {
+        "seat.stl": "6078ed5ccb6bcda50bae140e8a79c43e591763b7b5f9ca9402f02d0a2351bdcb",
+        "well.stl": "b8adc59f3f954d5044929a66b3e58faba5f996c273d3e3878e76c46fa48eaa12"
+      },
+      "trials": [
+        {
+          "file": "seat.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 20,
+          "seconds": 829,
+          "grams": 3.47
+        },
+        {
+          "file": "well.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 50,
+          "seconds": 1060,
+          "grams": 4.73
+        }
+      ]
+    },
+    "leak-cup": {
+      "files": {
+        "cup.stl": "e73104b3075496943a9c5e5bdb497b09616a95fc6ac191e6224ce8f8ae7b890d"
+      },
+      "trials": [
+        {
+          "file": "cup.stl",
+          "filament": "Generic PLA",
+          "settings": {
+            "enable_support": "0",
+            "layer_height": "0.2",
+            "wall_generator": "arachne",
+            "brim_type": "no_brim"
+          },
+          "layers": 90,
+          "seconds": 1315,
+          "grams": 5.38
+        }
+      ]
+    }
+  }
+}

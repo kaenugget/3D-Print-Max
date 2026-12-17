@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "carriage.stl",
+      "size_mm": [
+        36.0,
+        22.0,
+        8.0
+      ],
+      "shells": 2,
+      "sha256": "83e2c1ec19d6f6f4f37986245bb1bd9e66755e2b4413f10639092f7203b75242"
+    }
+  ],
+  "instructions": "Keep the two shells aligned and flat. Disable supports inside the track. Inspect both 0.70 mm horizontal gaps and the 0.60 mm space under the bridge. Cool completely and try 8 mm travel either way. Stop at resistance. Look for a sagging roof or flared first layer.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "captive-slider",
+    "--out",
+    "examples/workshop/captive-slider"
+  ]
+}

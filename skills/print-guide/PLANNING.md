@@ -29,6 +29,10 @@ Run `printmax plan "USER GOAL"` with the original request. The planner suggests 
 | New spool or unfamiliar machine | Confirm the profile, condition and first layer. Use [onboarding](ONBOARDING.md) for the slicer calibrations. The `dimensions` frame separates a swollen bottom from an overall size error. |
 | Narrow stroke vanishes or tiny hole closes | On `linework`, compare Classic with Arachne. Inspect both legs and the open spaces, then test the actual font at size. The generator can widen a stroke to keep it. |
 | Background shows through a solid stroke | Verify the project filament and spool. Use `verified-colour` with both intended materials. A wider outline cannot supply missing depth. |
+| Joint fuses on the bed | Keep both bodies of `in-place-hinge` or `captive-slider` together in one STL. Look for brim, seams and support paths across clearances. Try gentle movement after cooling. |
+| Catch cannot release | On `button-release` check the entire spring and room for a finger. On `sliding-lock` check that the bolt can withdraw far enough. |
+| A stand changes angle | Use `adjustable-hinge` for four pin positions, `ratchet` to feel the direction of engagement, or `gears` to change rotation speed. Keep these unloaded and hand-operated. |
+| A decorative container leaks | Use `leak-cup` to isolate wall and base seepage. Use `gasket` to compare a face joint with and without the measured O-ring. Shallow water in a tray only. No pressure or waterproof claim. |
 | Supports stick to the part | On `support`, confirm an interface exists. Change only the top gap. Ask about removal effort, damage and sag after cooling. A supported cutout also needs an exit path. Try `support-channel` or turn the opening. |
 | Horizontal steps on a curve | Compare `contour` at two supported heights in identical lighting. For irregular bands on straight walls, check flow consistency and motion before assuming finer layers will help. |
 | One vertical mark or a rough top | Compare the join on `seam` or check `flow-tile` before `ironing`. [Finish trials](FINISHING.md) cover the differences. |

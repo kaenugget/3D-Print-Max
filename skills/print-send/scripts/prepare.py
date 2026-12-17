@@ -10,11 +10,13 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 
+import finish_memory
 import finishing
 import profiles
 import settings
 import slices
 
+CLI = Path(__file__).with_name("printmax.py")
 ROOT = Path(__file__).resolve().parents[3]
 EDIT = ROOT / "skills/print-edit/scripts/printedit.py"
 STUDIO = Path(os.environ.get("BAMBU_STUDIO_BIN", "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"))
@@ -25,6 +27,7 @@ def configure(sub):
     p.add_argument("model", type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--material", type=str.lower, choices=settings.FILAMENTS)
+    p.add_argument("--spool", help="Use a specific local spool's approved cosmetic trials for this mesh")
     p.add_argument("--printer", help="Owner printer label for local preset lookup")
     p.add_argument("--colour")
     p.add_argument("--slot")
@@ -75,7 +78,8 @@ def audit_archive(path):
                     overrides=slices.overrides(z))
 
 
-def recipe(a, stl, stage, support, finish=None):
+def recipe(a, stl, stage, support, finish=None, learned=None):
+    learned = learned or {}
     cat = profiles.Catalog()
     cat.system = STUDIO.parents[1] / "Resources/profiles/BBL"
     names = dict(machine="Bambu Lab A1 0.4 nozzle", process="0.20mm Standard @BBL A1",
@@ -91,6 +95,7 @@ def recipe(a, stl, stage, support, finish=None):
             if kind == "process":
                 cfg.update(wall_generator=wall, curr_bed_type="Textured PEI Plate",
                            enable_support="0" if support == "off" else "1")
+                cfg.update(learned)
                 cfg.update(finish["settings"] if finish else slices.SEAMS.get(a.seam, {}))
                 if support != "off":
                     cfg["support_type"] = support + "(auto)"
@@ -126,6 +131,7 @@ def recipe(a, stl, stage, support, finish=None):
         requested = dict(printer_settings_id=names["machine"], filament_settings_id=names["filament"],
                          wall_generator=wall, enable_support="0" if support == "off" else "1",
                          nozzle_diameter="0.4", curr_bed_type="Textured PEI Plate")
+        requested.update(learned)
         requested.update(slices.SEAMS.get(a.seam, {}))
         if support != "off":
             requested["support_type"] = support + "(auto)"
@@ -149,10 +155,28 @@ def recipe(a, stl, stage, support, finish=None):
             delta = slices.compare(info, fresh)
             if fresh["errors"] or delta["differences"] or set(delta["unassessed"]) - {"overrides"}:
                 raise ValueError("Studio reopen mismatch: " + str(delta["differences"] + fresh["errors"]))
-        if a.seam == "scarf" and not (info["rising_outer_wall_layers"] and fresh["rising_outer_wall_layers"]):
+        for doc in (info, fresh):
+            for key, value in learned.items():
+                if doc["settings"].get(key) != [value] or any(row[2]==key and row[3]!=value for row in doc["overrides"] or []):
+                    raise ValueError("Owner trial setting changed on reopen: " + key)
+            if "support_type" in learned and not doc["support_layers"]:
+                raise ValueError("No support paths for the remembered release test")
+            if learned:
+                steps = doc["object_layer_steps"]
+                if not steps or any(abs(steps[k]-float(learned.get("layer_height", "0.2"))) > .0001 for k in ("min_mm", "max_mm")):
+                    raise ValueError("Owner layer steps unverified")
+        if (a.seam == "scarf" or learned.get("seam_slope_type") == "external") and not (info["rising_outer_wall_layers"] and fresh["rising_outer_wall_layers"]):
             raise ValueError("No rising outer-wall extrusion confirmed in both slices. Inspect Preview.")
         return dict(project=project.name, project_sha256=digest(project), support=support, slice=info,
                     reopened_slice=fresh)
+
+
+def support_advice(review):
+    review["kits"] = [*review["kits"], "support", "support-channel"]
+    review["recommendations"] = [
+        "Check how you can reach the supports. Compare release and sag on a small ledge first.",
+        *review["recommendations"],
+    ]
 
 
 def run(a):
@@ -164,7 +188,7 @@ def run(a):
         raise ValueError("Mesh preparation requires --material. Use --final, --plate or --share with a 3MF.")
     if a.final and a.plate != 1 and not zipfile.is_zipfile(a.final):
         raise ValueError("Use a sliced 3MF to select a numbered plate")
-    if project and (a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
+    if project and (a.spool is not None or a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
         raise ValueError("Keep the project settings. Inspect or edit a copy before preparing it.")
     if any((a.printer, a.slot, a.colour, a.confirm)) and (project or not all((a.printer, a.slot, a.colour))):
         raise ValueError("For mesh preset lookup provide --printer, --colour and --slot together")
@@ -196,13 +220,19 @@ def run(a):
         if s["shells"] > 1:
             notes.append("Inspect separate shells, loose artwork and mating surfaces before assembly.")
             try:
-                report["pieces"] = json.loads(call(ROOT / "printmax", "pieces", source, "--out", stage / "pieces"))
+                report["pieces"] = json.loads(call(CLI, "pieces", source, "--out", stage / "pieces"))
                 report["pieces"].pop("command", None)
             except (ValueError, subprocess.TimeoutExpired):
                 notes.append("Component map unavailable. Inspect individual parts in Studio.")
         if s["overhang_area_mm2"]:
             notes.append("Check unsupported spans and islands even if Studio reports no warnings.")
+        report["cosmetic_review"] = {"state":"unassessed", "reason":"Resolve mesh defects before checking cosmetic details."}
         if project:
+            try:
+                inspected = json.loads(call(CLI, "surface", source, "--upright"))
+                report["cosmetic_review"] = dict(state="sampled", scope="Whole 3MF geometry, not plate specific. Check each placement in Studio.", **inspected["surface"])
+            except (ValueError, OSError, subprocess.SubprocessError):
+                report["cosmetic_review"] = {"state":"unassessed", "reason":"Could not inspect the project geometry. Review each plate in Studio."}
             audit = report["project"] = audit_archive(source)
             report["working_copy"] = source.name
             if a.share:
@@ -237,11 +267,14 @@ def run(a):
                 holds.extend(report["settings_review"]["issues"])
                 notes.append("Confirm the final export belongs to this project and plate before preflight.")
         elif not holds:
-            layout = json.loads(call(ROOT / "printmax", "layout", source, "--out", stage / "layout",
-                                     *(["--surface"] if a.finish else []),
+            layout = json.loads(call(CLI, "layout", source, "--out", stage / "layout",
+                                     "--surface",
                                      *(["--show-face=" + a.show_face] if a.show_face else []),
                                      *(["--upright"] if a.upright else [])))
             placed = report["orientation"] = layout["plates"][0]["placements"][0]["orientation"]
+            report["cosmetic_review"] = dict(state="sampled", **placed["surface"])
+            if placed["projected_overhang_mm2"] > 1:
+                support_advice(report["cosmetic_review"])
             if placed["stability_risk"] or s["shells"] > 1:
                 holds.append("Confirm stability and component placement before printing")
             finish = None
@@ -253,11 +286,20 @@ def run(a):
                     notes.append("Texture applies to the exterior. Exclude threads, logos and mating surfaces before use.")
             choices = [a.supports]
             if a.supports == "auto":
-                choices = ["normal", "tree"] if placed["projected_overhang_mm2"] > 1 else ["off"]
+                choices = ["normal", "tree"] if placed["projected_overhang_mm2"] > 1 and s["shells"] == 1 else ["off"]
+                if s["shells"] > 1:
+                    notes.append("Auto supports withheld for multiple shells. Inspect moving gaps and bridges before choosing supports.")
+            learned = {}
+            if a.spool is not None:
+                memory = report["finish_memory"] = finish_memory.lookup(a, placed["surface"], choices)
+                choices, learned = memory["supports"], memory["settings"]
+                notes.extend(memory["notes"])
+                if learned:
+                    notes.append("Compare the remembered trial settings with your final Studio slice and check a cooled sample.")
             trials = report["trials"] = []
             for support in choices:
                 try:
-                    trials.append(recipe(a, stage / "layout/plate-1.stl", stage, support, finish))
+                    trials.append(recipe(a, stage / "layout/plate-1.stl", stage, support, finish, learned))
                 except (ValueError, OSError, subprocess.SubprocessError) as exc:
                     trials.append(dict(support=support, error=str(exc)))
             valid = [t for t in trials if "slice" in t]
@@ -281,12 +323,18 @@ def run(a):
                 notes.append("Factory A1 reference, lowest estimated grams among verified trials. Check finish, spool, strength and release.")
         if digest(src) != report["source_sha256"] or digest(stage / ("input" + src.suffix.lower())) != report["source_sha256"]:
             raise ValueError("Input changed during preparation")
+        cosmetic = report["cosmetic_review"]
+        if cosmetic["state"] == "unassessed":
+            notes.append(cosmetic["reason"])
+        elif project and s["overhang_area_mm2"]:
+            support_advice(cosmetic)
         report["state"] = "hold" if holds else "review"
         (stage / "review.json").write_text(json.dumps(report, indent=2, allow_nan=False))
         stage.rename(a.out)
     info = report.get("reference", report.get("final", {}))
     return dict(state=report["state"], holds=holds, review=notes, project=report.get("working_copy"),
                 packet=str(a.out.resolve()), report=str((a.out / "review.json").resolve()),
+                cosmetic_review=cosmetic, finish_memory=report.get("finish_memory"),
                 layer_steps=info.get("layer_steps"), finish=report.get("finish"), ironing_layers=info.get("ironing_layers"),
                 settings=info.get("settings"), bridge_layers=info.get("bridge_layers"),
                 rising_outer_wall_layers=info.get("rising_outer_wall_layers"),

@@ -53,7 +53,7 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("private customer", str(result))
                     return result.structuredContent or json.loads(result.content[0].text)
 
-                self.assertEqual(len((await tool("reference_kits"))["models"]), 30)
+                self.assertEqual(len((await tool("reference_kits"))["models"]), 39)
                 kit = await tool("reference_kits", kind="linework")
                 self.assertEqual(kit["files"], ["linework.stl"])
                 self.assertNotIn("report", kit)

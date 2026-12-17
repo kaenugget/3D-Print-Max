@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "pivot.stl",
+      "size_mm": [
+        44.0,
+        13.0,
+        10.0
+      ],
+      "shells": 2,
+      "sha256": "47139fbc407840642b25e7995eab887128037cb7cb23feef67525f5460c77f1f"
+    }
+  ],
+  "instructions": "Keep both shells together as supplied, flat, supports off. Check the C-shaped gap from layer one through both flares (0.65 mm radial at the waist). After cooling, gently swing the long leaf 15\u00b0 each way. Stop if fused. Check first-layer spread and the seam before increasing the gap.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "in-place-hinge",
+    "--out",
+    "examples/workshop/in-place-hinge"
+  ]
+}

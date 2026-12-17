@@ -75,6 +75,13 @@ class Guide(unittest.TestCase):
             ("easy support removal, hiding layer lines and thick enough lines", ["linework", "support", "contour"]),
             ("supports trapped in a recess", ["support-channel"]),
             ("visible vertical line on a vase", ["seam"]),
+            ("print-in-place hinge", ["in-place-hinge"]),
+            ("captive slider", ["captive-slider"]),
+            ("push-button release", ["button-release"]),
+            ("sliding lock", ["sliding-lock"]),
+            ("adjustable hinge", ["adjustable-hinge"]),
+            ("ratchet and spur gears", ["ratchet", "gears"]),
+            ("waterproof lid with O-ring", ["gasket", "leak-cup"]),
             ("elephant's foot", ["dimensions"]),
             ("a lid that clicks shut", ["snap"]),
             ("magenta logo", ["linework", "verified-colour"]),
@@ -115,6 +122,7 @@ class Guide(unittest.TestCase):
             "mug for drinks",
             "magnetic toy for kids",
             "compressed air tank",
+            "O-ring for a pressure vessel",
             "230V housing",
         ]:
             with self.subTest(job=job):

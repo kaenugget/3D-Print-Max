@@ -31,6 +31,43 @@ class Preparation(unittest.TestCase):
     def args(self, *more):
         return self.parser.parse_args(["prepare", str(self.source), "--out", str(self.folder/"out"), *more])
 
+    def test_review_precedes_slice_even_without_finish(self):
+        self.source = self.folder / "letter.stl"
+        self.source.write_bytes(b"mock model")
+        summary = dict(inverted_shells=0, manifold=True, degenerate_faces=0,
+                       uncertain_nesting=0, shells=1, overhang_area_mm2=0)
+        surface = dict(kits=["linework"], recommendations=["Check lettering"], up="+Z")
+        placement = dict(surface=surface, stability_risk=False, projected_overhang_mm2=0)
+        calls = []
+
+        def fake(script, cmd, *args, **kwargs):
+            calls.append(cmd)
+            if cmd == "check":
+                return json.dumps(dict(summary=summary))
+            self.assertEqual(script, prepare.CLI)
+            self.assertEqual(cmd, "layout")
+            self.assertIn("--surface", args)
+            return json.dumps(dict(plates=[dict(placements=[dict(orientation=placement)])]))
+
+        def run_trial(*args):
+            self.assertEqual(calls, ["check", "layout"])
+            self.assertEqual(args[-1], {"wall_generator": "classic"})
+            raise ValueError("Missing slicer")
+
+        choice = dict(settings=dict(wall_generator="classic"), supports=["off"], notes=[])
+        with (patch.object(prepare, "call", side_effect=fake),
+              patch.object(prepare.finish_memory, "lookup", return_value=choice),
+              patch.object(prepare, "recipe", side_effect=run_trial)):
+            result = prepare.run(self.args("--spool", "one", "--material", "pla"))
+        self.assertEqual(result["state"], "hold")
+        self.assertEqual(result["cosmetic_review"]["kits"], ["linework"])
+        self.assertEqual(self.source.read_bytes(), b"mock model")
+
+    def test_no_spool_settings_on_existing_project(self):
+        with self.assertRaisesRegex(ValueError, "Keep the project"):
+            prepare.run(self.args("--spool", "one"))
+        self.assertFalse((self.folder / "out").exists())
+
     def test_generic_share_keeps_rights_and_used_colour(self):
         original = self.source.read_bytes()
         check = dict(summary=dict(inverted_shells=0, manifold=True, degenerate_faces=0,

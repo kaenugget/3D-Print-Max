@@ -166,11 +166,14 @@ def directions(m, a):
     return sorted(results, key=lambda item: (not item["fits"], item["stability_risk"], item["score"]))
 
 
-def sample(m, sign, limit):
+def sample(m, sign, limit, horizontal_axis=None):
     # Area-weighted rays from triangle interiors. Retain precise witness locations.
     rng = np.random.default_rng(19)
-    n = min(len(m.faces), 2000)
-    ids = rng.choice(len(m.faces), size=n, replace=False, p=m.area_faces / m.area)
+    weights = m.area_faces
+    if horizontal_axis is not None:
+        weights = np.where(abs(m.face_normals[:, horizontal_axis]) < .05, weights, 0.)
+    n = min(int(np.count_nonzero(weights)), 2000)
+    ids = rng.choice(len(m.faces), size=n, replace=False, p=weights / weights.sum()) if n else []
     points = m.triangles_center[ids]
     axes = m.face_normals[ids] * sign
     distances = []

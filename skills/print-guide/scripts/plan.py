@@ -35,13 +35,13 @@ TESTS = {
         "Check flush depth and retention through repeated mating without cracks. Confirm on the final wall before use.",
     ),
     "snap": (
-        r"snaps?|snapfit|clicks? (?:shut|closed|into place)|latches|latch|clips?|flexure|living hinges?|friction bumps?|flex tabs?",
+        r"snaps?|snapfit|clicks? (?:shut|closed|into place)|latches|latch|clips?|flexure|living hinges?|friction bumps?|flex tabs?|push ?buttons?|button release|side release",
         "A short test changes the spring force",
         "Print one complete arm with its real root, stops, neighbouring wall, layer direction and mating catch. Check that the bump survives slicing.",
         "Cycle it after cooling. It engages and releases as intended without whitening, cracks or permanent set.",
     ),
     "motion": (
-        r"hinges?|print in place|gears?|slid(?:es?|ers?|ing)|bearings?|pivots?|articulated",
+        r"hinges?|print(?:ed)? in place|gears?|ratchets?|ratcheting|pawls?|captive carriage|sliding locks?|slid(?:es?|ers?|ing)|bearings?|pivots?|articulated",
         "First-layer spread or support fuses a joint",
         "Slice a single mating pair in final orientation. Inspect the floor gap, bridges, seams and support removal path.",
         "After cooling, the joint travels through its full range without binding or unacceptable play.",
@@ -71,7 +71,7 @@ TESTS = {
         "Inspect the real attachment and deflection over time. Use rated hardware and qualified review where failure can injure.",
     ),
     "water": (
-        r"leak(?:s|proof)?|water ?tight|waterproof|vases?|planters?|aquarium|reservoirs?|flower pots?",
+        r"o ?rings?|gaskets?|leak(?:s|ing|proof)?|water ?tight|water ?proof(?:ing)?|vases?|planters?|aquarium|reservoirs?|flower pots?",
         "Seepage at the wall or base",
         "Decide on drainage versus a liner. For an unpressurised decorative vessel inspect continuous walls and the floor seam, then test in a catch tray away from electronics.",
         "The outside and tray stay dry for the intended duration. Recheck each finished vessel.",
@@ -175,6 +175,51 @@ def classify(text):
 # Suggest the smallest relevant experiment before asking for technical vocabulary.
 # These prompts never override explicit dimensions, slice holds or safety screening.
 KIT_PROMPTS = (
+    (
+        "in-place-hinge",
+        r"print(?:ed)? in place (?:pivot|joint|hinge)s?|captive (?:pivot|hinge)s?|hinge (?:without|with no) (?:a )?pin|hinges? (?:printed )?in place",
+        "Keep the two shells aligned. Check both flares, bed spread and seam. Swing 15° each way after cooling.",
+    ),
+    (
+        "captive-slider",
+        r"captive (?:slide|slider|carriage)s?|print(?:ed)? in place (?:slide|slider|carriage)s?|sliders? (?:printed )?in place|sliding (?:carriage|track)s?",
+        "Keep the roof clear of supports and inspect the gap below it. Check travel in both directions.",
+    ),
+    (
+        "button-release",
+        r"push ?buttons?|press (?:a |the )?button|button (?:release|latch)|side release|push to (?:open|release)",
+        "Print the whole spring arm flat. Check access through the window and return after five presses.",
+    ),
+    (
+        "sliding-lock",
+        r"slid(?:e|ing) (?:bolt|lock|latch)s?|barrel bolts?|slid(?:e|es) (?:to )?lock",
+        "Align the two holes and test both full engagement and withdrawal.",
+    ),
+    (
+        "ratchet",
+        r"ratchets?|ratcheting|pawls?|one way (?:click|wheel|gear)s?",
+        "Turn by hand to compare ramp and stop. Inspect the flexible arm for permanent bend.",
+    ),
+    (
+        "gears",
+        r"(?:spur )?gears?|gearbox(?:es)?|cogwheels?",
+        "Try four turns of the small wheel. Look for three reverse turns of the other and check play.",
+    ),
+    (
+        "adjustable-hinge",
+        r"(?:adjustable|index(?:ed|ing)?|multi angle|locking) hinges?|hinge (?:that )?(?:locks|stops)|adjustable (?:arm|stand)s?",
+        "Try the pin at 0°, 30°, 60° and 90°. Remove it before rotating.",
+    ),
+    (
+        "gasket",
+        r"gaskets?|o ?rings?|face seals?|water ?(?:proof|tight) (?:lid|box|case)s?",
+        "Measure the groove and actual ring. Compare a few drops with and without the seal in a tray. No pressure or waterproof rating.",
+    ),
+    (
+        "leak-cup",
+        r"leak(?:s|ing|proof)?|water ?(?:proof(?:ing)?|tight)|planters?|flower pots?|seepage",
+        "Test a shallow fill on dry tissue away from electronics. Inspect the base and wall before changing the lid.",
+    ),
     (
         "linework",
         r"(?:thin|tiny|fine|small|missing|narrow|thicker|thick enough|raised|engraved) "
@@ -337,6 +382,8 @@ def suggested_kits(text):
         if not match(pattern, text):
             continue
         if kind == "support" and any(r["kind"] == "support-channel" for r in result):
+            continue
+        if kind == "hinge" and any(r["kind"] in ("in-place-hinge", "adjustable-hinge") for r in result):
             continue
         result.append(dict(kind=kind, trial=trial, command="printmax library " + kind))
     return result

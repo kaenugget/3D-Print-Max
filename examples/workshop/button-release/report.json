@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "file": "spring.stl",
+      "size_mm": [
+        37.0,
+        12.6,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "82bf7f9a8e2c5b852196301b8bee3858fa5b8b2cf817398571df30ce2b469c56"
+    },
+    {
+      "file": "receiver.stl",
+      "size_mm": [
+        34.0,
+        15.8,
+        6.1
+      ],
+      "shells": 1,
+      "sha256": "5a67fe68219238adbc30d7839b10a9702c47ee93515f64b762817a69e141ef4a"
+    }
+  ],
+  "instructions": "Print separately, flat. Slide the fork along the open tray with the ramp facing the window. The tooth should spring out when the handle reaches the tray. Press the tooth inward through the side window and slide back. Keep the fork flat. Check whitening and return after five cycles. This open teaching model does not prevent lifting.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "button-release",
+    "--out",
+    "examples/workshop/button-release"
+  ]
+}

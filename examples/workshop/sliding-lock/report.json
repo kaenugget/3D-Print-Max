@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "file": "bolt.stl",
+      "size_mm": [
+        42.0,
+        12.0,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "f5b2929fedfe8df491c048058cec4fbf2476be53d4c1f880a4687ff8c791ea64"
+    },
+    {
+      "file": "guide.stl",
+      "size_mm": [
+        11.0,
+        9.0,
+        16.0
+      ],
+      "shells": 1,
+      "sha256": "28cda77de55ddac92e55b01f8087077a6345a3093de6ef4ae7a6339914072d00"
+    },
+    {
+      "file": "keeper.stl",
+      "size_mm": [
+        11.0,
+        9.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "cf0e54a307804b33ea094ad8e41ea5c40cc605c5a57323bdd0cafd1da8bb0174"
+    }
+  ],
+  "instructions": "Print separately with the holes vertical. Lay both tunnels on matching faces, narrow one last. Leave 4 mm between them. Slide the flat 6 \u00d7 4 mm shaft through both, then withdraw 18 mm from the fully inserted position to release the keeper. Check corner drag and tab access.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "sliding-lock",
+    "--out",
+    "examples/workshop/sliding-lock"
+  ]
+}

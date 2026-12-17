@@ -19,10 +19,24 @@ class Samples(unittest.TestCase):
 
     def test_library(self):
         models = self.cli("library")["models"]
-        self.assertEqual(len(models), 30)
+        self.assertEqual(len(models), 39)
         for k in models:
             self.assertTrue(self.cli("library", k)["files"])
         self.assertIn("colour.3mf", self.cli("library", "verified-colour")["files"][-1])
+
+    def test_mechanism_slices(self):
+        samples = json.loads((workbench.EX / "mechanism-slices.json").read_text())["samples"]
+        self.assertEqual(len(samples), 9)
+        self.assertEqual(sum(len(s["trials"]) for s in samples.values()), 20)
+        for name in samples:
+            ref = self.cli("library", name)["reference_slices"]
+            self.assertEqual(ref["physical_test"], "pending")
+            self.assertEqual(set(ref["files"]), {t["file"] for t in ref["trials"]})
+            for trial in ref["trials"]:
+                self.assertGreater(min(trial["layers"],trial["grams"],trial["seconds"]), 0)
+                if name in ("in-place-hinge", "captive-slider"):
+                    self.assertEqual({p["deposition"] for p in trial["probes"]}, {True,False})
+                    self.assertEqual(trial["settings"]["enable_support"],"0")
 
     def test_detail_trials(self):
         samples = json.loads((workbench.EX / "detail-slices.json").read_text())["samples"]

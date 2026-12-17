@@ -10,6 +10,15 @@ EX = ROOT / "skills/print-guide/kits"
 if not EX.is_dir():
     EX = ROOT / "examples/workshop"
 MODELS = {
+    "in-place-hinge": "Captive pivot with two flared ends and a split moving leaf",
+    "captive-slider": "Sliding carriage with a bridged roof and end stops",
+    "button-release": "Side-release spring button and windowed catch",
+    "sliding-lock": "Sliding bolt with separate guide and keeper",
+    "ratchet": "Hand-driven ratchet wheel with removable pawl",
+    "gears": "18 and 24 tooth spur gears with a two-post jig",
+    "adjustable-hinge": "Indexed arm with four angles and two removable pins",
+    "gasket": "Open well and face seal for a 24 × 2 mm O-ring",
+    "leak-cup": "Open vessel to separate wall seepage from lid leaks",
     "linework": "Raised strokes and engraved gaps from 0.20 to 1.00 mm",
     "contour": "Shallow ramps and a rounded crown for layer lines",
     "seam": "Round sleeve for seam placement and scarf trials",
@@ -96,8 +105,12 @@ def run(a):
         "scope": "Millimetres. Inspect orientation and fit before use. Separate parts can overlap on import.",
     }
 
-    evidence = EX / "detail-slices.json"
-    if evidence.is_file():
+    if a.kind in ("in-place-hinge", "captive-slider"):
+        result["scope"] = "Millimetres. Keep both shells in one file and preserve their orientation. Check for filled gaps."
+    for name in ("detail-slices.json", "mechanism-slices.json"):
+        evidence = EX / name
+        if not evidence.is_file():
+            continue
         reference = json.loads(evidence.read_text())
         sample = reference.pop("samples").get(a.kind)
         if sample:

@@ -9,6 +9,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import finish_memory
 import printlog
 import profiles
 import settings
@@ -50,6 +51,7 @@ def configure(sub):
     verbs.add_parser("list")
     verbs.add_parser("show").add_argument("spool")
     p = verbs.add_parser("record")
+    p.add_argument("--remember", action="store_true", help="Reuse this passed cosmetic test in matching offline mesh trials")
     p.add_argument("--orientation", choices=("+X","-X","+Y","-Y","+Z","-Z"),help="Model axis facing up on this test")
     p.add_argument("spool")
     p.add_argument("test", choices=sorted(TESTS))
@@ -179,6 +181,11 @@ def record(a, entry, resolved):
                 or (resolved["selected"] and profiles.at(cfg.get("filament_settings_id"), tool) != resolved["selected"]["preset"])):
             raise ValueError("Slice filament does not match this passport")
         row.update(slice_sha256=doc["sha256"], slice_settings=cfg, targets=doc["targets"])
+    if a.remember:
+        if (not a.orientation or not a.slice or a.result!="pass" or resolved["holds"]
+                or not resolved["selected"] or resolved["reference"].get("unresolved")):
+            raise ValueError("Remember only a cooled pass with --orientation, --slice and a verified dry spool setup")
+        row["reuse"] = finish_memory.evidence(a.test, doc)
     entry["history"].append(row)
     return row
 

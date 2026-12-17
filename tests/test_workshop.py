@@ -50,6 +50,17 @@ class Geometry(unittest.TestCase):
         job = run("layout", model, "--out", self.out, "--surface", "--show-face=-Z")
         self.assertEqual(job["plates"][0]["placements"][0]["orientation"]["surface"]["up"], "-Z")
 
+    def test_cosmetic_detail(self):
+        line = run("surface", EX / "linework/linework.stl","--upright")["surface"]
+        self.assertIn("linework",line["kits"])
+        for feature in ("narrow_solids","narrow_gaps"):
+            witness=line["detail"][feature]["witnesses"][0]
+            self.assertAlmostEqual(witness["mm"],.2,places=4)
+            self.assertLess(abs(witness["xyz"][2]-witness["opposite_xyz"][2]),.001)
+        floor = run("surface",EX/"first-layer/first-layer.stl","--upright")["surface"]
+        self.assertNotIn("linework",floor["kits"])
+        self.assertIn("contour",run("surface",EX/"contour/contour.stl","--upright")["surface"]["kits"])
+
     def test_samples(self):
         for kind, count in (("hooks", 3), ("slide", 4), ("support", 1)):
             folder = self.d / kind
@@ -72,6 +83,7 @@ class Geometry(unittest.TestCase):
 
     def test_detail_models(self):
         samples = json.loads((EX / "detail-slices.json").read_text())["samples"]
+        samples.update(json.loads((EX / "mechanism-slices.json").read_text())["samples"])
         for kind, sample in samples.items():
             with self.subTest(kind=kind):
                 out = self.d / kind

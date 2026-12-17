@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "file": "seat.stl",
+      "size_mm": [
+        38.0,
+        38.0,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "6078ed5ccb6bcda50bae140e8a79c43e591763b7b5f9ca9402f02d0a2351bdcb"
+    },
+    {
+      "file": "well.stl",
+      "size_mm": [
+        38.0,
+        38.0,
+        10.0
+      ],
+      "shells": 1,
+      "sha256": "b8adc59f3f954d5044929a66b3e58faba5f996c273d3e3878e76c46fa48eaa12"
+    }
+  ],
+  "instructions": "Print flat and separate, groove up. Measure your soft 24 mm ID \u00d7 2 mm section O-ring and the cooled groove (2.70 wide \u00d7 1.50 deep). Seat the ring without twist. Centre the well, hold the flat faces together and add a few drops inside on a tray. Look for wet tissue outside. Try without the ring as a control. Unpressurised only. No waterproof rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "gasket",
+    "--out",
+    "examples/workshop/gasket"
+  ]
+}

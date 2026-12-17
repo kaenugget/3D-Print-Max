@@ -159,6 +159,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     ramps, ramp_z, rising = set(), None, 0
     first_tool = previous_tool = None
     heights = []
+    part_layers = set()
     layer_probes = []
     obj = None
     stats = dict(layers=None, seconds=None, grams=None)
@@ -284,6 +285,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 if "support" in feature.lower():
                     support_layers.add(count)
                 elif feature.lower() not in ("skirt", "brim", "skirt/brim"):
+                    part_layers.add(count)
                     if object_id is None:
                         unmapped = True
                     else:
@@ -336,10 +338,16 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 and "E" in dict(PARAM.findall(command))
             ):
                 errors.add("unsupported-motion-or-heating")
-    steps = [round(b - a, 5) for a, b in zip(heights, heights[1:])]
-    layer_evidence = None
-    if len(heights) == count and steps and all(math.isfinite(x) and x > 0 for x in steps):
-        layer_evidence = dict(min_mm=min(steps), max_mm=max(steps), variable_after_first=len(set(steps)) > 1)
+    def increments(values):
+        steps = [round(b - a, 5) for a, b in zip(values, values[1:])]
+        if len(heights) == count and steps and all(math.isfinite(x) and x > 0 for x in steps):
+            return dict(min_mm=min(steps), max_mm=max(steps), variable_after_first=len(set(steps)) > 1)
+        return None
+
+    # Support interfaces can have intermediate Z moves. Preserve the complete
+    # schedule and measure model-bearing layers separately for finish trials.
+    layer_evidence = increments(heights)
+    part_evidence = increments([z for i, z in enumerate(heights, 1) if i in part_layers])
     if len(heights) != count:
         errors.add("incomplete-layer-schedule")
     if not targets or not count or stats["layers"] != count:
@@ -351,6 +359,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
         **stats,
         sha256=digest.hexdigest(),
         layer_steps=layer_evidence,
+        object_layer_steps=part_evidence,
         layer_schedule=hashlib.sha256(str(heights).encode()).hexdigest() if heights else None,
         settings=config,
         overrides=obj,

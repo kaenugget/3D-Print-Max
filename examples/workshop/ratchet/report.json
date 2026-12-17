@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "file": "wheel.stl",
+      "size_mm": [
+        29.98173,
+        29.98173,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "b029742e51f4e077e28f07bd4bd9ef36853a609cb0bf3eefe6354b2bb6584c67"
+    },
+    {
+      "file": "pivot.stl",
+      "size_mm": [
+        32.0,
+        40.0,
+        8.0
+      ],
+      "shells": 1,
+      "sha256": "03451fb5523adedfc6dab52466bf8d90d4bba4f8d026f0c10d6013b651232efa"
+    },
+    {
+      "file": "pawl.stl",
+      "size_mm": [
+        11.2,
+        33.2,
+        4.0
+      ],
+      "shells": 1,
+      "sha256": "5f668c3fa82621fea4e1135ce5159e42ccbf33813b8417b9db13cc8ff94871ec"
+    }
+  ],
+  "instructions": "Print the three parts separately, flat. Place the wheel over the pin. Lower the grip onto both smaller pins with the tip in a valley. Turn gently by hand to compare the long ramp with the steep return. Lift the pawl to reset. No load or safety lock.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "ratchet",
+    "--out",
+    "examples/workshop/ratchet"
+  ]
+}

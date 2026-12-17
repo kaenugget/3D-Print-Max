@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "cup.stl",
+      "size_mm": [
+        32.0,
+        32.0,
+        18.0
+      ],
+      "shells": 1,
+      "sha256": "e73104b3075496943a9c5e5bdb497b09616a95fc6ac191e6224ce8f8ae7b890d"
+    }
+  ],
+  "instructions": "Print open end up. On dry tissue in a tray away from electronics, add 5 mm of room-temperature water. Check the seam and bottom after 5 and 30 minutes. Empty, dry and repeat with one setting changed. No pressure, drinking water or waterproof rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "leak-cup",
+    "--out",
+    "examples/workshop/leak-cup"
+  ]
+}

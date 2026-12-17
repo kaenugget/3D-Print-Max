@@ -27,6 +27,7 @@ Use one of these outcomes in your reply.
 ## Get a model ready
 
 - Save an editable copy. Record the faces, dimensions, colours, holes and interfaces to preserve. Reopen the saved result, compare the same views and verify the final slice. A change to one object must leave unrelated parts intact.
+- For a printed-in-place hinge or slider keep the aligned shells together. Look for brim, seams and supports filling the gap. Check the travel needed to release a bolt or press a latch. For a decorative container, test the wall and floor separately from the gasket. Use shallow water in a tray away from electronics. Never infer waterproofing or a load rating.
 - Inspect separate islands, thin strokes, open surfaces, trapped supports and the first unsupported layer. A shell inside a solid can be an intentional cavity. Inspect a section before proposing a repair.
 - Compare orientations for bed contact, visible seams, support removal and loading direction. For narrow rings inspect the actual first-layer tracks and separate brim paths around every copy. Change one setting, then compare the same view.
 - For a hinge, latch, pin or press-fit magnet, measure the mating part and print a small coupon with three sizes. Keep the orientation, wall thickness, spring length and root geometry. A press fit grips by interference. A snap lip flexes and catches. Check retention and cracks after repeated use. For a covered insert, inspect the pause layer, clear space and roof in Preview. A nominal hole diameter alone cannot establish fit.

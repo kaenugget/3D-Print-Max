@@ -1,8 +1,11 @@
 """Original cross-section trials, millimetres. No print profiles embedded."""
 
-from detail_samples import BUILDERS
+from detail_samples import BUILDERS as DETAILS
+from mechanism_samples import BUILDERS as MECHANISMS, IN_PLACE
 from core import box, add, check, cut, extrude, save, require
 
+
+BUILDERS = {**DETAILS, **MECHANISMS}
 
 def make(a, folder):
     parts = {}
@@ -39,7 +42,12 @@ def make(a, folder):
     files = []
     for name, m in parts.items():
         check(m)
-        require(m.body_count == 1, "Disconnected sample")
+        count = 2 if a.kind in IN_PLACE else 1
+        require(m.body_count == count, "Unexpected number of sample components")
+        if count > 1:
+            for shell in m.split(only_watertight=False):
+                check(shell)
         m.apply_translation(-m.bounds[0])
         files.append(save(folder, name, m))
+        require(files[-1]["shells"] == count, "Component count changed on reopen")
     return dict(files=files, instructions=note, physical_test="pending")

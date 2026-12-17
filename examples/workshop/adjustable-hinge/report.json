@@ -1,0 +1,52 @@
+{
+  "files": [
+    {
+      "file": "sector.stl",
+      "size_mm": [
+        52.0,
+        34.0,
+        3.0
+      ],
+      "shells": 1,
+      "sha256": "681409cd2c7cca3238fb546c8b2fa0de55377fcb79946595813a8d9ae91267be"
+    },
+    {
+      "file": "link.stl",
+      "size_mm": [
+        52.0,
+        34.0,
+        3.0
+      ],
+      "shells": 1,
+      "sha256": "8223029112fc1de1c86b585cc9af36707db8a03540f1959c1d0daf3f8753f244"
+    },
+    {
+      "file": "pivot.stl",
+      "size_mm": [
+        7.0,
+        7.0,
+        10.0
+      ],
+      "shells": 1,
+      "sha256": "b1a27fd3594df3c3527a96c2cb78f1bce5fbc318bf2c347d81830962581a246e"
+    },
+    {
+      "file": "index.stl",
+      "size_mm": [
+        7.0,
+        7.0,
+        10.0
+      ],
+      "shells": 1,
+      "sha256": "b1a27fd3594df3c3527a96c2cb78f1bce5fbc318bf2c347d81830962581a246e"
+    }
+  ],
+  "instructions": "Print four separate pieces. Stack links and insert a centre pin. Insert the second pin through the matching outer holes at 0\u00b0, 30\u00b0, 60\u00b0 or 90\u00b0. Remove it before turning. Check play at the tip with both pins in. Loose pins, no load rating.",
+  "physical_test": "pending",
+  "command": [
+    "sample",
+    "adjustable-hinge",
+    "--out",
+    "examples/workshop/adjustable-hinge"
+  ]
+}

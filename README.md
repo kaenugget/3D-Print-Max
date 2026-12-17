@@ -1,40 +1,46 @@
 # 3D Print Max
 
-**You can ask AI anything about 3D printing. The hard part is knowing what to ask.**
+**Give your AI assistant the 3D printing experience you wish you had on day one.**
 
-When you're new to 3D printing, everything can look right on screen. Hours later, you find out the hinge won't turn, the supports are trapped inside the part or the lettering is so thin you can see the colour underneath.
+You ask for a coaster with your friend's name on it. The preview looks great. Two hours later the thin strokes are missing, the white letters look grey and there's a ridge down the side.
 
-Your AI assistant can miss those details too.
+Would you have known to ask about line width, colour depth and seam placement? Your AI can miss all three, too.
 
-**3D Print Max brings practical 3D printing knowledge to your AI assistant.** Its eight skills include guides, 30 printable reference kits and tools to inspect your model and the file your slicer sends to the printer.
+**3D Print Max teaches your assistant to bring those things up before you print.** Tell it what you're making and which face needs to look good. It can inspect the model, suggest a small test, edit a copy and check the paths your slicer actually produced. You keep using your usual slicer.
 
-Tell it what you're making and how it should work. It can flag something you overlooked, explain why it matters and suggest a small test before you print the whole thing.
+[Install the eight skills](docs/INSTALL.md) · [Try it in a chat](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Browse 39 printable kits](MODELS.md)
 
-[Install the skills](docs/INSTALL.md) · [Chat guide](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Model library](MODELS.md)
+## “How do I make this print look better?”
 
-## The details that are easy to miss
+**“I just opened a new roll. What should I calibrate?”**
 
-| You say | What your assistant can bring up |
-| --- | --- |
-| “Add a latch I can open every day.” | Does the arm have room to bend? Try [three different catches](MODELS.md#try-the-latch-with-your-assistant) and see which still holds after repeated use. |
-| “Make this connector fit.” | Two parts can fit in their final position and still collide [on the way in](skills/print-fit/SKILL.md). |
-| “Add supports under this ledge.” | How will you get them out? [Turning the part](skills/print-edit/DESIGN_CHECKS.md#compare-six-ways-to-place-one-part) could make the supports easier to reach or remove the need for them. |
-| “Give it a grippy texture.” | [Fuzzy skin](skills/print-guide/FINISHING.md) can also roughen threads and sliding surfaces. Keep those areas smooth. |
-| “Print this logo in pink.” | Which spool will the printer use? [Count the layers of pink](docs/blossoms/README.md) at the thinnest stroke before changing the design. |
+Start with the right filament profile and a [first-layer square](examples/workshop/first-layer/first-layer.stl). Your assistant can walk you through [flow dynamics and flow rate](skills/print-guide/ONBOARDING.md), then help you read a small flat tile. Look for gaps between lines and ridges you can feel.
 
-## Try a small print first
+**“I want the supports to come off cleanly.”**
 
-A logo can lose a stroke before the printer even starts. On our A1 test, changing one slicer setting brought back the four thinnest lines. [Compare the actual paths](MODELS.md#will-the-letters-survive-slicing).
+First, try turning the part so it needs fewer supports. If it still needs them, check where you'll get a finger or tool in. Try the [small ledge](MODELS.md#support-release-experiment) before printing the whole model. On our A1 with PLA, try a 0.20 mm top gap first. If it sticks, compare 0.24 mm. If the underside sags, try less.
 
-Tell your assistant what you see. It can suggest a [test for easier support removal](MODELS.md#support-release-experiment), a [way to tell layer steps from a seam](MODELS.md#which-lines-can-you-see) or a [calibration check for a new roll](MODELS.md#where-should-i-start).
+**“Can we hide those layer lines?”**
+
+Steps across a dome, a vertical scar and ridges on a flat top need [different fixes](MODELS.md#which-lines-can-you-see). Compare 0.20 and 0.12 mm layers on the dome if your profile supports both. Move the seam to the back for the scar. Check flow before trying ironing on the flat top.
+
+**“Are the lines in my logo thick enough?”**
+
+Check that the slicer kept the thinnest stroke **and** left the hole in the “e” open. In [our A1 test](MODELS.md#will-the-letters-survive-slicing), switching the wall generator from Classic to Arachne restored strokes from 0.20 to 0.35 mm, but widened some lines. If the whole logo is there and still looks pale, check the spool assignment and [how many solid layers cover the backing](docs/blossoms/README.md).
+
+## Try it on your next print
+
+> I'm new to printing. Here's my model and the filament I have. The front needs to look good. What am I likely to miss? Show me the smallest test worth doing before I print the whole thing.
+
+With the local tools, your assistant can [review a model before slicing](skills/print-guide/FINISHING.md) and point out narrow details, visible slopes and areas that may need supports. After a cooled test, you can [save what worked for that roll](skills/print-guide/FINISHING.md#remember-a-finish) and reuse it in a matching project.
 
 ## Reference models for you and your AI
 
 You shouldn't have to know the term “snap fit” to ask for a lid that clicks shut.
 
-Browse the [model library](MODELS.md) by what you want the part to do. You'll find [snap latches](examples/workshop/snap), [hinges](examples/workshop/hinge), [sliding joints](examples/workshop/slide), [hooks](examples/workshop/hooks), [threads](examples/workshop/thread) and [magnet pockets](examples/workshop/fit). Open the files in your slicer, ask your assistant to explain how they work or adapt one to your project.
+Browse the [model library](MODELS.md) by what you want the part to do. Try a [push-button catch](examples/workshop/button-release), [print a hinge in one piece](MODELS.md#print-in-place), [mesh two gears](examples/workshop/gears) or [track down a leak](MODELS.md#where-is-the-water-getting-out). There are also [threads, magnet pockets and screw seats](MODELS.md#holes-and-fasteners). Open the files in your slicer, ask your assistant to explain how they work or adapt one to your project.
 
-The latch kit has **one flexible arm and three catches** with different amounts of space between the parts. Print them with your own filament to feel how much difference a tenth of a millimetre makes.
+The [snap latch kit](examples/workshop/snap) has **one flexible arm and three catches** with different amounts of space between the parts. Print them with your own filament to feel how much difference a tenth of a millimetre makes.
 
 **Shortening the arm makes it harder to bend.** Even if you're only printing a small test piece, keep the full arm and the wall it attaches to. Save the result in your [local notebook](skills/print-send/LEARNING.md) so your next project can start with what worked.
 
@@ -53,13 +59,11 @@ In a [small test with two local AI models](docs/BENCHMARK.md), both missed the w
 - **Plan a batch.** [Compare layouts, cost, time and filament per spool](skills/print-production/SKILL.md). If some pieces fail, [prepare a replacement plate](skills/print-recover/SKILL.md) for just the ones you need.
 - **Send and monitor.** On macOS, an assistant with computer access can send a job through Bambu Studio with your approval, [watch the printer camera or Tapo](skills/print-watch/SKILL.md), flag trouble and save a timelapse.
 
-## Try it with your own project
-
-> I'm new to 3D printing. Here's what I want to make and how I'll use it. What am I likely to overlook? Show me a similar part from the library, explain what could go wrong and help me test that first.
+## Get started
 
 **In a chat app**, [download the one-file guide](https://raw.githubusercontent.com/kaenugget/3D-Print-Max/main/skills/print-guide/CHAT.md) and attach it with a photo, sketch or slicer screenshot. You can [browse the reference parts](MODELS.md) yourself. The attachment gives advice only.
 
-**With Codex, Claude Code, Gemini CLI or another local assistant**, [download the current source ZIP with all 30 kits](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or later. On Windows, use `py -3` in place of `python3`.
+**With Codex, Claude Code, Gemini CLI or another local assistant**, [download the current source ZIP with all 39 kits](https://github.com/kaenugget/3D-Print-Max/archive/refs/heads/main.zip), unzip it and open a terminal in the folder containing `printmax`. Use Python 3.11 or later. On Windows, use `py -3` in place of `python3`.
 
 ```sh
 python3 printmax install auto --dry-run
