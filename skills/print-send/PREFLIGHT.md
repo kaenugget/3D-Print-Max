@@ -25,6 +25,8 @@ Files are local to `PRINTMAX_HOME`, then `PRINTPROOF_HOME`, then `~/.3d-print-ma
 
 ## Before presenting a send summary
 
+Every preflight checks [local support and bridge paths](SUPPORTS.md) in the selected Studio export. Show the support section of the HTML review, including unresolved or unavailable evidence, even if the owner has already seen a top view. Follow each affected opening through its first layers in Preview. On a hold, show the problem and investigate before asking for approval. A support lock checks settings separately. It cannot clear a path failure.
+
 Preserve any existing project. In Studio, export the exact plate being considered to a fresh sliced 3MF. Prefer a sliced archive so object overrides can be compared. Use the corresponding project copy and the same plate number. Never pass a CLI slice off as GUI evidence.
 
 ```sh

@@ -65,6 +65,9 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
                 info = await tool("inspect_slice", file_id="slice-1")
                 self.assertEqual(info["file_sha256"], files["files"][0]["sha256"])
                 self.assertEqual(info["layers"], 3)
+                self.assertEqual(info["support_check"]["layers_checked"], 3)
+                self.assertEqual(info["support_check"]["gcode_sha256"], info["gcode_sha256"])
+                self.assertNotIn("view_png", str(info))
                 depth = await tool(
                     "check_colour_depth",
                     file_id="slice-1",

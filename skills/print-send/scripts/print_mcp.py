@@ -91,14 +91,16 @@ def server(paths, check):
 
     @app.tool(annotations=hints)
     def inspect_slice(file_id: str, plate: int = 1) -> dict:
-        """Summarize a sliced Bambu plate. Any errors mean the evidence is incomplete."""
+        """Summarize a Bambu plate and locate floating starts and unsupported spans. Check support holds."""
 
         def read(path):
-            doc = slices.inspect(path, plate)
+            import support_review
+            doc = slices.inspect(path, plate, foundations=True)
             result = {
                 k: doc[k] for k in ("layers", "seconds", "grams", "layer_steps", "errors", "targets")
             }
             result["planned_pause_count"] = len(doc["pause_commands"])
+            result["support_check"] = support_review.summary(doc["foundations"])
             result["gcode_sha256"] = doc["sha256"]
             return result
 

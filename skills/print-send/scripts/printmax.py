@@ -22,6 +22,7 @@ import profiles
 import settings as slicer_settings
 import hardware
 import slices
+import support_review
 import lessons
 import studio_files
 import workbench
@@ -66,7 +67,7 @@ def machine(a):
     return hardware.machine_name(a.model, a.nozzle)
 
 
-def headless(project, plate):
+def headless(project, plate, *, foundations=False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "print-edit/scripts"))
     import printedit
 
@@ -75,7 +76,7 @@ def headless(project, plate):
         if not ok:
             raise ValueError("Studio CLI slice failed")
         result = Path(out) / "sliced.gcode.3mf"
-        return slices.inspect(result if result.exists() else Path(out) / f"plate_{plate}.gcode", plate)
+        return slices.inspect(result if result.exists() else Path(out) / f"plate_{plate}.gcode", plate, foundations=foundations)
     finally:
         if out:
             shutil.rmtree(out)
@@ -144,7 +145,7 @@ def preflight(a, catalog):
     gui_sha = checksum(a.gui)
     points = artwork_points(a.artwork)
     spec = json.loads(a.fit_spec.read_text()) if a.fit_spec else None
-    gui = slices.inspect(a.gui, a.plate, spec, coverage=points)
+    gui = slices.inspect(a.gui, a.plate, spec, coverage=points, foundations=True)
     settings = gui["settings"]
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
@@ -153,6 +154,12 @@ def preflight(a, catalog):
     report["gui_sha"] = gui_sha
     report["audit"] = audit
     issues = list(gui["errors"])
+    issues.extend(gui["foundations"]["holds"])
+    report["support_checks"] = [support_review.entry("Studio export", gui)]
+    if (machine(a).startswith("Bambu Lab ") and audit["status"] == "match"
+            and gui["settings"].get("printer_settings_id") == [machine(a)]):
+        report["support_checks"].extend(support_review.trials(
+            a.project, a.plate, gui, catalog, headless, checksum))
     if not machine(a).startswith("Bambu Lab "):
         issues.append("unsupported-device-workflow")
     if spec and spec.get("simplified"):
@@ -334,6 +341,8 @@ def update(a, report=None):
                 )
             job.update(
                 approval=None, items={}, nozzle=a.nozzle,
+                support_digest=profiles.fingerprint(gui["foundations"]),
+                support_checks=report["support_checks"],
                 pause_layers=sorted(a.planned_pause),
                 gui_sha=report["gui_sha"],
                 metrics={k: metrics(report[k]) for k in ("cli", "gui")},
@@ -379,11 +388,12 @@ def update(a, report=None):
                     raise ValueError("Repeat current preflight and review before reserving")
                 if not a.go or job["clear_until"] <= time.time() or not a.idle:
                     raise ValueError("Requires a current plate check, idle printer and explicit go")
-                if (
-                    checksum(a.gui) != job["gui_sha"]
-                    or slices.inspect(a.gui, job["plate"])["sha256"] != job["sha"]
-                ):
+                if checksum(a.gui) != job["gui_sha"]:
                     raise ValueError("Slice changed. Repeat preflight and plate check.")
+                inspected = slices.inspect(a.gui, job["plate"], foundations=True)
+                support_review.verify(inspected["foundations"], job, require_clear=True)
+                if checksum(a.gui) != job["gui_sha"]:
+                    raise ValueError("Export changed during support verification.")
                 if checksum(job["project"]) != job["project_sha"]:
                     raise ValueError("Project changed. Repeat preflight.")
                 current = profiles.Catalog()
@@ -393,6 +403,10 @@ def update(a, report=None):
                     selected = current.choose(*m["key"], confirm=m["preset"])["selected"]
                     if not selected or selected["digest"] != m["digest"]:
                         raise ValueError("Installed preset changed. Repeat preflight.")
+                # A large all-layer scan may outlive the approval or the bed observation.
+                if job["clear_until"] <= time.time():
+                    raise ValueError("Plate check expired during verification. Recheck the bed.")
+                approval.verify(a, job, history, checksum)
                 job.update(
                     state="reserved",
                     updates=job["approval"]["watch"] if job["approval"]["watch"]!="off" else None,
@@ -497,6 +511,7 @@ def parser():
     owner.configure(sub)
     advisor.configure(sub)
     correction.configure(sub)
+    support_review.configure(sub)
 
     def context(p):
         for name in ("printer", "model", "nozzle"):
@@ -683,6 +698,9 @@ def main():
     elif a.cmd == "correct":
         result = correction.run(a, profiles.Catalog(), headless, checksum)
         ok = not result["holds"]
+    elif a.cmd == "support-check":
+        result = support_review.run(a, headless, checksum)
+        ok = not result["holds"]
     elif a.cmd == "owner":
         result = owner.run(a)
     elif a.cmd in operations.COMMANDS:
@@ -730,11 +748,14 @@ def main():
     elif a.cmd == "preflight":
         result = preflight(a, profiles.Catalog())
         result["job"] = update(a, result)
+        result["support_checks"] = support_review.compact(result["support_checks"])
+        result["gui"]["foundations"] = result["support_checks"][0]["check"]
         ok = not result["issues"]
         if a.brief:
             result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
+                          support_checks=support_review.brief(result["support_checks"]),
                           regions=result["regions"], bed_targets=result["gui"]["bed_targets"],
                           targets=result["gui"]["targets"], constraints=result["constraints"],
                           batch=result["batch"], test_plan=result["test_plan"],

@@ -5,6 +5,8 @@ description: Inspect or repair meshes, generate coupons and mating features, tra
 
 # print-edit
 
+For any opening, raised detail or newly appearing feature, locate its first extrusion in the sliced plate. Run the [layer support check](../print-send/SUPPORTS.md) on the export. Compare the flagged XY and height in Preview before and after a fix. Include the centre of each curved cutout, even if the legs or another copy have supports. If held, check orientation, local support painting and removal access on a copy. Re-slice and hand the actual export back to full preflight.
+
 Use [the actual printer and nozzle](../print-guide/PRINTERS.md) for dimensions, orientation, layout, narrow strokes and slicing. Carry the existing 3MF setup through review. Resolve mismatches with the owner before changing it.
 
 For an existing project, use `printmax memory --hardware LABEL` to recover the owner's measured dimensions or `printmax memory --case NAME` for prior results. Verify a matching setup before reusing either.

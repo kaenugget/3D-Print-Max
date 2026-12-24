@@ -20,6 +20,10 @@ Start with the right filament profile and a [first-layer square](examples/worksh
 
 First, try turning the part so it needs fewer supports. If it still needs them, check where you'll get a finger or tool in. Try the [small ledge](MODELS.md#support-release-experiment) before printing the whole model. On our A1 with PLA, try a 0.20 mm top gap first. If it sticks, compare 0.24 mm. If the underside sags, try less.
 
+**“Supports were on. Why did the smile on my vase collapse?”**
+
+Our old check counted 108 layers of support and missed a failed smile. When we reconstructed the slice, the supports stopped at the legs. The middle of the smile started in thin air. Print Max now [checks the paths under each new piece](skills/print-send/SUPPORTS.md), shows the affected layer up close and can try support settings on disposable copies.
+
 **“Can we hide those layer lines?”**
 
 Steps across a dome, a vertical scar and ridges on a flat top need [different fixes](MODELS.md#which-lines-can-you-see). Compare 0.20 and 0.12 mm layers on the dome if your profile supports both. Move the seam to the back for the scar. Check flow before trying ironing on the flat top.

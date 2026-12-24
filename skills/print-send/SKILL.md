@@ -5,6 +5,10 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+**Required for every print, including repeats and retries.** Run `printmax preflight` on the final Studio export, show the owner the `preview` receipt and [local support evidence](SUPPORTS.md), obtain a fresh go, then run `reserve` successfully immediately before Send. If any step is unavailable, inconclusive or held, stop. Never substitute an ad hoc script, support setting, total support count, picture of the whole plate, or earlier approval. Do not direct the owner to send a held plate manually.
+
+Inspect both sides of openings, letters, arches, faces, inserts and horizontal cutouts. Find the first layer above the gap in every copy. A smile can start in midair before either corner closes. Verify backing directly beneath the first piece or both ends of a straight bridge. Show the problem location even on a hold. Check release access and finish before proposing support on the model. A trial can inform a new copy but cannot authorize the original slice.
+
 Check the [printer model and installed nozzle](../print-guide/PRINTERS.md) against the actual device and the final slice. Offline profiles also cover other brands. Keep send and device controls restricted to supported Bambu Studio workflows.
 
 When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.

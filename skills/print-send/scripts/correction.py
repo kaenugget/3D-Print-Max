@@ -25,15 +25,21 @@ def configure(sub):
     p.add_argument("--support-report", type=Path)
 
 
-def patch(source, target, requested):
+def patch(source, target, requested, *, support_trial=False):
     with zipfile.ZipFile(source) as src:
         if len(set(src.namelist())) != len(src.namelist()):
             raise ValueError("Ambiguous archive entries")
         cfg = json.loads(src.read(CONFIG))
         overrides = slices.overrides(src)
-        if overrides is None or any(k in requested and requested[k] != v for _, _, k, v in overrides):
+        if support_trial and not requested.keys() <= {"support_on_build_plate_only", "enable_support", "support_threshold_angle", "support_type", "support_style"}:
+            raise ValueError("Only support settings may change in a trial")
+        if overrides is None or (not support_trial and any(k in requested and requested[k] != v for _, _, k, v in overrides)):
             raise ValueError("Review missing or conflicting object settings in Studio")
         changes = {k: dict(before=cfg.get(k), after=v) for k, v in requested.items() if cfg.get(k) != v}
+        if support_trial:
+            for oid, part, key, value in overrides:
+                if key in requested and value != requested[key]:
+                    changes[f"object/{oid}/{part}/{key}"] = dict(before=value, after=requested[key])
         if not changes:
             raise ValueError("Requested settings already saved. Inspect overrides and the GUI slice.")
         cfg.update(requested)
@@ -48,6 +54,13 @@ def patch(source, target, requested):
                 if name == CONFIG:
                     data = json.dumps(cfg, allow_nan=False).encode()
                 elif name == "Metadata/model_settings.config":
+                    if support_trial:
+                        root = ET.fromstring(data)
+                        for element in root.findall("./object//metadata"):
+                            key = element.get("key")
+                            if key in requested:
+                                element.set("value", requested[key])
+                        data = ET.tostring(root)
                     data = re.sub(rb'<metadata\s+key="gcode_file"[^>]*/>', b"", data)
                     if b"gcode_file" in data:
                         raise ValueError("Unsupported G-code binding")

@@ -14,6 +14,7 @@ import plate_image
 import printlog
 import profiles
 import slices
+import support_review
 
 
 def configure(sub):
@@ -101,6 +102,8 @@ def options(a):
 def create(a, job, history, checksum):
     if job["state"] not in ("ready", "hold") or not job.get("brief"):
         raise ValueError("Run a fresh preflight before generating an approval")
+    reviews = job.get("support_checks")
+    support_review.verify(reviews and reviews[0].get("check"), job)
     if (
         job["gui_sha"] != checksum(a.gui)
         or job["project_sha"] != checksum(job["project"])
@@ -145,7 +148,7 @@ def create(a, job, history, checksum):
         if price is not None and grams is not None
         else None
     )
-    holds = list(job["issues"]) + gui["errors"]
+    holds = list(job["issues"]) + gui["errors"] + reviews[0]["check"]["holds"]
     if not image.drawn:
         holds.append("no-plate-paths")
     initial = gui["bed_targets"][0]
@@ -203,6 +206,7 @@ def create(a, job, history, checksum):
         "decisions": decisions,
         "evidence": info,
         "projection": image.evidence(),
+        "support_checks": support_review.compact(reviews),
         "constraints": job["constraints"],
         "self_review": job["self_review"],
         "sample": job["sample"],
@@ -218,7 +222,7 @@ def create(a, job, history, checksum):
     png = image.png()
     for name, payload in (
         ("plate.png", png),
-        ("review.html", render(card, png).encode()),
+        ("review.html", render(card, png, reviews).encode()),
         ("review.json", json.dumps(card, indent=2, allow_nan=False).encode()),
     ):
         (folder / name).write_bytes(payload)
@@ -227,6 +231,7 @@ def create(a, job, history, checksum):
     job.update(
         approval={
             "key": key,
+            "support_digest": job["support_digest"],
             "filament_grams": gui.get("filament_grams"),
             "options": options(a),
             "files": hashes,
@@ -262,7 +267,7 @@ def create(a, job, history, checksum):
                     "unverified",
                 )
             }
-            | {"regions": info["regions"]}
+            | {"regions": info["regions"], "support_checks": support_review.brief(card["support_checks"])}
         )
         if a.brief
         else card,
@@ -276,6 +281,8 @@ def verify(a, job, history, checksum):
     receipt = job.get("approval")
     if (
         not receipt
+        or not job.get("support_digest")
+        or receipt.get("support_digest") != job["support_digest"]
         or not a.approval
         or a.approval != receipt["key"]
         or receipt["options"] != options(a)
@@ -289,7 +296,7 @@ def verify(a, job, history, checksum):
         )
 
 
-def render(card, png):
+def render(card, png, reviews):
     def esc(value):
         return html.escape(str(value))
 
@@ -450,6 +457,7 @@ def render(card, png):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>Print review · {esc(card["job"])}</title>
 <style>
+{support_review.CSS}
 body{{margin:0 auto;max-width:820px;padding:14px;color:#193538;background:#fbfcfb;font:14px/1.46 system-ui;overflow-wrap:anywhere}}
 h1{{font-size:24px;margin:8px 0 0;letter-spacing:-.7px}}h2{{font-size:15px;margin:12px 0 3px}}
 small,figcaption{{font-size:12px;color:#486367}}figure{{margin:0}}.map{{overflow:hidden;border-radius:12px;position:relative;background:#dfe5ea}}
@@ -471,6 +479,7 @@ strong{{display:inline-block;font-size:12px;line-height:1.7;padding:0 7px;margin
 <h2>Changes from the preset</h2><ul>{changes}</ul>
 <h2>AI choices and reasons</h2><ul>{rows(decisions) or "<li>No AI choices recorded.</li>"}</ul>
 <h2>At the printer</h2><ul>{rows([("Levelling", opts["leveling"] + " · flow calibration " + opts["flow_cal"]), ("Pause layers", card["pause_layers"] or "None"), ("Watch", card["monitoring"])])}</ul></div></section>
+{support_review.section(reviews)}
 <h2>Filament routes · nozzle targets</h2><ul class="spools">{"".join(colours)}</ul>
 <h2>Colour checks</h2><ul>{"".join(regions) or "<li>No artwork measurements supplied.</li>"}</ul>
 <p><small>Nominal paths only. Verify opacity on a cooled sample. No print is sent from this file.</small></p>

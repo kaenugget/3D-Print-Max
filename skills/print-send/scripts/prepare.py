@@ -16,6 +16,7 @@ import finishing
 import profiles
 import settings
 import slices
+from support_review import summary as support_summary
 
 CLI = Path(__file__).with_name("printmax.py")
 ROOT = Path(__file__).resolve().parents[3]
@@ -162,7 +163,8 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
                             plate.remove(e)
                     payload = ET.tostring(xml)
                 dest.writestr(n, payload)
-        info = slices.inspect(export, 1, budget=True)
+        info = slices.inspect(export, 1, budget=True, foundations=True)
+        info["foundations"] = support_summary(info["foundations"])
         requested = dict(printer_settings_id=names["machine"], filament_settings_id=names["filament"],
                          wall_generator=wall, enable_support="0" if support == "off" else "1",
                          nozzle_diameter=f"{a.nozzle:g}", print_settings_id=names["process"],
@@ -187,7 +189,11 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
                             "--slice", "0", "--outputdir", check, project.resolve()], cwd=check,
                            env=dict(os.environ, HOME=other, CFFIXED_USER_HOME=other),
                            capture_output=True, timeout=120, check=True)
-            fresh = slices.inspect(check / "plate_1.gcode")
+            fresh = slices.inspect(check / "plate_1.gcode", foundations=True)
+            fresh["foundations"] = support_summary(fresh["foundations"])
+            if fresh["foundations"]["holds"] or info["foundations"]["holds"]:
+                raise ValueError("Check local backing in Studio: " + ", ".join(sorted(set(
+                    fresh["foundations"]["holds"] + info["foundations"]["holds"]))))
             if finish and finishing.check(finish, cfg, fresh, info["overrides"]):
                 raise ValueError("Finish evidence changed on Studio reopen")
             delta = slices.compare(info, fresh)
@@ -316,7 +322,9 @@ def run(a):
                 holds.append("Studio export required to verify actual settings, tools and bridges")
             else:
                 original_final = digest(a.final)
-                info = slices.inspect(a.final, a.plate)
+                info = slices.inspect(a.final, a.plate, foundations=True)
+                info["foundations"] = support_summary(info["foundations"])
+                holds.extend(info["foundations"]["holds"])
                 if digest(a.final) != original_final:
                     raise ValueError("Studio export changed during verification")
                 report["final"] = info

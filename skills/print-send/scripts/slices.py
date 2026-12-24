@@ -133,7 +133,10 @@ def segments(prev, end, op, args, width):
     return list(zip(points,points[1:]+[end]))
 
 
-def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=None):
+def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=None, foundations=False):
+    if foundations:
+        from foundations import Audit
+        audit = Audit()
     probes = (spec or {}).get("probes", [])
     for p in probes:
         if (
@@ -167,6 +170,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     with ExitStack() as stack:
         if zipfile.is_zipfile(path):
             archive = stack.enter_context(zipfile.ZipFile(path))
+            if foundations and archive.namelist().count(f"Metadata/plate_{plate}.gcode") != 1:
+                raise ValueError("Missing or ambiguous sliced plate")
             obj = overrides(archive)
             f = stack.enter_context(archive.open(f"Metadata/plate_{plate}.gcode"))
         else:
@@ -177,6 +182,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
             if line.startswith(";"):
                 text = line[1:].strip()
                 if text == "CHANGE_LAYER":
+                    if foundations:
+                        audit.layer(count + 1, config)
                     count += 1
                     object_id = None
                     ramp_z, rising = None, 0
@@ -189,6 +196,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     feature = text.split(":", 1)[1].strip()
                 elif text.startswith("Z_HEIGHT:"):
                     z = float(text.split(":")[1])
+                    if foundations:
+                        audit.height(z)
                     heights.append(z)
                     if drawing is not None:
                         drawing.layer(z)
@@ -239,6 +248,17 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
             if not command:
                 continue
             op = command.split()[0]
+            if foundations:
+                if op in ("G18", "G19", "G20", "G90.1", "G5", "G5.1") or (
+                    count and op.startswith("G") and op not in ("G0","G1","G2","G3","G92")
+                    and re.search(r"E[-+.\d]", command)
+                ):
+                    audit.unknown("unsupported-motion")
+                if count and op in ("G0","G1","G2","G3"):
+                    if "E" not in command and ("X" in command or "Y" in command):
+                        audit.travel()
+                    if any(command.count(axis)>1 for axis in "XYEIJ") or ("E" in command and not re.search(r"E[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:\s|$)",command)):
+                        audit.unknown("ambiguous-move")
             if op.startswith("N") and op[1:].isdigit():
                 errors.add("line-numbered-code")
             if count and (op in ("M0", "M1", "M600") or
@@ -294,6 +314,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 delta = args["E"] if relative_e else args["E"] - e
                 e += delta
                 if delta <= 0 or not ("X" in args or "Y" in args or op in ("G2", "G3")):
+                    if foundations and count and ("X" in args or "Y" in args or op in ("G2", "G3")):
+                        audit.travel()
                     continue
                 if budget and count and relative_e is not None:
                     by_feature = extrusion.setdefault(str(tool),{})
@@ -336,8 +358,10 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     errors.add("unknown-deposition-state")
                 else:
                     active[int(count > 1)].add(target)
-                if probes or coverage or drawing is not None:
+                if foundations or probes or coverage or drawing is not None:
                     chords = segments(prev, (x, y), op, args, width)
+                    if foundations:
+                        audit.move(feature, chords, width, object_id)
                     if drawing is not None:
                         drawing.move(feature, tool, chords, width, z)
                     for p in [*probes, *layer_probes]:
@@ -376,6 +400,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     if probes and errors:
         for p in probes:
             p["unknown"] = True
+    if foundations:
+        stats["foundations"] = audit.finish(config, digest.hexdigest(), errors)
     return dict(
         **stats,
         sha256=digest.hexdigest(),

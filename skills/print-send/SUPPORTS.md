@@ -1,0 +1,37 @@
+# Will the first line have anything under it?
+
+An opening shaped like a smile closes in the middle first. That little piece can appear several layers before it joins the sides. A bridge needs something at both ends. A tree under a nearby foot cannot catch the middle of the smile.
+
+## Check a plate
+
+Export the final sliced plate from Bambu Studio. Select its actual plate number in a sliced 3MF. Use a new private output folder each time.
+
+```sh
+printmax support-check studio.gcode.3mf --plate 1 --out opening-review
+printmax support-check studio.gcode.3mf --plate 1 --project working-copy.3mf --out support-trials
+printmax support-check studio.gcode.3mf --compare revised.gcode.3mf --out compare-openings
+```
+
+Open `review.html` and show the local views. `checks.json` contains the selected plate, G-code hashes, checks, measured examples and trial settings. Exit 2 means a hold on the selected slice. Exit 1 means the command could not complete. The comparison has its own status. Neither an offline check nor a trial authorizes a send.
+
+1. Find the reported layer in Studio Preview. Use the Z value as well as the layer number. Separate support layers can shift numbering.
+2. Look at the centre of the crop from above. Orange marks material over air. Dark blue marks overlap with the previous model layer. Green marks overlap with nearby support. A little orange around an edge can be normal. Step down through the actual paths, then up to the next two layers. Check every copy and the reverse side.
+3. For an isolated start, verify that support reaches that spot. For a bridge, follow the line all the way to both anchors. Look for a change of direction, a missing end or a long stretch that could sag. Check the exact span on a small section with the same orientation, filament, cooling and speed when uncertain.
+4. Prefer a different orientation or a self-supporting shape where practical. For a cutout, compare local support painting with support allowed to start on the model. Check that a tool can reach the support and that removal won't damage the face or trap material inside. Keep intentionally clear moving gaps clear.
+5. Apply the chosen correction on a copy, re-slice it in Studio and run [full preflight and visual approval](PREFLIGHT.md#before-presenting-a-send-summary) on that new export. The old hold remains on the old slice.
+
+## How the comparison works
+
+On a measured support hold, preflight automatically tries up to two different configurations in disposable project copies when the matching project passes the factory script audit and Studio is available. The first allows model contact. The next uses snug automatic supports at 50°. A tree trial is available if a recipe was already set. These are diagnostic settings, not material recommendations. The trial changes only support settings, including matching object overrides, removes stale slice data, then verifies the effective settings and hardware in a fresh CLI slice. If all supports were disabled it can enable them in the trial. On mixed plates it preserves explicit enable and disable choices. No trial overwrites the project or supplies the job for Send.
+
+Compare matching starts by physical XY and Z, not by layer number. A missing match can mean a feature moved or disappeared. Inspect it in Studio. If an audit, schedule or recipe cannot be verified, inspect a new export separately with `--compare`. Check the selected slice's holds even if a trial improves it.
+
+## What the check measures
+
+- It reads labelled Bambu Studio G-code and slices stored in 3MF. It follows extruding G0/G1 paths and tessellated XY G2/G3 arcs, using the nominal line width. It excludes purge, prime tower, custom code, skirts and brims. It separates support from model paths at intervening heights.
+- The grid pitch is at most 0.10 mm, finer for small nozzles. Every model layer is split into connected areas. A new area with no overlap with the previous model layer needs local support within the declared top gap. The percentage measures projected overlap, not strength. Zero is a floating island. Below 15% triggers additional review. More overlap alone does not prove adequate support.
+- The checker also looks for disconnected support starts. It searches recent layers within one nozzle diameter for earlier support or within that distance plus the bottom gap for the model. The model check uses the previous model Z as its underside. Independent support heights are handled separately. The maximum supported top and bottom gap setting for this analysis is 0.5 mm.
+- It follows walls, bottom surfaces, gap fill and labelled bridges along their extrusion direction. Unbacked runs on bridges are screened from the larger of 0.2 mm or 0.6 line widths, and other runs from the larger of 0.6 mm or two widths. The check looks for both ends and flags bends when path length exceeds the chord by more than the larger of 0.25 mm or 4% of path length. Spans over 10 mm require review. These thresholds are software review rules, not guaranteed printable limits.
+- Counts cover the scan. Each group displays up to four example locations. Crops show nominal XY coverage and can clip long features. Inspect the full paths in Studio. Missing evidence, unsupported motion, invalid layer order or exceeded scan bounds means hold. Sequential, spiral and unusual variable-height jobs may need a different slice. Sub-grid details, deposition order within a layer, weak contact, sparse backing, physical sag, cooling, adhesion, removal and nozzle clearance still need judgment. False positives and missed defects are possible.
+
+The send workflow binds the approved report to the exact project and exported plate. Reservation recomputes the support check and refuses missing, changed or held evidence. This protects the Print Max workflow. It cannot disable the Send button in Studio or control another assistant that ignores the skill.
