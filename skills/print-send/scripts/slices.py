@@ -147,6 +147,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     digest = hashlib.sha256()
     config, targets, errors = {}, {}, set()
     count = 0
+    bed_target, bed_targets, area = None, [set(), set()], None
     feature = ""
     x = y = width = target = z = None
     absolute, relative_e, e, tool = True, None, 0, 0
@@ -212,8 +213,9 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                             errors.add("invalid-weight")
                         stats["filament_grams"] = weights
                     stats["grams"] = round(sum(weights), 4)
-                elif "total estimated time:" in text:
-                    duration = text.split("total estimated time:")[1].split(";")[0]
+                elif "total estimated time:" in text or text.startswith("estimated printing time (normal mode) = "):
+                    duration = (text.split("total estimated time:")[1].split(";")[0]
+                                if "total estimated time:" in text else text.split(" = ",1)[1])
                     if budget and (
                         stats["seconds"] is not None or not re.fullmatch(r"\s*(?:\d+\s*[dhms]\s*)+", duration)
                     ):
@@ -227,6 +229,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     )
                 elif " = " in text:
                     key, val = text.split(" = ", 1)
+                    if key == "printable_area":
+                        area = val
                     if key in SETTINGS:
                         sep = "," if key.startswith("nozzle_temperature") and ";" not in val else ";"
                         config[key] = next(csv.reader([val], delimiter=sep, skipinitialspace=True))
@@ -242,11 +246,26 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 pauses.append(dict(layer=count, command=op))
             if op == "G28":
                 x = y = None
+            if op in ("M140","M190"):
+                fields = dict(PARAM.findall(command))
+                bed_target = float(fields.get("S", fields.get("R","0")))
+                if not math.isfinite(bed_target):
+                    raise ValueError("Invalid bed target")
             if op in ("M104", "M109"):
                 fields = dict(PARAM.findall(command))
+                previous_target = target
                 target = float(fields.get("S", fields.get("R", "0")))
                 if "T" in fields:
-                    errors.add("explicit-heater-selection")
+                    # H2S startup clears the sole heater. Tower reheats can repeat
+                    # the already active target. Keep other explicit heaters unassessed.
+                    diameters = config.get("nozzle_diameter", [])
+                    single_h2s = (len(diameters) == 1 and diameters[0] in ("0.2","0.4","0.6","0.8") and
+                                  config.get("printer_settings_id") == [f"Bambu Lab H2S {diameters[0]} nozzle"])
+                    startup_off = count == 0 and command == "M104 S0 T0"
+                    repeat = (count > 0 and feature == "Prime tower" and target == previous_target and target > 0
+                              and command == f"M104 T0 S{target:g} N0")
+                    if not (single_h2s and (startup_off or repeat)):
+                        errors.add("explicit-heater-selection")
             elif re.fullmatch(r"T\d+", op):
                 if int(op[1:]) < 255:
                     tool = int(op[1:])
@@ -310,6 +329,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 if first_tool is None:
                     first_tool = dict(layer=count, tool=tool)
                 previous_tool = tool
+                if bed_target is not None:
+                    bed_targets[int(count > 1)].add(bed_target)
                 active = targets.setdefault(str(tool), [set(), set()])
                 if not feature or relative_e is None or target is None or target <= 0:
                     errors.add("unknown-deposition-state")
@@ -362,6 +383,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
         object_layer_steps=part_evidence,
         layer_schedule=hashlib.sha256(str(heights).encode()).hexdigest() if heights else None,
         settings=config,
+        bed_targets=list(map(sorted,bed_targets)),
+        printable_area=area,
         overrides=obj,
         errors=sorted(errors),
         targets={k: list(map(sorted, v)) for k, v in targets.items()},
@@ -392,7 +415,7 @@ def compare(a, b):
             differences.append(key)
     if a.get("support_layers") != b.get("support_layers"):
         differences.append("support_layers")
-    for key in ("layer_schedule", "overrides", "targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers", "ironing_layers"):
+    for key in ("layer_schedule", "overrides", "targets", "bed_targets", "first_tool", "pause_commands", "tool_changes", "bridge_layers", "ironing_layers"):
         if a[key] is None or b[key] is None:
             unknown.append(key)
         elif a[key] != b[key]:

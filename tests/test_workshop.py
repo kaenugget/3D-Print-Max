@@ -61,6 +61,34 @@ class Geometry(unittest.TestCase):
         self.assertNotIn("linework",floor["kits"])
         self.assertIn("contour",run("surface",EX/"contour/contour.stl","--upright")["surface"]["kits"])
 
+    def test_layout_excludes_reserved_corner(self):
+        from unittest.mock import patch
+        import os
+        root=self.d/"factory"
+        (root/"machine").mkdir(parents=True)
+        name="Bambu Lab P1S 0.6 nozzle"
+        machine=dict(name=name,printer_model="Bambu Lab P1S",printer_variant="0.6",
+                     nozzle_diameter=["0.6"],printable_area=["0x0","256x0","256x256","0x256"],
+                     printable_height="250", min_layer_height=["0.12"],max_layer_height=["0.42"],
+                     bed_exclude_area=["0x0","18x0","18x28","0x28"])
+        (root/"machine"/(name+".json")).write_text(json.dumps(machine))
+        with patch.dict(os.environ,PRINTMAX_FACTORY=str(root)):
+            args=["layout",EX/"flow-tile/flow-tile.stl","--model","P1S","--nozzle",.6,"--upright"]
+            result=run(*args,"--out",self.d/"ok","--copies",3)
+            for placed in result["plates"][0]["placements"]:
+                x,y=placed["xy_mm"]
+                self.assertTrue(x>=23 or y>=33)
+            run(*args,"--bed",256,256,256,"--out",self.d/"bad",fail=True)
+
+    def test_nozzle_changes_feature_screen(self):
+        file=EX/"linework/linework.stl"
+        small=run("surface",file,"--upright","--nozzle",.2,"--first-layer",.1)["surface"]
+        large=run("surface",file,"--upright","--nozzle",.8,"--first-layer",.4)["surface"]
+        for key in ("narrow_solids","narrow_gaps"):
+            self.assertGreater(large["detail"][key]["below_threshold"],small["detail"][key]["below_threshold"])
+        run("layout",file,"--out",self.d/"large","--nozzle",.8,"--benchmark-a1",fail=True)
+        run("surface",file,"--nozzle",.2,"--first-layer",.3,fail=True)
+
     def test_samples(self):
         for kind, count in (("hooks", 3), ("slide", 4), ("support", 1)):
             folder = self.d / kind

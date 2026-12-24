@@ -77,7 +77,7 @@ Archive a fresh camera photo at every inspection by default. Respect requests fo
 - **Ongoing watch** — After confirming the print and before the first inspection, run `printmax watch start --job JOB_ID` for an active tracked job. Omit `--job JOB_ID` for a print started elsewhere. Keep the returned ID across all checks and handoffs. Start once. Use `--minutes N` to bound a time-limited watch. Tell the owner in the first report what is being saved.
 - **At each inspection** — Run `printmax watch check ID` and look at the returned photo. For further useful pictures, repeat with the same ID. Every successful check saves a separate image with the UTC capture time in its filename. An earlier frame is for comparison only. If the job changes, end this watch before taking pictures of another job.
 - **Between inspections** — With a selected Studio or Tapo view, or a configured room stream with ffmpeg, the local timer takes its own frame immediately and every 30 seconds, independent of the AI check schedule. Use `--interval SECONDS` to change the cadence or `--checks-only` for inspection photos alone. Timer frames receive no automatic AI inspection. For an app without automatic capture, save the camera-only crop at each inspection with `printmax watch check ID --image CAMERA.png`. Omit ID for a single check. If unable to save a camera-only image, say so and continue the visual check. Never substitute a screenshot of the desktop.
-- **During troubleshooting** — Use `printmax watch status ID` to check the latest photo, missed count and timer. Three byte-identical photos in a row flag `possibly-frozen`. Confirm movement in Live View before giving a fresh visual verdict. A static scene can also repeat. Report gaps or a stopped timer. The timer ends after 20 minutes without an inspection attempt, or at the requested time limit, and builds a partial movie. A checks-only session needs an explicit finish. If a timer stopped unexpectedly, confirm the same print is still active before restarting it. For an untracked print, finish the old ID and start a fresh recording.
+- **During troubleshooting** — Use `printmax watch status ID` to check the latest photo, missed count and timer. Three byte-identical photos in a row flag `possibly-frozen`. Confirm movement in Live View before giving a fresh visual verdict. A static scene can also repeat. Report gaps or a stopped timer. The timer ends after 20 minutes without a recorded observation, or at the requested time limit, and builds a partial movie. A checks-only session needs an explicit finish. If a timer stopped unexpectedly, confirm the same print is still active before restarting it. For an untracked print, finish the old ID and start a fresh recording.
 - **At every exit** — Take one last inspection photo while the job is still in view. For an actual tracked job outcome, `printmax finish JOB_ID finished|failed|stopped` finalizes its recording automatically. Otherwise run `printmax watch finish ID` to end only the recording. Do this also on owner cancellation, handoff failure, time limit or inability to continue. Never mark a running print finished because watching ended. Include the movie link, archive path, frame count and any gaps in the final report.
 
 The local archive lives under `~/.3d-print-max/watches/ID/` or the configured Print Max home. Originals stay there outside the rolling snapshot cache until the owner removes them. At 30 seconds there are about 120 timer photos per hour. Capture pauses below 512 MiB of free space. With ffmpeg installed, two or more images produce a silent H.264 MP4 in capture order. Very short clips play more slowly. For one frame, link the photo. If encoding fails, fix the encoder or free space and retry `printmax watch finish ID`. This leaves the print log untouched.
@@ -148,7 +148,7 @@ On an A1 or A1 mini the bed itself slides back and forth, so the part sits in a 
 
 ## Planned pauses
 
-Some jobs pause on purpose: to drop in a magnet or a nut, or to swap a colour. If the user told you about one and the print pauses at that layer, report it as expected: "paused at layer 31 for the magnets, as planned". Never press Resume; the user does that. Check again every three minutes. After an hour paused, say so and stop watching.
+Some jobs pause on purpose: to drop in a magnet or a nut, or to swap a colour. If the user told you about one and the print pauses at that layer, report it as expected: "paused at layer 31 for the magnets, as planned". Never press Resume; the user does that. Check again every three minutes. When Device first confirms printing has resumed, take a fresh look within five seconds. Check the new extrusion and adhesion. Return to minute checks until stable. After an hour paused, report the timeout and the pending action.
 
 A pause at any other layer, or one the user did not mention, is **worth a look**.
 
@@ -173,6 +173,8 @@ Use `--clock HH:MM:SS` or an ISO timestamp only when read directly from that ins
 
 For repeat work, distinguish runtime and material actually consumed from slicer estimates. Reconcile [shop records](../print-send/SHOP.md) once per confirmed job, including failures, when the owner supplies usage. Keep observed functional outcomes in `printmax trial`. A camera cannot weigh filament or confirm a physical fit.
 
+Run `printmax watch report ID` at handoff. For a finished tracked job use `printmax report JOB_ID` to combine that evidence with materials and updated owner feedback. Show the last visible layer and time, verified selected photos, number of visible and limited checks, missed captures, overdue checks and any pending action. Use the local timelapse link where available. Describe any unverified frames as unavailable. Pair this with the Studio estimates, material cost when provided, and outstanding physical checks from `printmax finish JOB_ID finished` only once Device confirms that outcome.
+
 Device Finished means physical yield unknown, even at the final layer. Reserve `ok` for owner-confirmed usable output. At completion, use the [physical review guide](../print-send/LEARNING.md). Ask the owner for the relevant cooled-part checks from `printmax review JOB_ID`. An already logged job can be found with `printmax learn`. Keep print completion and functional outcome separate. When the owner reports a measured result, [record the trial](../print-guide/PLANNING.md) against the actual slice and setup. Never turn camera evidence alone into a fit, seal, strength or durability pass.
 
 Keep it to a few lines:
@@ -189,11 +191,21 @@ Use one of four verdicts:
 - **failing**: say which sign, and where in the frame
 - **could not see**: give the Device readings and say plainly that the part was not checked
 
-Attach or reference the picture for anything other than "looks fine".
+For a one-off check, include the useful camera crop when available. For an ongoing watch, follow the notification rules below. Always flag a suspected failure immediately.
 
 ## Watching over time
 
-When the user asks you to watch a print, repeat the check on a timer. Every result has to reach the user as it happens, so choose how to run it:
+Read `printmax watch updates`. The owner can save a preference with `printmax watch updates quiet`, `smart` or `detailed`. A requested `watch start --updates MODE` overrides the job choice for this run. The job choice overrides the saved default. None changes inspection frequency, grants camera access or authorizes Pause.
+
+- **Smart** is the default. Show the first visible check, observed adhesion, progress milestones (25%, 50%, 75%, 95%), pauses, resumed printing, visibility recovery, concerns and completion.
+- **Quiet** keeps alerts, the return to printing and completion. Always acknowledge startup and identify the printer and job.
+- **Detailed** includes every recorded inspection.
+
+Use `notify` and `photo_to_show` from `observe`. Reuse that inspected crop when helpful. Keep all other frames local. A 30-second archive never needs a model call per frame. Inspecting a picture can use image tokens, and a host may reprocess attachments. Never offer a token guarantee. A missed check, stale feed, lost recording, unexpected state or safety concern needs immediate reporting in every mode.
+
+On a timer watch, the local recorder logs overdue checks after five seconds of grace and repeated capture problems to `alerts.jsonl`. It requests a desktop notification where supported. Delivery is unconfirmed. Check `watch status ID` for `coverage.alert`, `overdue_seconds` and `timer_running`. If coverage lapses, warn now and check the active run. A checks-only watch needs an independent scheduled agent. A sleeping computer or stopped recorder cannot alert you on its own.
+
+Choose how to run the checks for the requested duration.
 
 - **This thread has computer use:** loop here.
 - **Only delegated runs have computer use:** chain single-check runs. Each run waits, checks once and returns its report; pass the watch ID and report on and start the next run. Keep the same recorder running across checks. Do not start one long delegated watch: its lines stay hidden until it ends.
@@ -202,7 +214,7 @@ Then:
 
 - Follow `next_check_seconds`. Check every minute through layer 15 and until adhesion is visibly stable, every minute approaching a planned pause, every three minutes during it and every ten minutes during ordinary printing. Shorten checks near the finish using remaining seconds and the last layers. Layer speeds vary. Check sooner if progress accelerates.
 - Wait with plain sleeps of 3 minutes or less, several in a row for a longer wait. One 9-minute sleep ended a run with a provider "400 Bad Request". Do not hold the screen in between.
-- After each check, report one line. Report in full only when the verdict changes.
+- Record every check. When an update is due, send the verdict and the key observation. Report significant changes in full.
 - **Failing:** raise the alarm with the picture. Follow the confirmed-failure procedure above.
 - **Worth a look:** raise the alarm, check again within seconds, and keep watching.
 - **Could not see,** three checks in a row: raise the alarm. A watch that cannot see is not a watch.

@@ -1,6 +1,7 @@
 """Local owner observations, kept separate from machine outcomes and send approvals."""
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -8,6 +9,10 @@ import printlog
 import profiles
 
 QUESTIONS = {
+    "insertion": "Does it seat fully without catching? Record orientation and force.",
+    "release": "How much force is needed for intentional release after repeated use?",
+    "load": "What load, duration and residual sag did you measure?",
+    "plate": "How did centre and edge copies compare on this full plate?",
     "slow-pull": "After cooling, does the connector hold during a slow pull?",
     "fast-pull": "How does the cooled connector behave on a quick pull?",
     "play": "What side play did you measure after repeated insertion?",
@@ -50,6 +55,9 @@ def configure(sub):
         metavar="FEATURE=RESULT",
         help="Repeat with pass, mixed, fail or unknown. Features include " + ", ".join(QUESTIONS),
     )
+    p.add_argument("--usable", type=int, help="Owner-confirmed usable pieces after cooling")
+    p.add_argument("--used-g", type=float, help="Optional measured total consumption in grams, including waste")
+    p.add_argument("--clean", choices=("yes","no","unknown"), help="Owner confirmation for setup advice")
     p.add_argument("--note", help="Local observation or measurement for these checks")
     p = sub.add_parser("learn", help="Recall physical outcomes and unanswered questions")
     p.add_argument("--printer")
@@ -78,6 +86,7 @@ def context(job, gui, args):
                 [(m["key"], m["digest"]) for m in job["mappings"]],
                 gui["settings"],
                 gui["targets"],
+                gui.get("bed_targets"),
                 gui["overrides"],
             ]
         )
@@ -112,6 +121,10 @@ def latest(events):
     }
 
 
+def snapshot_results(events):
+    return {k:v["result"] for k,v in latest(events).items()}
+
+
 def record(job, events):
     seen = latest(events)
     pending = {k: QUESTIONS[k] for k in prompts(job) if seen.get(k, {}).get("result", "unknown") == "unknown"}
@@ -124,6 +137,10 @@ def record(job, events):
         setup=job.get("setup"),
         completed_at=job.get("finished_at", job.get("time")),
         checks=seen,
+        clean=next((e["clean"] for e in reversed(events) if "clean" in e), "unknown"),
+        usable=next((e["usable"] for e in reversed(events) if "usable" in e), None),
+        used_g=next((e["used_g"] for e in reversed(events) if "used_g" in e), None),
+        criteria=job.get("constraints", {}),
         pending=pending,
         slice_bound=bool(job.get("process")),
         revisions=len(events),
@@ -154,10 +171,13 @@ def run(args, history):
     if not job:
         raise ValueError("Expected one finished job. Use learn to find its ID.")
     events = book.setdefault(job["id"], [])
-    if args.check or args.note is not None:
+    extra = {k: getattr(args, k) for k in ("usable", "clean", "used_g") if getattr(args, k, None) is not None}
+    if "used_g" in extra and (not math.isfinite(extra["used_g"]) or extra["used_g"] < 0):
+        raise ValueError("Use measured, nonnegative material consumption in grams")
+    if args.check or args.note is not None or extra:
         note = (args.note or "").strip()
-        if not args.check or not note or len(note) > 1000:
-            raise ValueError("Supply --check and a local --note of 1 to 1000 characters")
+        if not (args.check or extra) or not note or len(note) > 1000:
+            raise ValueError("Supply owner results and a local --note of 1 to 1000 characters")
         changes = {}
         for pair in args.check:
             key, _, result = pair.partition("=")
@@ -167,13 +187,51 @@ def run(args, history):
                 raise ValueError("A failed or stopped print cannot establish a physical pass")
             changes[key] = result
         prev = latest(events)
-        if any(
+        row = record(job, events)
+        usable = extra.get("usable",row["usable"])
+        count = sum(job.get("items", {}).values())
+        if "usable" in extra and (not count or not 0 <= usable <= count):
+            raise ValueError("Usable count must match the range on the reviewed plate")
+        if extra.get("clean") == "yes":
+            combined = dict(snapshot_results(events), **changes)
+            if (job["state"] not in ("finished","ok") or not job.get("process") or not count
+                or usable != count or not all(combined.get(k) == "pass" for k in set(prompts(job)) | set(combined))):
+                raise ValueError("A clean result needs a finished tracked plate, full usable count and all checks passed")
+        elif row["clean"] == "yes" and (usable != count or any(v != "pass" for v in changes.values())):
+            extra.setdefault("clean", "unknown")
+        if any(row[k] != v for k,v in extra.items()) or any(
             (prev.get(k, {}).get("result"), prev.get(k, {}).get("note")) != (v, note)
             for k, v in changes.items()
         ):
-            events.append(dict(at=printlog.now(), checks=changes, note=note))
+            events.append(dict(at=printlog.now(), checks=changes, note=note, **extra))
             printlog.atomic(path, json.dumps(book, indent=2) + "\n")
     return dict(**record(job, events), history=events)
+
+
+def completion(key, history):
+    """Read current physical feedback, even for jobs superseded on this printer."""
+    job = next((j for j in history if j["id"] == key and j["state"] in TERMINAL), None)
+    if not job:
+        raise ValueError("Choose a completed tracked job. Use learn for previous IDs.")
+    _, notes = notebook()
+    observed = record(job, notes.get(key, []))
+    receipt = job.get("approval") or {}
+    count = observed["usable"]
+    return {
+        "id": key,
+        "job": job.get("name", "Unnamed job"),
+        "printer": job["printer"],
+        "outcome": job["state"],
+        "finished_at": job.get("finished_at"),
+        "items": job.get("items", {}),
+        "studio_estimate": job.get("metrics", {}).get("gui"),
+        "estimated_grams_by_tool": receipt.get("filament_grams"),
+        "estimated_material_cost": receipt.get("cost"),
+        "measured_grams": observed["used_g"],
+        "physical_yield": "unknown" if count is None else count,
+        "physical_review": observed,
+        "monitoring": "No local watch record",
+    }
 
 
 def recall(job, history):

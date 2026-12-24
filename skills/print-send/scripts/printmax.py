@@ -16,8 +16,11 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import printlog
+import approval
+import criteria
 import profiles
 import settings as slicer_settings
+import hardware
 import slices
 import lessons
 import studio_files
@@ -60,7 +63,7 @@ EVENTS = {
 def machine(a):
     if not math.isfinite(a.nozzle) or a.nozzle <= 0:
         raise ValueError("Invalid nozzle")
-    return f"Bambu Lab {a.model} {a.nozzle:g} nozzle"
+    return hardware.machine_name(a.model, a.nozzle)
 
 
 def headless(project, plate):
@@ -150,6 +153,8 @@ def preflight(a, catalog):
     report["gui_sha"] = gui_sha
     report["audit"] = audit
     issues = list(gui["errors"])
+    if not machine(a).startswith("Bambu Lab "):
+        issues.append("unsupported-device-workflow")
     if spec and spec.get("simplified"):
         issues.append("simplified-fit-review")
     if audit["status"] != "match":
@@ -208,7 +213,7 @@ def preflight(a, catalog):
             raise ValueError("Provide one mapping per depositing tool")
         routes[tool] = dict(slot=slot, material=material, colour=profiles.colour(shade),
                             slice_colour=profiles.at(settings.get("filament_colour"), int(tool)))
-        result = catalog.choose(a.printer, machine(a), material, shade, slot, preset[0] if preset else None)
+        result = catalog.choose(a.printer, machine(a), material, shade, slot, preset[0] if preset else None, setup=a.setup)
         report.setdefault("profiles", {})[tool] = result
         choice = result["selected"]
         mappings[tool] = choice
@@ -307,6 +312,11 @@ def update(a, report=None):
                 raise ValueError("No preflight recorded yet")
             return feedback(history[-1])
         if report is not None:
+            report["requirements"].update(
+                case=criteria.normal(a.case or a.job), setup=a.setup, features=a.feature,
+                design_criteria=criteria.current(a.case or a.job), batch_size=a.batch_size,
+                sample=a.sample, pilot=a.pilot,
+            )
             intent.bind(a, report, history)
             gui = report["gui"]
             key = profiles.fingerprint(
@@ -323,6 +333,7 @@ def update(a, report=None):
                     id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
                 )
             job.update(
+                approval=None, items={}, nozzle=a.nozzle,
                 pause_layers=sorted(a.planned_pause),
                 gui_sha=report["gui_sha"],
                 metrics={k: metrics(report[k]) for k in ("cli", "gui")},
@@ -340,6 +351,8 @@ def update(a, report=None):
                 bed=profiles.at(gui["settings"].get("curr_bed_type")),
             )
             lessons.context(job, gui, a)
+            criteria.bind(a, job, report, history)
+            job["brief"] = approval.brief(report)
             report["learning"] = lessons.recall(job, history)
         else:
             job = next((j for j in reversed(history) if j["id"] == a.id), None)
@@ -347,11 +360,19 @@ def update(a, report=None):
                 raise ValueError("Unknown or superseded job")
             history.remove(job)
             state = job["state"]
+            if a.cmd == "preview":
+                result = approval.create(a, job, history, checksum)
+                history.append(job)
+                printlog.atomic(STATE, json.dumps(history))
+                return result
             if a.cmd == "event":
                 job["events"].append(a.reason)
             elif a.cmd == "clear" and state in ("ready", "hold"):
                 job["clear_until"] = time.time() + 900 if a.observed == "clear" else 0
+                if a.observed != "clear":
+                    job["approval"] = None
             elif a.cmd == "reserve" and state == "ready":
+                approval.verify(a, job, history, checksum)
                 if "evidence" not in job or any(checksum(path)!=sha for path,sha in job["evidence"].items()):
                     raise ValueError("Review files changed or preflight is outdated. Repeat preflight.")
                 if not job.get("self_review") or job["self_review"]["status"] == "hold":
@@ -374,6 +395,7 @@ def update(a, report=None):
                         raise ValueError("Installed preset changed. Repeat preflight.")
                 job.update(
                     state="reserved",
+                    updates=job["approval"]["watch"] if job["approval"]["watch"]!="off" else None,
                     leveling=a.leveling,
                     flow_cal=a.flow_cal,
                     bed_temp=a.bed_temp,
@@ -394,6 +416,8 @@ def update(a, report=None):
                             time=printlog.now(),
                             job=job["name"],
                             job_id=job["id"],
+                            nozzle=job["nozzle"],
+                            setup=job["setup"],
                             printer=job["printer"],
                             filaments=[m["preset"] for m in job["mappings"]],
                             mappings=job["mappings"],
@@ -424,10 +448,17 @@ def update(a, report=None):
             id=job["id"], state=job["state"], plate_confirmation_current=job["clear_until"] > time.time()
         )
         if a.cmd=="active":
+            response["next_step"] = ("Start the requested watch, then verify it is active." if job.get("updates")
+                                     else "Offer monitoring. Wait for consent before starting a watch.")
             response["watch_policy"]="observe-only" if job["observe_only"] or not (HOME/"watch-policy").is_file() or (HOME/"watch-policy").read_text()!="pause-confirmed" else "pause-confirmed"
+            response["monitoring_requested"] = bool(job.get("updates"))
+            response["monitoring_started"] = False
             response["watch_command"]="printmax watch start --job "+job["id"]+(" --observe-only" if job["observe_only"] else "")
         if a.cmd == "finish" and job["state"] in lessons.TERMINAL:
             response["physical_review"] = lessons.record(job, [])
+            response["items"] = job.get("items", {})
+            response["physical_yield"] = "unknown"
+            response["estimated_material_cost"] = (job.get("approval") or {}).get("cost")
             response["studio_estimate"] = job.get("metrics", {}).get("gui")
         return response
 
@@ -473,6 +504,7 @@ def parser():
 
     p = sub.add_parser("presets", help="Find installed filament and successful slot settings")
     context(p)
+    p.add_argument("--setup", help="Restrict prior successful mappings to the same setup")
     for k in ("material", "colour", "slot", "confirm"):
         p.add_argument("--" + k, required=k != "confirm")
     sub.add_parser("audit", help="Compare embedded and installed scripts with factory").add_argument(
@@ -491,6 +523,10 @@ def parser():
         if verb == "preflight":
             context(p)
             intent.configure(p)
+            p.add_argument("--batch-size", type=int, help="Total pieces requested across the order")
+            stage = p.add_mutually_exclusive_group()
+            stage.add_argument("--pilot", action="store_true", help="Single first article")
+            stage.add_argument("--sample", help="Owner-reviewed first piece or representative plate job ID")
             p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
             p.add_argument("--support-report", help="Approved support-lock JSON from a reference plate")
             p.add_argument("--finish-report", help="Require the finish settings from a prepared mesh review.json")
@@ -525,6 +561,7 @@ def parser():
             p.add_argument("observed", choices=["clear", "unknown"])
         elif cmd == "reserve":
             p.add_argument("--gui", required=True)
+            p.add_argument("--approval", help="Fresh visual receipt key from preview")
             p.add_argument("--go", action="store_true")
             p.add_argument("--idle", action="store_true")
             p.add_argument("--leveling", choices=["on", "off", "auto"], required=True)
@@ -554,6 +591,9 @@ def parser():
     sub.add_parser("repair", help="Repair a copy of a mesh with Blender. See repair --help.")
     slicer_settings.configure(sub)
     studio_files.configure(sub)
+    sub.add_parser("report", help="Review a completed plate, monitoring and cooled-part results").add_argument("id")
+    approval.configure(sub)
+    criteria.configure(sub)
     lessons.configure(sub)
     trials.configure(sub)
     estimates.configure(sub)
@@ -612,7 +652,23 @@ def main():
     if a.cmd == "demo":
         return walkthrough.run(a, check_artwork)
     ok = True
-    if a.cmd == "memory":
+    if a.cmd in ("requirements","test-plan"):
+        result = criteria.run(a)
+    elif a.cmd == "report":
+        with printlog.locked():
+            result = lessons.completion(a.id, jobs())
+        if (HOME / "watches" / a.id / "state.json").is_file():
+            try:
+                result["monitoring"] = json.loads(subprocess.check_output(
+                    [sys.executable, "-B", str(WATCH), "report", a.id],
+                    stderr=subprocess.DEVNULL, timeout=30
+                ))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                result["monitoring"] = "Watch report unavailable. Check the local archive."
+    elif a.cmd == "preview":
+        result = update(a)
+        ok = bool(result["approval"])
+    elif a.cmd == "memory":
         result = shared_memory.summary(a)
     elif a.cmd == "recipes":
         result = dict(recipes=community.recipes(a.material, a.goal, a.tested_only),
@@ -639,6 +695,8 @@ def main():
         result = onboarding.run(a)
     elif a.cmd in ("library", "diagnose", "supports"):
         result = workbench.run(a)
+    elif a.cmd == "printers":
+        result = hardware.inventory(a.model)
     elif a.cmd == "settings":
         result = slicer_settings.run(a)
         ok = "unresolved" not in result
@@ -656,7 +714,7 @@ def main():
     elif a.cmd == "trial":
         result = trials.run(a)
     elif a.cmd == "presets":
-        result = profiles.Catalog().choose(a.printer, machine(a), a.material, a.colour, a.slot, a.confirm)
+        result = hardware.catalog_for(machine(a)).choose(a.printer, machine(a), a.material, a.colour, a.slot, a.confirm, setup=a.setup)
         ok = bool(result["selected"])
     elif a.cmd == "audit":
         result = profiles.Catalog().audit(a.project)
@@ -676,11 +734,14 @@ def main():
         if a.brief:
             result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
-                          settings_review=result["settings_review"],
+                          settings_review=result["settings_review"], audit=result["audit"],
+                          regions=result["regions"], bed_targets=result["gui"]["bed_targets"],
+                          targets=result["gui"]["targets"], constraints=result["constraints"],
+                          batch=result["batch"], test_plan=result["test_plan"],
                           proof=result.get("proof"), self_review=result["self_review"], owner=result["owner"],
                           artwork=result["artwork"] or "unchecked", issues=result["issues"],
                           differences=result["differences"], unassessed=result["unassessed"],
-                          next_step="Review Preview, live spools, bed and options before asking for go"
+                          next_step="Run printmax preview for this job and verify live spools, bed and options before asking for go"
                           if ok else "Hold. Resolve issues and repeat full preflight")
     elif a.cmd in ("fit", "inspect"):
         spec = json.loads(Path(a.spec).read_text()) if a.cmd == "fit" else None

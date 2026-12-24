@@ -14,13 +14,16 @@ from core import require, load, check, hash_file, bounded
 def configure(tool):
     p = tool("recover")
     p.add_argument("spec", type=Path)
-    p.add_argument("--bed", nargs=3, type=float, default=[256] * 3)
+    import printer_options
+    printer_options.configure(p)
+    p.add_argument("--bed", nargs=3, type=float)
     p.add_argument("--spacing", type=float, default=6)
     p.set_defaults(
         run=recover,
         upright=True,
         surface=False,
         benchmark_a1=False,
+        benchmark=False,
         show_face=None,
         angle=45,
         margin=5,

@@ -7,6 +7,8 @@ description: Compare sliced layouts, complete-set costs, usable spool stock, rep
 
 Run `printmax production batch.json` from the checkout or `python3 ../print-send/scripts/printmax.py production batch.json` from this folder. Read the owner's spool weights with `printmax shop status` where available. Use remaining net grams after any earlier consumption. Keep a reserve for uncertainty.
 
+Treat this schedule as a budget. Before a repeated send, [stage the order](../print-send/LEARNING.md#repeat-a-reviewed-plate) using `--batch-size`, one cooled `--pilot`, a centre and edge review on a representative plate and `--sample` for exact repeats. Price the run using that layout. Subtract any confirmed usable test pieces from remaining demand. Hold an unreviewed layout or changed setup.
+
 Use actual Bambu Studio plate exports relative to the JSON. Supply one row per distinct plate, with spool IDs in sliced filament order including zero entries. Each option must cover exactly the same parts. Within one option each part comes from one plate. Declare only usable yields. For sequential versus simultaneous production, slice both arrangements and independently review gantry clearance and skip grouping.
 
 ```json

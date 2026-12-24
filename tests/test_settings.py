@@ -53,6 +53,9 @@ class Settings(unittest.TestCase):
             return self.call("everyday", "--material", "petg-hf", "--model", "A1", "--nozzle", "0.4")
 
         machine = ["Bambu Lab A1 0.4 nozzle"]
+        write("machine",machine[0],printer_model="Bambu Lab A1",printer_variant="0.4",
+              nozzle_diameter=["0.4"],printable_area=["0x0","256x0","256x256","0x256"],
+              printable_height="256",min_layer_height=["0.08"],max_layer_height=["0.28"])
         write(
             "filament",
             "base",
@@ -67,7 +70,7 @@ class Settings(unittest.TestCase):
             "process",
             "0.20mm Standard @BBL A1",
             compatible_printers=machine,
-            layer_height="0.2",
+            layer_height="0.2", initial_layer_print_height="0.2",
             wall_loops="2",
             sparse_infill_density="15%",
             top_shell_layers="5",

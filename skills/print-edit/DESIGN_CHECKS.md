@@ -26,7 +26,7 @@ After a real trial, record the model axis pointing up with the existing test res
 
 Use one closed solid in mm. Compare bed contact and overhangs alongside the main tensile load and the face that needs to look good. The six options point each principal axis up. Load across layer boundaries and visible support scars are risk indicators. Strength remains unmeasured. Report the tradeoff that matters to the owner.
 
-Only the benchmark asks Studio to slice, using A1 factory 0.4 mm profiles with automatic normal supports. Compare successful estimates for time, mass and labelled support extrusion. Keep any failures visible. Re-slice the chosen copy with the actual printer, plate, spool and settings.
+For another setup replace `--benchmark-a1` with `--benchmark --model P1S --nozzle 0.6` using the fitted hardware. Only the benchmark asks Studio to slice. It uses the matched factory profiles with automatic normal supports. Compare successful estimates for time, mass and labelled support extrusion. Keep any failures visible. Re-slice the chosen copy with the actual printer, plate, spool and settings.
 
 In the mesh analysis inspect thin sections, gaps, round features and inward shells. A nested void can be intentional. The access screen samples up to 512 downward triangle centres with five straight rays each. Inspect blocked locations in section view for trapped supports. Curved removal paths and tool access still need judgement.
 

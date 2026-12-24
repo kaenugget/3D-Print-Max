@@ -63,6 +63,8 @@ printmax layout bracket.stl --benchmark-a1 --out alternatives
 
 Choose an orientation that preserves strength, mating surfaces and cosmetic faces. Use `--upright` to keep the part’s Z axis or when a trial depends on that direction. Multiple connected components stay upright together. The six principal orientations are screened for usable dimensions and minimal contact or slenderness. The geometric score prioritises reducing projected unsupported columns. It can overcount lower supporting geometry and bridges. Read stability flags even on the selected orientation.
 
+For other setups, use [the actual printer and nozzle](../print-guide/PRINTERS.md) with `--benchmark`, for example `--benchmark --model P1S --nozzle 0.6 --material petg`.
+
 The A1 benchmark screens feasible rotations, then compares automatic normal and tree supports with factory Generic PLA at 0.20 mm, selecting the lowest estimated total grams and breaking ties by time. The receipt lists rejected and successful slices. Treat this as a per-part estimate. A support-free or custom profile may perform better. Transfer the selected settings, check removal access and re-slice the final arrangement.
 
 Each input stays rigid. Use one group key per input to separate incompatible materials and reduce colour swaps. The packer tests three shelf orders and in-plane quarter turns on rectangular envelopes. It creates simultaneous-print plates. It cannot reserve machine-specific keep-outs or predict the exact support, brim and purge tower footprint. Verify placement in the destination slicer, especially if it recentres a plate. Use [print-send](../print-send/PREFLIGHT.md) only for the final checked job.

@@ -2,6 +2,8 @@
 
 Start with the failure that would waste the most time or matter most in use. Ask at most two questions if the file and conversation leave a decision open. Give the owner a concrete test and an observable result. Use plain language and offer the commands when helpful.
 
+Pass [the intended printer and nozzle](PRINTERS.md) to `plan` to check the layer range and compare a supplied slice with that setup. If either hardware field is missing from the slice or differs, re-slice before using its budget.
+
 ## Check the agent's work
 
 Start with the owner's goal in their words. Explain the most consequential failure in one sentence, then identify what you measured and what still needs a test. A beginner should be able to act on the first recommendation without understanding G-code.

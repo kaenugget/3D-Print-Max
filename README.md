@@ -57,7 +57,9 @@ In a [small test with two local AI models](docs/BENCHMARK.md), both missed the w
 - **Design and edit.** [Recreate a flat part from a photo and measurements](skills/print-edit/WORKSHOP.md#reconstruct-a-flat-replacement), modify a model and [compare the new copy with the original](skills/print-model/SKILL.md).
 - **Learn your printer.** [Set up a new roll](skills/print-guide/ONBOARDING.md), try calibration pieces and choose [settings for PLA, PETG or TPU](skills/print-guide/SLICING.md). Compare a new slice with the [support settings that worked last time](skills/print-send/PREFLIGHT.md#preserve-an-approved-support-recipe).
 - **Plan a batch.** [Compare layouts, cost, time and filament per spool](skills/print-production/SKILL.md). If some pieces fail, [prepare a replacement plate](skills/print-recover/SKILL.md) for just the ones you need.
-- **Send and monitor.** On macOS, an assistant with computer access can send a job through Bambu Studio with your approval, [watch the printer camera or Tapo](skills/print-watch/SKILL.md), flag trouble and save a timelapse.
+- **See what will print.** Before you say go, [review a picture of the sliced plate](skills/print-send/PREFLIGHT.md#track-a-single-job), quantities, spool colours, time, cost and why your assistant chose those settings. A white logo mapped to the wrong slot needs a different fix from a white layer thin enough to see through.
+- **Keep an eye on it.** On macOS, an assistant with computer access can send once through Bambu Studio with your approval and [watch the printer camera or Tapo](skills/print-watch/SKILL.md#watching-over-time). Choose quiet alerts, progress photos or every inspection. The timelapse stays local.
+- **Carry the result forward.** Tell your assistant how the cooled part fit or which colours showed through. [Keep those requirements with the design](skills/print-send/LEARNING.md), then test one piece and a full plate before repeating a large order.
 
 ## Get started
 
@@ -72,6 +74,12 @@ python3 printmax install auto --dry-run
 Review the detected assistants, remove `--dry-run` to install and start a fresh session. The eight skills share the reference kits and can [look up the same local notes](docs/ASSISTANTS.md#switch-assistants).
 
 [Installation options](docs/INSTALL.md) · [Read-only MCP tools](docs/ASSISTANTS.md#connect-a-local-mcp-client) · [All workflows](WORKFLOWS.md)
+
+## Will it work with my printer?
+
+Try asking **“I switched to a 0.6 mm nozzle on my P1S. Will the small letters still print?”** The assistant can flag strokes and gaps that need a closer look, prepare a fresh slice and help you check what survived in Preview.
+
+Run `python3 printmax printers` to [find your printer and nozzle](skills/print-guide/PRINTERS.md). Offline checks have run with 0.2, 0.4, 0.6 and 0.8 mm nozzles across Bambu, Prusa and Creality profiles in Bambu Studio. Sending and device monitoring remain Bambu-specific.
 
 ## At the printer
 

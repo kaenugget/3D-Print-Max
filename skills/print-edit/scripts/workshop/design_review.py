@@ -2,10 +2,10 @@
 
 import subprocess
 import sys
-from argparse import Namespace
 from pathlib import Path
 
 import inspect_mesh
+import printer_options
 import numpy as np
 import trimesh as tm
 from core import bounded, check, hash_file, load, require, save
@@ -17,9 +17,10 @@ def configure(tool):
     compare.add_argument("model", type=Path)
     compare.add_argument("--load-axis", choices=FACES, help="Predominant tensile direction on the model")
     compare.add_argument("--show-face", choices=FACES)
+    printer_options.configure(compare,benchmark=True)
     compare.add_argument("--benchmark-a1", action="store_true")
     compare.add_argument("--material", choices=("pla", "petg", "tpu"), default="pla")
-    compare.add_argument("--bed", type=float, nargs=3, default=[256] * 3)
+    compare.add_argument("--bed", type=float, nargs=3)
     compare.add_argument("--margin", type=float, default=5)
     compare.add_argument("--angle", type=float, default=45)
     compare.set_defaults(run=compare_prints)
@@ -117,8 +118,8 @@ def compare_prints(a, out):
     m = load(a.model)
     check(m)
     require(m.body_count == 1, "Compare a single connected solid")
-    if a.benchmark_a1:
-        require(a.bed == [256] * 3, "Reference slice uses the A1 bed")
+    if a.benchmark_a1 or a.benchmark:
+        a.wall_generator = a.seam = None
         sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "print-send/scripts"))
         import prepare
     rows = inspect_mesh.directions(m, a)
@@ -137,10 +138,10 @@ def compare_prints(a, out):
         sub.mkdir()
         part = inspect_mesh.oriented(m, row)
         row["sample"] = save(sub, "part", part)
-        if a.benchmark_a1:
+        if a.benchmark_a1 or a.benchmark:
             try:
                 result = prepare.recipe(
-                    Namespace(material=a.material, wall_generator=None, seam=None),
+                    a,
                     sub / "part.stl",
                     sub,
                     "normal",
@@ -182,5 +183,5 @@ def compare_prints(a, out):
         orientations=rows,
         ranking=[r["up"] for r in candidates],
         holds=[] if candidates else ["no-assessed-orientation"],
-        limits="Principal axes. Stability, tensile direction and show face precede time. Strength and scarring are heuristics. Without --benchmark-a1, overhang scores are geometric estimates. A1 uses 0.4 mm factory profiles, automatic normal supports and slicer estimates only.",
+        limits="Principal axes. Stability, tensile direction and show face precede time. Strength and scarring are heuristics. Without a benchmark, overhang scores are geometric estimates. Benchmarks use compatible factory profiles, automatic normal supports and slicer estimates only.",
     )

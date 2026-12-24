@@ -5,6 +5,8 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+Check the [printer model and installed nozzle](../print-guide/PRINTERS.md) against the actual device and the final slice. Offline profiles also cover other brands. Keep send and device controls restricted to supported Bambu Studio workflows.
+
 When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.
 
 For the simulated coaster walkthrough use `python3 scripts/printmax.py demo` from this skill folder. For an opt-in category-only feedback card, use `feedback --anonymous --topic TOPIC --result RESULT`. Only add `--last-job` when the owner wants to include broad check categories from the latest job. Share nothing automatically.
@@ -47,7 +49,9 @@ Export the actual Studio slice to a new file. Run `printmax preflight` before re
 
 For colour-specific jobs, identify the intended spool for each design region from the brief before accepting Studio's mapping. Never choose by closest RGB alone. If a shade substitution is unclear, resolve it before slicing. For face-up artwork, select sample points yourself and include [artwork checks](PREFLIGHT.md#check-top-artwork-against-the-intended-spool) in preflight. Keep them on every retry. If intent or coverage cannot be established, stop and explain what needs visual confirmation.
 
-Use `preflight --brief` for a compact readback. Show Preview and combine the summary below with one line per region, for example “Pink petals → magenta A2, white border → white A1”. Name any unchecked regions. On a hold inspect the full receipt and resolve the cause. Once checked, ask for one go covering the plate and options. Recheck every mapping against the live dialog immediately before reservation and Send. A changed spool, plate, slice or mapping requires fresh review.
+Use `preflight --brief` to check each region. For every stroke, distinguish a wrong filament, inadequate depth and missing evidence. Correct the assignment first. Show the intended and observed slots, colour and measured depth against the requested depth. Resolve all holds.
+
+Before asking for the go, [make a visual receipt](PREFLIGHT.md#track-a-single-job) with `printmax preview`. Count the pieces in Studio, show the actual plate map and explain the settings you chose. Include the owner's requested monitoring mode. Check Studio Preview for anything the map omits. A new slice, mapping, spool, setup, decision or change of options needs fresh review and a new go. For a batch, [verify the sample and first plate](LEARNING.md#repeat-a-reviewed-plate) before any repeat.
 
 ## Driving Bambu Studio
 
@@ -90,7 +94,7 @@ Both add time to the start of every print, and both are sometimes needed. Decide
 **Otherwise ask the log:**
 
 ```
-python3 <this skill's folder>/scripts/printlog.py advise --printer NAME --filament "FILAMENT PRESET" --plate "PLATE TYPE" --bed-temp N --plate-moved yes|no|unknown
+python3 <this skill's folder>/scripts/printlog.py advise --printer NAME --filament "FILAMENT PRESET" --plate "PLATE TYPE" --bed-temp N --plate-moved yes|no|unknown --nozzle MM --setup "EXACT SETUP"
 ```
 
 - `--plate-moved` is the one thing the log cannot know. Ask the user whether the plate has been taken off or re-seated since the last print.
@@ -108,29 +112,21 @@ Tell a user who often skips flow dynamics calibration these two things, once:
 
 ## The summary
 
-Send one message and wait:
+Share the private plate image and the key decisions together in this conversation. Show the job, quantities, printer and nozzle, Studio time and grams, cost if known, loaded slots, settings changes and reasons, planned pauses, levelling, flow calibration, monitoring and anything unverified. Include an actual Preview crop for small features when needed. Do not upload the archive. For example, after verifying every claim:
 
-```
-Ready to send "sleeve", plate 1, to A1 "printer name": 1h 19m, 9.9 g, Generic PLA black, Textured PEI Plate at 65 C.
-Planned pause: layer 31, magnets.
-Printer free, no warnings. Plate looks clear (room camera, 14:02). Black PLA mapped to slot A1.
-Bed leveling off: printed cleanly at 13:10 on this plate, and you said the plate has not moved.
-Flow dynamics calibration off: this black printed cleanly twice today.
-Could not check: nothing.
-Say go to send, or tell me what to change.
-```
-
-List anything you could not check. Do not leave it out to make the summary look clean.
+> One coaster on plate 1, A1 with 0.4 mm nozzle. Studio estimates 42 minutes and 12 g. The logo uses magenta A2 over white A1. The thinnest checked stroke is 0.40 mm against your 0.36 mm target. We still need the cooled sample to judge opacity.
+>
+> Textured PEI at 60 °C. I kept three walls to protect the rim. Levelling and flow calibration are on for this new roll. No planned pauses. Printer idle and bed clear at 14:02. You requested Smart updates. Say go to send this plate once.
 
 ## Sending
 
 1. Open the send dialog again (Cmd+Shift+G). Check that the job is the one in the summary and that the printer is still free.
 2. Set the options to what was agreed. In Bambu Studio 2.9.2 they sit directly in the dialog as on/off toggles: "Auto Bed Leveling", "Flow Dynamics Calibration", "Timelapse". Take a screenshot and read every field back from it before going on.
-3. Record the fresh plate confirmation with `printmax clear` as described in the receipt guide. Reuse a current confirmation for this job only while the bed remains undisturbed. Run `printmax reserve` with the agreed options and exported slice immediately before pressing **Send**, once. A refusal means stop.
+3. Record the fresh plate confirmation with `printmax clear` as described in the receipt guide. Reuse a current confirmation for this job only while the bed remains undisturbed. Run `printmax reserve JOB_ID --approval KEY` with the agreed options, fresh idle check, explicit go and exported slice immediately before pressing **Send**, once. A refusal means stop.
 4. Bambu Studio switches to the Device tab. The job's name should appear and the state should leave idle within two minutes. Report what you see. If the job has not started, report that and stop. Do not send again.
 5. Check `printmax discover --pid PID --since SLICE_START_UNIX --job JOB_ID` for the newest Studio G-code. Match PID, plate, time, job and digest. Review actual temperatures and pauses. An absent or mismatched export calls for a fresh check in Studio. Never resend to resolve uncertainty.
 6. Record the observed matching active job with `printmax active`. This adds the print log entry. If startup is uncertain, log `startup-uncertain`, leave the reservation open and stop.
-7. Read `printmax watch policy` from the owner’s profile. Record the exact Device run ID or verified start timestamp with `printmax active ... --run RUN` when available. Pass an explicit observe-only instruction through `active --observe-only`. Keep that override with the job across troubleshooting. Send never presses Pause. Use the returned watch command only when monitoring is requested, then generate the scheduled instructions with `printmax watch prompt ID`. Offer to watch with `print-watch`. When requested, pass on the job ID and planned pauses so the watch can save inspection photos and record its timelapse. Sending alone does not start recording. At the verified end use `printmax finish JOB_ID finished|failed|stopped`. Use `printmax review JOB_ID` after cooling. Record only owner observations. For troubleshooting use `printmax feedback --last-job`.
+7. Read `printmax watch policy` from the owner’s profile. Record the exact Device run ID or verified start timestamp with `printmax active ... --run RUN` when available. Pass an explicit observe-only instruction through `active --observe-only`. Keep that override with the job across troubleshooting. Send never presses Pause. Use the returned watch command only when monitoring is requested, then generate the scheduled instructions with `printmax watch prompt ID`. A requested watch still needs a successful start. Pass on the job ID and planned pauses. Verify `watch status ID`, coverage, timer mode and next due time before telling the owner monitoring is active. Alert immediately on a failed handoff. With monitoring off, obtain consent before starting. At the verified end use `printmax finish JOB_ID finished|failed|stopped`. Use `printmax review JOB_ID` after cooling. Record only owner observations. For troubleshooting use `printmax feedback --last-job`.
 
 ## Limits
 

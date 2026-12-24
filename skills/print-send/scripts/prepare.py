@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 
+import hardware
 import finish_memory
 import finishing
 import profiles
@@ -27,6 +28,8 @@ def configure(sub):
     p.add_argument("model", type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--material", type=str.lower, choices=settings.FILAMENTS)
+    p.add_argument("--model", dest="printer_model", help="Installed Studio printer model for a new mesh project")
+    p.add_argument("--nozzle", type=float, help="Installed nozzle in mm. Supply with --model.")
     p.add_argument("--spool", help="Use a specific local spool's approved cosmetic trials for this mesh")
     p.add_argument("--printer", help="Owner printer label for local preset lookup")
     p.add_argument("--colour")
@@ -71,19 +74,51 @@ def audit_archive(path):
                 if tag == "base":
                     palette.add(node.get("displaycolor", "unknown"))
         cfg = json.loads(z.read("Metadata/project_settings.config")) if "Metadata/project_settings.config" in configs else {}
-        return dict(metadata_fields=sorted(metadata), parts=parts, palette=sorted(palette),
+        setup=None
+        try:
+            d=hardware.single(cfg)
+            first=hardware.number(cfg["initial_layer_print_height"])
+            if first > d:
+                raise ValueError("Invalid first layer")
+            setup=dict(name=cfg["printer_settings_id"],nozzle_mm=d,build_volume_mm=hardware.dimensions(cfg),
+                       excluded_area=cfg.get("bed_exclude_area",[]),first_layer_mm=first)
+        except hardware.INVALID:
+            pass
+        return dict(hardware=setup,metadata_fields=sorted(metadata), parts=parts, palette=sorted(palette),
                     config_entries=configs, printer=cfg.get("printer_settings_id"),
                     process=cfg.get("print_settings_id"), filament_entries=cfg.get("filament_settings_id", []),
                     scripts=[k for k, v in cfg.items() if "gcode" in k and v],
                     overrides=slices.overrides(z))
 
 
+def mesh_reference(a):
+    if (a.printer_model is None) != (a.nozzle is None):
+        raise ValueError("Supply --model and --nozzle together for a mesh")
+    if a.spool is not None and a.printer_model is None:
+        import onboarding
+        db=json.loads(onboarding.FILE.read_text()) if onboarding.FILE.exists() else {}
+        if a.spool.strip() not in db:
+            raise ValueError("Unknown spool. Run onboard first.")
+        fields=db[a.spool.strip()]["setup"]
+        a.printer_model, a.nozzle=fields["model"],fields["nozzle"]
+    a.printer_model=a.printer_model or hardware.DEFAULT_MODEL
+    if a.nozzle is None:
+        a.nozzle=hardware.DEFAULT_NOZZLE
+    ref=settings.reference(a.printer_model,a.nozzle,a.material,settings.GOALS["everyday"][0])
+    if "unresolved" in ref:
+        raise ValueError(ref["machine"] + " - " + ref["unresolved"])
+    return ref
+
+
 def recipe(a, stl, stage, support, finish=None, learned=None):
     learned = learned or {}
-    cat = profiles.Catalog()
-    cat.system = STUDIO.parents[1] / "Resources/profiles/BBL"
-    names = dict(machine="Bambu Lab A1 0.4 nozzle", process="0.20mm Standard @BBL A1",
-                 filament=settings.FILAMENTS[a.material] + " @BBL A1")
+    ref = a.reference
+    cat = profiles.Catalog(factory_only=True)
+    machine=hardware.select(cat,a.printer_model,a.nozzle)
+    if machine["name"] != ref["machine"]:
+        raise ValueError("Machine changed during preparation")
+    names = dict(machine=ref["machine"], process=ref["factory_process"]["name"],
+                 filament=ref["factory_filament"]["name"])
     wall = a.wall_generator or "arachne"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -93,14 +128,14 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
             for k in ("inherits", "include"):
                 cfg.pop(k, None)
             if kind == "process":
-                cfg.update(wall_generator=wall, curr_bed_type="Textured PEI Plate",
+                cfg.update(wall_generator=wall, curr_bed_type=ref["bed_type"],
                            enable_support="0" if support == "off" else "1")
                 cfg.update(learned)
                 cfg.update(finish["settings"] if finish else slices.SEAMS.get(a.seam, {}))
                 if support != "off":
                     cfg["support_type"] = support + "(auto)"
-            if kind == "filament" and names["machine"] not in cfg.get("compatible_printers", []):
-                raise ValueError("Choose a compatible A1 factory material")
+            if kind != "machine" and names["machine"] not in cfg.get("compatible_printers", []):
+                raise ValueError("The factory profile no longer matches this printer")
             (root / (kind + ".json")).write_text(json.dumps(cfg))
         project = stage / (support + ".3mf")
         r = subprocess.run([STUDIO, "--datadir", root / "data", "--debug", "1",
@@ -130,7 +165,10 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
         info = slices.inspect(export, 1, budget=True)
         requested = dict(printer_settings_id=names["machine"], filament_settings_id=names["filament"],
                          wall_generator=wall, enable_support="0" if support == "off" else "1",
-                         nozzle_diameter="0.4", curr_bed_type="Textured PEI Plate")
+                         nozzle_diameter=f"{a.nozzle:g}", print_settings_id=names["process"],
+                         layer_height=str(ref["factory_process"]["layer_height"]),
+                         initial_layer_print_height=str(ref["factory_process"]["initial_layer_print_height"]),
+                         curr_bed_type=ref["bed_type"])
         requested.update(learned)
         requested.update(slices.SEAMS.get(a.seam, {}))
         if support != "off":
@@ -156,6 +194,9 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
             if fresh["errors"] or delta["differences"] or set(delta["unassessed"]) - {"overrides"}:
                 raise ValueError("Studio reopen mismatch: " + str(delta["differences"] + fresh["errors"]))
         for doc in (info, fresh):
+            for key,value in requested.items():
+                if doc["settings"].get(key) != [value]:
+                    raise ValueError("Hardware or settings changed on reopen: "+key)
             for key, value in learned.items():
                 if doc["settings"].get(key) != [value] or any(row[2]==key and row[3]!=value for row in doc["overrides"] or []):
                     raise ValueError("Owner trial setting changed on reopen: " + key)
@@ -163,7 +204,7 @@ def recipe(a, stl, stage, support, finish=None, learned=None):
                 raise ValueError("No support paths for the remembered release test")
             if learned:
                 steps = doc["object_layer_steps"]
-                if not steps or any(abs(steps[k]-float(learned.get("layer_height", "0.2"))) > .0001 for k in ("min_mm", "max_mm")):
+                if not steps or any(abs(steps[k]-float(requested["layer_height"])) > .0001 for k in ("min_mm", "max_mm")):
                     raise ValueError("Owner layer steps unverified")
         if (a.seam == "scarf" or learned.get("seam_slope_type") == "external") and not (info["rising_outer_wall_layers"] and fresh["rising_outer_wall_layers"]):
             raise ValueError("No rising outer-wall extrusion confirmed in both slices. Inspect Preview.")
@@ -188,7 +229,7 @@ def run(a):
         raise ValueError("Mesh preparation requires --material. Use --final, --plate or --share with a 3MF.")
     if a.final and a.plate != 1 and not zipfile.is_zipfile(a.final):
         raise ValueError("Use a sliced 3MF to select a numbered plate")
-    if project and (a.spool is not None or a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
+    if project and (a.printer_model is not None or a.nozzle is not None or a.spool is not None or a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
         raise ValueError("Keep the project settings. Inspect or edit a copy before preparing it.")
     if any((a.printer, a.slot, a.colour, a.confirm)) and (project or not all((a.printer, a.slot, a.colour))):
         raise ValueError("For mesh preset lookup provide --printer, --colour and --slot together")
@@ -203,13 +244,35 @@ def run(a):
             notes.append("Inspect Preview and the cooled outside wall. Settings alone cannot prove seam placement or finish.")
         source = stage / ("input" + src.suffix.lower())
         shutil.copyfile(src, source)
+        if project:
+            audit = report["project"] = audit_archive(source)
+            setup = audit["hardware"]
+            if not setup:
+                holds.append("Project hardware unverified. Confirm the nozzle, first layer and bed in Studio. Only use the mesh check for topology.")
+        else:
+            if a.printer_model is None and a.nozzle is None and a.spool is None:
+                notes.append("Using the A1 0.4 mm reference. Set --model and --nozzle for your printer.")
+            a.reference=report["factory_reference"]=mesh_reference(a)
+            ref=a.reference
+            setup=dict(**ref["factory_machine"],first_layer_mm=float(ref["factory_process"]["initial_layer_print_height"]))
+            if ref["bed_type"] != "Textured PEI Plate":
+                notes.append("Check the selected build plate before printing: "+ref["bed_type"])
+        report["hardware"]=setup
+        if setup and setup["excluded_area"] not in ([],["0x0"]):
+            notes.append("Confirm excluded zones, brim and tower in Studio after arranging.")
+        mesh_args, surface_args=[],[]
+        if setup:
+            bed=[str(v) for v in setup["build_volume_mm"]]
+            nozzle_args=["--nozzle",str(setup["nozzle_mm"])]
+            mesh_args=[*nozzle_args,"--build-volume",",".join(bed)]
+            surface_args=[*nozzle_args,"--bed",*bed,"--first-layer",str(setup["first_layer_mm"])]
         def check(path):
-            return json.loads(call(EDIT, "check", path, "--json", codes=(0, 2)))
+            return json.loads(call(EDIT, "check", path, "--json", *mesh_args, codes=(0, 2)))
         diag = report["input_check"] = check(source)
         s = diag["summary"]
         if not project and s["inverted_shells"] and s["shells"] == 1 and s["manifold"] and not s["nested_shells"] and not s["uncertain_nesting"]:
             fixed = stage / "corrected.stl"
-            report["repair"] = call(EDIT, "repair", source, fixed, "--fix-normals")
+            report["repair"] = call(EDIT, "repair", source, fixed, "--fix-normals", *nozzle_args)
             diag = report["corrected_check"] = check(fixed)
             if diag["summary"]["size_mm"] != s["size_mm"]:
                 holds.append("Repair changed bounds")
@@ -229,11 +292,12 @@ def run(a):
         report["cosmetic_review"] = {"state":"unassessed", "reason":"Resolve mesh defects before checking cosmetic details."}
         if project:
             try:
-                inspected = json.loads(call(CLI, "surface", source, "--upright"))
+                if not setup:
+                    raise ValueError("Missing project hardware")
+                inspected = json.loads(call(CLI, "surface", source, "--upright", *surface_args))
                 report["cosmetic_review"] = dict(state="sampled", scope="Whole 3MF geometry, not plate specific. Check each placement in Studio.", **inspected["surface"])
             except (ValueError, OSError, subprocess.SubprocessError):
                 report["cosmetic_review"] = {"state":"unassessed", "reason":"Could not inspect the project geometry. Review each plate in Studio."}
-            audit = report["project"] = audit_archive(source)
             report["working_copy"] = source.name
             if a.share:
                 share = stage / "share.3mf"
@@ -260,6 +324,9 @@ def run(a):
                 holds.extend(info["errors"])
                 if not audit["printer"] or not info["targets"]:
                     holds.append("Missing project profile or depositing tools")
+                if setup and (info["settings"].get("printer_settings_id") != [setup["name"]]
+                              or info["settings"].get("nozzle_diameter") != [f'{setup["nozzle_mm"]:g}']):
+                    holds.append("Final printer or nozzle differs from the project")
                 report["changes"] = slices.sequence(info, {})
                 with zipfile.ZipFile(source) as z:
                     cfg = json.loads(z.read("Metadata/project_settings.config")) if "Metadata/project_settings.config" in z.namelist() else {}
@@ -267,8 +334,10 @@ def run(a):
                 holds.extend(report["settings_review"]["issues"])
                 notes.append("Confirm the final export belongs to this project and plate before preflight.")
         elif not holds:
+            if a.printer_model:
+                surface_args.extend(["--model",a.printer_model])
             layout = json.loads(call(CLI, "layout", source, "--out", stage / "layout",
-                                     "--surface",
+                                     "--surface", *surface_args,
                                      *(["--show-face=" + a.show_face] if a.show_face else []),
                                      *(["--upright"] if a.upright else [])))
             placed = report["orientation"] = layout["plates"][0]["placements"][0]["orientation"]
@@ -280,7 +349,7 @@ def run(a):
             finish = None
             if a.finish:
                 report["material"] = a.material
-                finish = report["finish"] = finishing.make_plan(a.finish, placed["surface"], a.material, a.seam)
+                finish = report["finish"] = finishing.make_plan(a.finish, placed["surface"], a.material, a.seam, setup["name"])
                 notes.append("Check the join in Preview. Seam painting and adaptive layers remain manual.")
                 if a.finish == "textured":
                     notes.append("Texture applies to the exterior. Exclude threads, logos and mating surfaces before use.")
@@ -313,14 +382,14 @@ def run(a):
                 if a.printer:
                     machine = best["slice"]["settings"]["printer_settings_id"][0]
                     material = best["slice"]["settings"]["filament_type"][0]
-                    pick = report["owner_profile"] = profiles.Catalog().choose(
+                    pick = report["owner_profile"] = hardware.catalog_for(machine).choose(
                         a.printer, machine, material, a.colour, a.slot, a.confirm)
                     if not pick["selected"]:
                         holds.append("Confirm a single matching owner preset")
                     else:
                         notes.append("Select " + pick["selected"]["preset"] + " in Studio and repeat preflight.")
                 notes.append("Factory colour is a placeholder. Match your actual spool and reslice in Studio.")
-                notes.append("Factory A1 reference, lowest estimated grams among verified trials. Check finish, spool, strength and release.")
+                notes.append(f"Factory {setup['name']} reference, lowest estimated grams among verified trials. Check finish, spool, strength and release.")
         if digest(src) != report["source_sha256"] or digest(stage / ("input" + src.suffix.lower())) != report["source_sha256"]:
             raise ValueError("Input changed during preparation")
         cosmetic = report["cosmetic_review"]
@@ -332,7 +401,7 @@ def run(a):
         (stage / "review.json").write_text(json.dumps(report, indent=2, allow_nan=False))
         stage.rename(a.out)
     info = report.get("reference", report.get("final", {}))
-    return dict(state=report["state"], holds=holds, review=notes, project=report.get("working_copy"),
+    return dict(state=report["state"], hardware=setup, holds=holds, review=notes, project=report.get("working_copy"),
                 packet=str(a.out.resolve()), report=str((a.out / "review.json").resolve()),
                 cosmetic_review=cosmetic, finish_memory=report.get("finish_memory"),
                 layer_steps=info.get("layer_steps"), finish=report.get("finish"), ironing_layers=info.get("ironing_layers"),

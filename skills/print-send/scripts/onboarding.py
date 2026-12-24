@@ -5,10 +5,12 @@ import json
 import math
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
 from pathlib import Path
 
+import hardware
 import finish_memory
 import printlog
 import profiles
@@ -73,8 +75,8 @@ def context(a):
     if not re.fullmatch(r"#[0-9a-f]{6}|white|black", a.colour.lower()):
         raise ValueError("Supply the spool colour as #RRGGBB, white or black")
     fields["colour"] = profiles.colour(a.colour)
-    if a.nozzle != 0.4:
-        raise ValueError("The supplied calibration packets currently cover 0.4 mm nozzles")
+    hardware.diameter(a.nozzle)
+    hardware.model_name(a.model)
     return fields
 
 
@@ -82,11 +84,13 @@ def resolve(fields):
     ref = settings.run(argparse.Namespace(goal="everyday", material=fields["material"],
                                          model=fields["model"], nozzle=fields["nozzle"]))
     family = fields["material"].split("-")[0].upper()
-    preset = profiles.Catalog().choose(fields["printer"], ref["machine"], family,
+    preset = hardware.catalog_for(ref["machine"]).choose(fields["printer"], ref["machine"], family,
                                        fields["colour"], fields["slot"], fields["confirm"])
     choice = preset["selected"]
     limits = fields["range"]
     holds = []
+    if ref.get("unresolved"):
+        holds.append(ref["unresolved"])
     if fields["condition"] != "dry":
         holds.append("Check moisture and confirm dry condition before tuning. Follow the spool maker's drying guidance.")
     if family == "TPU" and fields["material"] != "tpu-ams" and fields["slot"].lower() != "external":
@@ -96,7 +100,12 @@ def resolve(fields):
     elif limits and any(not limits[0] <= t <= limits[1] for t in choice["temperatures"]):
         holds.append("Installed temperatures conflict with the spool label.")
 
-    stamp = profiles.fingerprint([fields, choice, ref.get("factory_filament"), ref.get("factory_process"),
+    process = ref.get("factory_process")
+    # Preserve previously observed A1 results only for the original layer and plate.
+    if (ref["machine"] == finish_memory.MACHINE and ref.get("bed_type")==finish_memory.BED and process
+            and process["initial_layer_print_height"]=="0.2"):
+        process={k:v for k,v in process.items() if k!="initial_layer_print_height" and not k.startswith("support_")}
+    stamp = profiles.fingerprint([fields, choice, ref.get("factory_filament"), process,
                                   [e for e in printlog.read() if e.get("printer") == fields["printer"]
                                    and e.get("event") in printlog.EVENTS]])
     return dict(reference=ref, selected=choice, holds=holds, context_id=stamp)
@@ -148,7 +157,8 @@ def plan(entry, resolved):
                 next_test=next((s["test"] for s in steps if s["status"] != "observed-pass"), None),
                 historical_results=len(entry["history"]) - len(records),
                 owner_reported_settings=draft,
-                estimate_scope="Factory A1 0.4, 0.20 mm Standard, textured PEI. One sample per plate. Missing estimates need a fresh slice.",
+                estimate_scope=("Factory A1 0.4, 0.20 mm Standard, textured PEI. One sample per plate. Missing estimates need a fresh slice."
+                                if sample_costs else "Slice each sample on this setup before estimating cost and time."),
                 scope="Local observations only. Verify the actual preset, plate and slice before sending. No calibration applied or print started.")
 
 
@@ -185,9 +195,39 @@ def record(a, entry, resolved):
         if (not a.orientation or not a.slice or a.result!="pass" or resolved["holds"]
                 or not resolved["selected"] or resolved["reference"].get("unresolved")):
             raise ValueError("Remember only a cooled pass with --orientation, --slice and a verified dry spool setup")
-        row["reuse"] = finish_memory.evidence(a.test, doc)
+        row["reuse"] = finish_memory.evidence(a.test, doc, resolved["reference"])
     entry["history"].append(row)
     return row
+
+
+def adapt_sample(name, step, process):
+    """Map the exact Z stations in the bundled calibration solids to whole layers."""
+    first = float(process["initial_layer_print_height"])
+    h = float(process["layer_height"])
+    if name == "first-layer":
+        step["instructions"] = f"Use a {first:g} mm first layer. Confirm exactly one layer in Preview and check for lift."
+        return {0:0, .2:first}
+    if name == "swatch":
+        step["instructions"] = f"Start at {first:g} mm then use {h:g} mm layers. Compare steps 1 to 5 over white and black."
+        return {0:0, **{i/5:first+(i-1)*h for i in range(1,6)}}
+    base = first+math.ceil(1.2/h)*h
+    step["instructions"] = (f"Import both STLs together as parts of ONE object, preserving XYZ. Assign each filament. "
+        f"Start at {first:g} mm then use {h:g} mm layers. Verify 2, 3 and 4 solid artwork layers from left to right "
+        f"({2*h:g}, {3*h:g}, {4*h:g} mm). Check the backing and opacity after cooling.")
+    return {0:0, 1.28:base, 1.4:base+h, 1.52:base+2*h, 1.76:base+4*h}
+
+
+def write_sample(source, target, levels):
+    data=bytearray(source.read_bytes())
+    if len(data) != 84 + struct.unpack_from("<I",data,80)[0]*50:
+        raise ValueError("Expected the original binary sample")
+    for start in range(84,len(data),50):
+        for offset in (20,32,44):
+            z=round(struct.unpack_from("<f",data,start+offset)[0],5)
+            if z not in levels:
+                raise ValueError("Unexpected calibration step")
+            struct.pack_into("<f",data,start+offset,levels[z])
+    target.write_bytes(data)
 
 
 def packet(out, result):
@@ -206,11 +246,23 @@ def packet(out, result):
             folder.mkdir()
             step["instructions"] = kit["instructions"]
             step["files"] = []
+            ref=result["reference"]
+            levels=None
+            if ref["machine"] != finish_memory.MACHINE and name in ("first-layer","swatch","verified-colour"):
+                if not ref.get("factory_process"):
+                    step["instructions"]="Resolve a compatible initial and regular layer height in Studio before making this sample."
+                    continue
+                levels=adapt_sample(name,step,ref["factory_process"])
             for file in kit["files"]:
                 f = Path(file)
-                if name == "verified-colour" and f.suffix != ".3mf":
+                if levels:
+                    if f.suffix != ".stl":
+                        continue
+                    write_sample(f,folder/f.name,levels)
+                elif name=="verified-colour" and f.suffix != ".3mf":
                     continue
-                shutil.copyfile(f, folder / f.name)
+                else:
+                    shutil.copyfile(f, folder / f.name)
                 step["files"].append(str(Path(name) / f.name))
         (stage / "plan.json").write_text(json.dumps(result, indent=2))
         stage.rename(out)

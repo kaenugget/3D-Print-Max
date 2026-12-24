@@ -43,6 +43,8 @@ class Preparation(unittest.TestCase):
         def fake(script, cmd, *args, **kwargs):
             calls.append(cmd)
             if cmd == "check":
+                self.assertIn("256,256,250",args)
+                self.assertIn("0.6",args)
                 return json.dumps(dict(summary=summary))
             self.assertEqual(script, prepare.CLI)
             self.assertEqual(cmd, "layout")
@@ -55,7 +57,11 @@ class Preparation(unittest.TestCase):
             raise ValueError("Missing slicer")
 
         choice = dict(settings=dict(wall_generator="classic"), supports=["off"], notes=[])
+        ref=dict(factory_machine=dict(name="Bambu Lab P1S 0.6 nozzle", nozzle_mm=.6,
+                    build_volume_mm=[256,256,250],excluded_area=[]),
+                 factory_process=dict(initial_layer_print_height="0.3"),bed_type="Textured PEI Plate")
         with (patch.object(prepare, "call", side_effect=fake),
+              patch.object(prepare,"mesh_reference",return_value=ref),
               patch.object(prepare.finish_memory, "lookup", return_value=choice),
               patch.object(prepare, "recipe", side_effect=run_trial)):
             result = prepare.run(self.args("--spool", "one", "--material", "pla"))

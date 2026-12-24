@@ -71,7 +71,9 @@ def advise(entries, printer, filaments, plate, bed_temp, plate_moved, new_spool)
     # A first layer that is known to have been right: the bed was levelled for it, or the print came out clean.
     since = [e for e in mine[last_event + 1:] if "job" in e]
     good = [e for e in since if e.get("leveling") in ("on", "auto") or e.get("outcome") == "ok"]
-    if not good:
+    if prints and prints[-1].get("outcome") == "unmatched":
+        level = ("ON", "the last print used a different or unknown nozzle or setup")
+    elif not good:
         if last_event >= 0:
             ev = mine[last_event]
             level = ("ON", f'no levelled or clean print on record since the {EVENTS[ev["event"]]} on {ev["time"]}')
@@ -100,6 +102,8 @@ def advise(entries, printer, filaments, plate, bed_temp, plate_moved, new_spool)
         clean = [e for e in used if e.get("outcome") == "ok"]
         if new_spool:
             reasons_on.append(f'"{fil}" is on a new spool')
+        elif used and used[-1].get("outcome") == "unmatched":
+            reasons_on.append(f'last use of "{fil}" had a different or unknown setup')
         elif not clean:
             reasons_on.append(f'no clean print of "{fil}" on record' + (" since the nozzle change" if last_nozzle >= 0 else ""))
         elif used[-1].get("outcome") == "failed":
@@ -112,8 +116,35 @@ def advise(entries, printer, filaments, plate, bed_temp, plate_moved, new_spool)
     return [("bed leveling", *level), ("flow dynamics calibration", *flow)]
 
 
+def for_advice(nozzle=None, setup=None):
+    """Overlay owner verdicts without rewriting the Device history."""
+    path = os.path.join(HOME, "physical-reviews.json")
+    book = {}
+    if os.path.isfile(path):
+        with open(path) as f:
+            book = json.load(f)
+    entries = read()
+    for row in entries:
+        events = book.get(row.get("job_id"), [])
+        if row.get("outcome") not in ("ok","finished"):
+            continue
+        verdict = next((e["clean"] for e in reversed(events) if "clean" in e), None)
+        checks = {k:v for event in events for k,v in event["checks"].items()}
+        if verdict == "no" or any(v in ("fail","mixed") for v in checks.values()):
+            row["outcome"] = "failed"
+        elif verdict == "yes":
+            row["outcome"] = "ok"
+        elif verdict == "unknown":
+            row["outcome"] = "finished"
+        if ((nozzle is not None and row.get("nozzle") != nozzle)
+                or (setup and row.get("setup") != setup)):
+            row["outcome"] = "unmatched"
+            row["leveling"] = "unknown"
+    return entries
+
+
 def cmd_advise(args):
-    for option, verdict, reason in advise(read(), args.printer, args.filament, args.plate, args.bed_temp, args.plate_moved, args.new_spool):
+    for option, verdict, reason in advise(for_advice(args.nozzle, args.setup), args.printer, args.filament, args.plate, args.bed_temp, args.plate_moved, args.new_spool):
         print(f"{option + ':':27}{verdict} - {reason}")
     print("If the send dialog offers Auto for an option, choose Auto instead. What the user says overrides this advice.")
     return 0
@@ -179,6 +210,8 @@ def main():
     job_args(s)
     s.add_argument("--plate-moved", choices=("yes", "no", "unknown"), default="unknown",
                    help="has the plate been taken off or re-seated since the last print? Ask the user; do not guess")
+    s.add_argument("--nozzle", type=float)
+    s.add_argument("--setup")
     s.add_argument("--new-spool", action="store_true", help="the filament is a spool that has not been printed before")
     s.set_defaults(fn=cmd_advise)
 

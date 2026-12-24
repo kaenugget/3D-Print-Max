@@ -4,6 +4,7 @@ import datetime as dt
 from pathlib import Path
 import hashlib
 import intervention
+import watch_report
 
 
 def configure(commands):
@@ -203,8 +204,11 @@ def evaluate(a, path, data, now):
             reason, seconds = "near-finish", max(15, a.remaining)
     if a.observe_only:
         data["observe_only"] = True
+    # Keep a pause latched through obscured dialogs. Re-establish adhesion after motion.
+    resuming = a.state == "printing" and (previous.get("resume_pending") or previous.get("state") == "paused")
+    resume_pending = a.state == "paused" or bool(previous.get("resume_pending") and a.state in ("unknown", "warning", "preparing"))
     stable = bool(
-        (a.stable or previous.get("adhesion") == "observed-stable")
+        (a.stable or (not resuming and previous.get("adhesion") == "observed-stable"))
         and view == "visible"
         and not a.sign
     )
@@ -215,6 +219,8 @@ def evaluate(a, path, data, now):
         raise ValueError("Stable adhesion needs a fresh, clear camera check")
     if a.state == "printing" and not stable and seconds > 60:
         reason, seconds = "adhesion-unverified", 60
+    if resuming:
+        reason, seconds = "post-resume", 5
     if a.sign and a.state == "printing":
         reason, seconds = "failure-recheck", 5
     identity = [a.printer, a.device_job, a.run]
@@ -253,7 +259,8 @@ def evaluate(a, path, data, now):
             reason, seconds = "paused-after-attempt", 60
         elif a.state == "printing":
             reason, seconds = "pause-unverified", 5
-    return dict(
+    row = dict(
+        resume_pending=resume_pending,
         identity_matched=matched,
         sign=a.sign,
         physical_yield="unknown",
@@ -286,3 +293,4 @@ def evaluate(a, path, data, now):
         )
         or a.state == "failed",
     )
+    return watch_report.annotate(data, previous, row, now)

@@ -5,6 +5,8 @@ description: Inspect or repair meshes, generate coupons and mating features, tra
 
 # print-edit
 
+Use [the actual printer and nozzle](../print-guide/PRINTERS.md) for dimensions, orientation, layout, narrow strokes and slicing. Carry the existing 3MF setup through review. Resolve mismatches with the owner before changing it.
+
 For an existing project, use `printmax memory --hardware LABEL` to recover the owner's measured dimensions or `printmax memory --case NAME` for prior results. Verify a matching setup before reusing either.
 
 For a functional or cosmetic change [check access and compare orientations](DESIGN_CHECKS.md) before slicing. Preserve connector roots in test cuts. For flat artwork [compare regions](../print-send/PROOF.md) with the original design and verify both spool assignment and colour thickness on the corrected slice.

@@ -57,6 +57,8 @@ def configure(sub):
     p.add_argument("kind", nargs="?", choices=MODELS)
     p = sub.add_parser("supports", help="Inspect measured slicer gaps on the reference ledge")
     p.add_argument("material", type=str.lower, choices=("pla", "petg", "tpu"))
+    p.add_argument("--model", help="Use this Studio printer instead of the reference A1")
+    p.add_argument("--nozzle", type=float)
     p = sub.add_parser("diagnose", help="Rank possible causes from visible symptoms")
     p.add_argument("symptom", nargs="+")
 
@@ -75,6 +77,20 @@ def run(a):
         data = json.loads((EX / "support/trials.json").read_text())
         if data["model_sha256"] != digest(EX / "support/ledge.stl"):
             raise ValueError("Support test model differs from the sliced reference")
+        if getattr(a, "model", None) is not None or getattr(a, "nozzle", None) is not None:
+            import settings
+            if not a.model or a.nozzle is None:
+                raise ValueError("Supply --model and --nozzle together")
+            ref=settings.reference(a.model,a.nozzle,a.material,settings.GOALS["everyday"][0])
+            if ref.get("unresolved"):
+                raise ValueError(ref["unresolved"])
+            if ref["machine"] != data["machine"]:
+                process=ref["factory_process"]
+                return dict(material=a.material, machine=ref["machine"], process=process["name"],
+                            layer_height_mm=float(process["layer_height"]),
+                            factory_support={k:v for k,v in process.items() if k.startswith("support_")},
+                            trials=[],sample=str(EX / "support/ledge.stl"),
+                            evidence="Factory settings only. Slice the ledge with this hardware. Check the actual gap and support paths, then inspect removal and sag after cooling.")
         return {
             "material": a.material,
             "process": data["process"],

@@ -181,6 +181,12 @@ def bind(a, report, history):
         current["colour_words"] = sorted(set(current["colour_words"]) | set(old.get("colour_words", [])))
         if old.get("design_sha") and current["design_sha"] != old["design_sha"]:
             current["generated"] = True
+        if old.get("batch_size") and not current.get("batch_size"):
+            issues.append("batch-size-required")
+            current["batch_size"] = old["batch_size"]
+        if old.get("design_criteria") and current.get("case") != old.get("case"):
+            issues.append("design-case-changed")
+            current.update(case=old["case"], design_criteria=old["design_criteria"])
         for key in ("generated", "enclosed", "fit", "pockets", "design_needed"):
             current[key] |= old.get(key, False)
         current["goals"] = sorted(set(current["goals"]).union(old.get("goals", [])))
@@ -248,6 +254,7 @@ def bind(a, report, history):
         issues.append("pocket-spec-required")
     needed = (
         bool(a.design)
+        or bool(current.get("design_criteria"))
         or current["generated"]
         or bool(goals - {"art", "batch"})
         or current["fit"]

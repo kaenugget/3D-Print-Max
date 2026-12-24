@@ -10,6 +10,8 @@ printmax settings snap --material petg --model A1 --nozzle 0.4
 printmax settings grip --material tpu --model A1 --nozzle 0.4
 ```
 
+Use [printer and nozzle selection](PRINTERS.md) for other setups. Run `printmax printers` first.
+
 Without a model the command returns a proposed experiment for a 0.4 mm nozzle. Adding a model and nozzle looks up compatible factory entries through local Bambu Studio inheritance. Missing or ambiguous profiles return `unresolved`. The process and material are looked up separately. Confirm the combination in Studio. For example, a fast process can still be limited by filament flow. No settings are applied. For owner-specific jobs follow [preflight](../print-send/PREFLIGHT.md) first. Read the actual spool label, first-layer and later targets, and plate selection. Keep owner preferences private.
 
 ## Which material first?

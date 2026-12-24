@@ -146,6 +146,9 @@ class Workshop(Fixture):
         )
         self.assertIn("unassigned-reference-part", report["holds"])
         self.assertIn("wrong-or-missing-artwork", report["holds"])
+        check = report["checks"][0]
+        self.assertEqual(check["wrong_or_missing"], check["wrong_tool"] + check["no_path"] + check["ambiguous"])
+        self.assertGreater(check["no_path"], 0)
 
     def test_photo(self):
         # A synthetic overhead frame with only one of the two deposited strokes.

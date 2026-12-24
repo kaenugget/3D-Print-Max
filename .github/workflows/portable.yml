@@ -30,6 +30,8 @@ jobs:
           python -B -m unittest discover -s tests -p test_agent_copies.py -v
           python -B -m unittest discover -s tests -p test_multi_client.py -v
           python -B -m unittest discover -s tests -p test_settings.py -v
+          python -B -m unittest discover -s tests -p test_printers.py -v
+          python -B -m unittest discover -s tests -p test_owner_workflow.py -v
           python -B -m unittest discover -s tests -p test_library.py -v
       - name: Verify MCP with a real stdio client
         run: |

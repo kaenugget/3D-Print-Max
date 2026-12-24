@@ -4,7 +4,7 @@ from pathlib import Path
 from slices import SEAMS
 
 
-def make_plan(mode, surface, material, seam):
+def make_plan(mode, surface, material, seam, machine=None):
     if mode not in ("auto", "smooth", "textured", "iron"):
         raise ValueError("Unknown surface finish")
     family = material.split("-")[0]
@@ -23,13 +23,19 @@ def make_plan(mode, surface, material, seam):
                     fuzzy_skin="external" if textured else "none", **SEAMS[seam])
     if textured:
         settings.update(fuzzy_skin_thickness="0.2", fuzzy_skin_point_distance="0.8", fuzzy_skin_first_layer="0")
-    return dict(mode=mode, seam=seam, settings=settings, geometry=surface,
+    if machine and machine != "Bambu Lab A1 0.4 nozzle":
+        settings.pop("outer_wall_speed")
+    return dict(**({"machine":machine} if machine else {}), mode=mode, seam=seam, settings=settings, geometry=surface,
                 limits="Trial speeds are requested ceilings. Verify visible faces, strength and fit on a cooled sample.")
 
 
 def check(plan, cfg, info, overrides):
     expected = plan["settings"]
     issues = []
+    machine=plan.get("machine", "Bambu Lab A1 0.4 nozzle")
+    if ("machine" in plan or "printer_settings_id" in cfg) and (info["settings"].get("printer_settings_id") != [machine]
+            or cfg.get("printer_settings_id") != machine or info["settings"].get("nozzle_diameter") != [machine.rsplit(" ",2)[1]]):
+        issues.append("finish-hardware-mismatch")
     for key, value in expected.items():
         if cfg.get(key) not in (value, [value]) or info["settings"].get(key) != [value]:
             issues.append("finish-mismatch-" + key)
@@ -47,7 +53,7 @@ def read(path):
     report = json.loads(Path(path).read_text())
     plan = report.get("finish")
     if not plan or report.get("state") != "review" or plan != make_plan(
-        plan["mode"], plan["geometry"], report["material"], plan["seam"]
+        plan["mode"], plan["geometry"], report["material"], plan["seam"], plan.get("machine")
     ):
         raise ValueError("Use a successful mesh finish review.json")
     return plan

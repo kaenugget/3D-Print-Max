@@ -1,9 +1,9 @@
 """Read-only process trials and exact factory lookups. Never writes a project."""
 
+import re
 from pathlib import Path
-import json
-import math
 
+import hardware
 import profiles
 
 GUIDE = Path(__file__).resolve().parents[2] / "print-guide"
@@ -143,58 +143,146 @@ NOTES = {
 
 
 def configure(sub):
+    p = sub.add_parser("printers", help="List installed Studio machines and nozzle sizes")
+    p.add_argument("--model", help="Filter by exact model, e.g. P1S or 'Prusa MINI'")
     p = sub.add_parser(
         "settings", help="Pair a print goal with a filament and optional installed Studio profiles"
     )
     p.add_argument("goal", nargs="?", choices=GOALS)
     p.add_argument("--material", type=str.lower, choices=FILAMENTS)
-    p.add_argument("--model", help="Bambu model such as A1. Omit for offline trials.")
-    p.add_argument("--nozzle", type=float, help="These process trials require a 0.4 mm nozzle")
+    p.add_argument("--model", help="Model from printers, e.g. P1S or 'Prusa MINI'")
+    p.add_argument("--nozzle", type=float, help="Installed nozzle diameter in mm")
 
 
-def lookup(catalog, kind, base, machine):
-    folder = catalog.system / kind
-    keys = (
-        (
-            "nozzle_temperature_initial_layer",
-            "nozzle_temperature",
-            "textured_plate_temp_initial_layer",
-            "textured_plate_temp",
-            "filament_max_volumetric_speed",
-        )
-        if kind == "filament"
-        else (
-            "layer_height",
-            "wall_loops",
-            "sparse_infill_density",
-            "top_shell_layers",
-            "bottom_shell_layers",
-        )
-    )
-    matches = []
-    for file in sorted(folder.glob(base + " @*.json")):
+def compatible(catalog, kind, machine, accept):
+    for name in sorted(catalog.factory_files(kind)):
+        if not accept(name):
+            continue
         try:
-            d, _ = catalog.resolve(kind, file.stem, True)
-            compatible = d.get("compatible_printers")
-            if not isinstance(compatible, list) or machine not in compatible or d.get("name") != file.stem:
+            d, _ = catalog.resolve(kind, name, True)
+            allowed = d.get("compatible_printers")
+            if isinstance(allowed, list) and machine in allowed and d.get("name") == name:
+                yield d
+        except hardware.INVALID:
+            continue
+
+
+def values(profile, *keys):
+    data = {k: profiles.at(profile.get(k)) for k in keys}
+    for v in data.values():
+        if type(v) not in (int, float, str):
+            raise ValueError("Missing or invalid profile value")
+        hardware.number(str(v).removesuffix("%"))
+    return data
+
+
+def filament(catalog, base, machine):
+    matches = []
+    for d in compatible(catalog, "filament", machine, lambda name: name.split(" @")[0] == base):
+        for plate, prefix in (("Textured PEI Plate", "textured_plate"), ("High Temp Plate", "hot_plate")):
+            try:
+                fields = values(
+                    d,
+                    "nozzle_temperature_initial_layer",
+                    "nozzle_temperature",
+                    prefix + "_temp_initial_layer",
+                    prefix + "_temp",
+                    "filament_max_volumetric_speed",
+                )
+            except hardware.INVALID:
                 continue
-            values = {key: profiles.at(d.get(key)) for key in keys}
-            if any(
-                not isinstance(v, (int, float, str))
-                or not math.isfinite(float(str(v).rstrip("%")))
-                or float(str(v).rstrip("%")) <= 0
-                for v in values.values()
+            matches.append((dict(name=d["name"], **fields), plate))
+            break
+    return matches[0] if len(matches) == 1 else (None, None)
+
+
+def process(catalog, machine, target):
+    # A desired height is a search key only. Never synthesize a process by scaling speeds or widths.
+    label, tier = target.split(" ", 1)
+    wanted = round(float(label[:-2]) * machine["nozzle_mm"] / 0.4, 4)
+    choices, heights = [], set()
+    for d in compatible(catalog, "process", machine["name"], lambda n: n[:1].isdigit()):
+        try:
+            fields = values(
+                d,
+                "layer_height",
+                "wall_loops",
+                "sparse_infill_density",
+                "top_shell_layers",
+                "bottom_shell_layers",
+                "initial_layer_print_height",
+            )
+            height = float(fields["layer_height"])
+            if not all(
+                machine["min_layer_mm"] <= n <= machine["max_layer_mm"]
+                for n in (height, float(fields["initial_layer_print_height"]))
             ):
                 continue
-            matches.append(dict(name=file.stem, **values))
-        except (OSError, ValueError, TypeError, AttributeError, IndexError):
+        except hardware.INVALID:
             continue
+        name = d["name"]
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)mm (.+)", name.split(" @")[0])
+        if not match or float(match[1]) != height:
+            continue
+        for key in ("support_top_z_distance", "support_object_xy_distance", "support_interface_top_layers"):
+            try:
+                fields.update(values(d, key))
+            except hardware.INVALID:
+                continue
+        heights.add(height)
+        kind = match[2]
+        if height == wanted and kind == tier:
+            rank = 0
+        elif (
+            height == wanted
+            and tier in ("Fine", "Optimal", "Draft")
+            and kind in ("High Quality", "Standard")
+        ):
+            rank = 1 if kind == "High Quality" else 2
+        elif tier == "Standard" and name == machine["default_process"] and kind == "Standard":
+            rank = 3
+        else:
+            continue
+        choices.append((rank, dict(name=name, **fields)))
+    machine["layer_heights_mm"] = sorted(heights)
+    if not choices:
+        return None
+    best = min(rank for rank, _ in choices)
+    matches = [d for rank, d in choices if rank == best]
     return matches[0] if len(matches) == 1 else None
 
 
+def reference(model, nozzle, material, target, catalog=None):
+    catalog = catalog or profiles.Catalog(factory_only=True)
+    ref = dict(
+        machine=hardware.machine_name(model, nozzle, catalog),
+        nozzle_mm=nozzle,
+        factory_filament=None,
+        factory_process=None,
+    )
+    try:
+        machine = ref["factory_machine"] = hardware.select(catalog, model, nozzle)
+    except ValueError as exc:
+        ref["unresolved"] = str(exc)
+        return ref
+    ref["factory_filament"], ref["bed_type"] = filament(catalog, FILAMENTS[material], machine["name"])
+    ref["factory_process"] = process(catalog, machine, target)
+    missing = [k for k in ("filament", "process") if not ref["factory_" + k]]
+    if missing:
+        ref["unresolved"] = (
+            "Missing or ambiguous compatible " + " and ".join(missing) + ". Verify manually in Studio."
+        )
+    else:
+        ref["units"] = "Factory references only. Nozzle and bed in °C, flow in mm³/s, layer height in mm."
+    return ref
+
+
 def run(a):
-    if a.nozzle not in (None, 0.4):
-        raise ValueError("Trials cover 0.4 mm only. Select a matching nozzle process in Studio.")
+    if (a.model is None) != (a.nozzle is None):
+        raise ValueError("Supply --model and --nozzle together")
+    if a.model is not None:
+        hardware.diameter(a.nozzle)
+        hardware.model_name(a.model)
     family = a.material.split("-")[0] if a.material else None
     if not a.goal:
         return dict(
@@ -203,13 +291,11 @@ def run(a):
     process, families, trial, check = GOALS[a.goal]
     if family not in families.split():
         raise ValueError("Choose --material from these families for this trial: " + families)
-    if a.model and a.nozzle is None:
-        raise ValueError("Supply the installed --nozzle in mm with --model")
     result = dict(
         goal=a.goal,
         filament=FILAMENTS[a.material],
         process_target=process,
-        nozzle_mm=0.4,
+        nozzle_mm=a.nozzle or 0.4,
         experiment=trial,
         inspect=check,
         material_note=NOTES[family],
@@ -219,8 +305,9 @@ def run(a):
     from community import recipes
 
     result["community_trials"] = [
-        trial for trial in recipes(family, a.goal)
-        if (not a.model or trial["printer"] == a.model)
+        trial
+        for trial in recipes(family, a.goal)
+        if (not a.model or trial["printer"].casefold() == hardware.model_name(a.model).casefold())
         and (not a.nozzle or trial["nozzle_mm"] == a.nozzle)
         and (not trial["product"] or trial["product"] == result["filament"])
     ]
@@ -229,15 +316,18 @@ def run(a):
             "Stiffer TPU for AMS. Confirm compatibility with the exact feeder. Retest flexibility."
         )
     if a.model:
-        machine = f"Bambu Lab {a.model.strip()} 0.4 nozzle"
-        catalog = profiles.Catalog()
-        result["machine"] = machine
-        for kind, target in (("filament", result["filament"]), ("process", process)):
-            result["factory_" + kind] = lookup(catalog, kind, target, machine)
-        if not result["factory_filament"] or not result["factory_process"]:
-            result["unresolved"] = "Missing or ambiguous factory match. Verify manually in Studio."
-        else:
-            result["units"] = (
-                "Factory references only. Nozzle and textured PEI in °C, flow in mm³/s, layer height in mm."
+        result.update(reference(a.model, a.nozzle, a.material, process))
+        selected = result["factory_process"]
+        result["process_target"] = selected["name"] if selected else process.split(" ", 1)[1]
+        if a.goal == "logo":
+            result["experiment"] = (
+                "Slice a depth ladder over the actual base colour. Check solid artwork in Preview."
             )
+            if selected:
+                depths = ", ".join(f"{n * float(selected['layer_height']):g}" for n in (2, 3, 4))
+                result["experiment"] = (
+                    f"Compare {depths} mm of solid artwork over the actual base colour. Check opacity after cooling."
+                )
+        if "0.16 mm" in trial:
+            result["experiment"] = trial.replace("0.16 mm", "the installed standard process")
     return result

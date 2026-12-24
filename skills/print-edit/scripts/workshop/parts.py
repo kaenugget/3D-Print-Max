@@ -104,11 +104,11 @@ def calibrate(a, folder):
 
         swatch.write(folder, parts)
         extra["project"] = dict(file="colour.3mf", sha256=hash_file(folder / "colour.3mf"))
-        if a.verify_a1:
+        if a.verify_a1 or a.verify:
             from support import verify_swatch
 
             extra["reference_slice"] = verify_swatch(folder, a, trials, float(top))
-        instruction = f"Open colour.3mf with two filaments or import both STLs together as parts of ONE object, preserving XYZ. Assign backing and artwork. First layer {a.first} mm, then {step} mm throughout. Disable adaptive heights. Step through Filament preview at each centre. Clipped corner is thinnest. Check the cooled colours over solid backing."
+        instruction = f"Open colour.3mf with two filaments or import both STLs together as parts of ONE object, preserving XYZ. Assign backing and artwork. First layer {a.first} mm, then {step} mm throughout. Use solid backing and disable adaptive heights. Step through Filament preview at each centre. Clipped corner is thinnest. Check the cooled colours over solid backing."
     elif a.kind == "thread":
         d = bounded(a.diameter, 4, 50)
         p = bounded(a.pitch, 0.6, min(5, d / 3))

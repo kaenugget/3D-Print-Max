@@ -91,6 +91,9 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(
                     (await tool("trial_settings", material="pla", goal="logo"))["experiment"]
                 )
+                trial = await tool("trial_settings", material="pla", goal="logo", model="P1S", nozzle=0.6)
+                self.assertEqual(trial["machine"], "Bambu Lab P1S 0.6 nozzle")
+                self.assertNotIn("A1",trial["process_target"])
                 self.assertTrue((await tool("print_recipes"))["recipes"])
                 self.assertTrue((await tool("diagnose", symptom="corners lifting"))["hypotheses"])
                 for args in [{"file_id": "../file"}, {"file_id": "slice-1", "plate": 2}]:

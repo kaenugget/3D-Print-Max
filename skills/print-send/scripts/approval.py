@@ -1,0 +1,478 @@
+"""Local visual readback. Approval is given by the owner in chat, never by this file."""
+
+import base64
+import html
+import json
+import math
+import re
+import secrets
+import time
+from pathlib import Path
+
+import criteria
+import plate_image
+import printlog
+import profiles
+import slices
+
+
+def configure(sub):
+    p = sub.add_parser(
+        "preview", help="Build a private visual approval from the exact Studio export"
+    )
+    p.add_argument("id")
+    p.add_argument("--gui", required=True)
+    p.add_argument(
+        "--brief",
+        action="store_true",
+        help="Keep detailed evidence in the local report",
+    )
+    p.add_argument(
+        "--item",
+        required=True,
+        action="append",
+        metavar="NAME=COUNT",
+        help="Name and quantity checked in Studio on this plate, repeat per item",
+    )
+    p.add_argument(
+        "--decision",
+        action="append",
+        default=[],
+        metavar="SETTING=WHY",
+        help="Reason for a chosen setting. Values come from this slice.",
+    )
+    p.add_argument("--price-kg", type=float, help="Blended filament price per kg")
+    p.add_argument(
+        "--currency",
+        default=None,
+        help="Three-letter currency code for the material estimate",
+    )
+    p.add_argument(
+        "--watch", choices=("off", "quiet", "smart", "detailed"), default="off"
+    )
+    p.add_argument("--leveling", choices=("on", "off", "auto"), required=True)
+    p.add_argument("--flow-cal", choices=("on", "off", "auto", "none"), required=True)
+    p.add_argument("--bed-temp", type=int, required=True)
+
+
+def brief(report):
+    gui = report["gui"]
+    return {
+        "settings": gui["settings"],
+        "targets": gui["targets"],
+        "bed_targets": gui["bed_targets"],
+        "printable_area": gui["printable_area"],
+        "tool_changes": len(gui["tool_changes"]),
+        "object_ids": sorted(gui["object_layers"]),
+        "partial_object_ids": gui["unmapped_deposition"],
+        "regions": report["regions"],
+        "plate_audit": report["audit"]["status"],
+        "preset_overrides": report["audit"]["installed_changes"],
+        "profile_temperatures": report["audit"]["temperatures"],
+        "process_overrides": report["audit"]["process_overrides"],
+        "object_overrides": report["project_overrides"],
+        "export_audit": report.get("export_audit", {}).get("status"),
+        "layer_steps": gui["layer_steps"],
+        "first_layer": gui["footprint"].get("warning"),
+        "reasons": {
+            k: (p["selected"] or {}).get("reason")
+            for k, p in report["profiles"].items()
+        },
+    }
+
+
+def pairs(items, counts=False):
+    out = {}
+    for item in items:
+        k, sep, v = item.partition("=")
+        k, v = k.strip(), v.strip()
+        if not k or len(k) > 160 or not sep or not v or len(v) > 500 or k in out:
+            raise ValueError("Supply distinct name=value entries")
+        if counts and (not v.isdecimal() or not 1 <= int(v) <= 1000000):
+            raise ValueError("Use positive whole item quantities")
+        out[k] = int(v) if counts else v
+    return out
+
+
+def options(a):
+    return {"leveling": a.leveling, "flow_cal": a.flow_cal, "bed_temp": a.bed_temp}
+
+
+def create(a, job, history, checksum):
+    if job["state"] not in ("ready", "hold") or not job.get("brief"):
+        raise ValueError("Run a fresh preflight before generating an approval")
+    if (
+        job["gui_sha"] != checksum(a.gui)
+        or job["project_sha"] != checksum(job["project"])
+        or any(checksum(k) != v for k, v in job["evidence"].items())
+        or job["constraints"] != criteria.current(job["case"])
+    ):
+        raise ValueError("A reviewed input changed. Repeat preflight.")
+    info = job["brief"]
+    settings = info["settings"]
+    image = plate_image.Plate(
+        info["printable_area"], settings.get("filament_colour", [])
+    )
+    gui = slices.inspect(a.gui, job["plate"], drawing=image, budget=True)
+    if gui["sha256"] != job["sha"] or job["gui_sha"] != checksum(a.gui):
+        raise ValueError("Plate changed during review")
+    items = pairs(a.item, True)
+    choices = pairs(a.decision)
+    decisions = []
+    for k, reason in choices.items():
+        if k not in settings:
+            raise ValueError("Decision needs a setting recorded in this slice: " + k)
+        decisions.append({"setting": k, "value": settings[k], "reason": reason})
+    price = a.price_kg
+    if (price is None) != (a.currency is None) or (
+        price is not None
+        and (
+            not re.fullmatch("[A-Z]{3}", a.currency)
+            or not math.isfinite(price)
+            or not 0 <= price <= 1000000
+        )
+    ):
+        raise ValueError(
+            "Use a nonnegative --price-kg and three-letter --currency together"
+        )
+    grams = gui["grams"]
+    cost = (
+        {
+            "amount": round(price * grams / 1000, 2),
+            "currency": a.currency,
+            "per_kg": price,
+        }
+        if price is not None and grams is not None
+        else None
+    )
+    holds = list(job["issues"]) + gui["errors"]
+    if not image.drawn:
+        holds.append("no-plate-paths")
+    initial = gui["bed_targets"][0]
+    if not 0 <= a.bed_temp <= 200 or (initial and initial != [a.bed_temp]):
+        holds.append("bed-target-mismatch")
+    if (
+        not gui["unmapped_deposition"]
+        and gui["object_layers"]
+        and len(gui["object_layers"]) != sum(items.values())
+    ):
+        holds.append("object-count-review")
+    if job.get("batch_size") and sum(items.values()) > job["batch_size"]:
+        holds.append("plate-exceeds-order")
+    if job["stage"] == "single-replacement" and sum(items.values()) != 1:
+        holds.append("batch-evidence-required")
+    if job["stage"] == "pilot" and sum(items.values()) != 1:
+        holds.append("pilot-must-be-one-piece")
+    if job["stage"] == "first-plate" and sum(items.values()) < 2:
+        holds.append("check-representative-plate")
+    job["items"] = items
+    holds.extend(criteria.check_batch(job, history))
+    unknown = list(job["unassessed"])
+    if not initial:
+        unknown.append("bed target absent from paths, verify the dialog value")
+    if not image.known:
+        unknown.append("bed dimensions absent, map uses a 320 mm window")
+    if image.missing or image.unknown:
+        unknown.append("incomplete path map, check the actual Studio Preview")
+    if not job["clear_until"] > time.time():
+        unknown.append("plate clearance")
+    if job["stage"] in ("pilot", "first-plate", "repeat") and (
+        not gui["object_layers"] or gui["unmapped_deposition"]
+    ):
+        unknown.append("object grouping, count all copies in Studio")
+    if not cost:
+        unknown.append("material cost")
+    card = {
+        "job": job["name"],
+        "printer": job["printer"],
+        "plate": job["plate"],
+        "items": items,
+        "studio": job["metrics"]["gui"],
+        "filament_grams": gui.get("filament_grams"),
+        "cli": job["metrics"]["cli"],
+        "differences": job["differences"],
+        "material_cost": cost,
+        "options": options(a),
+        "monitoring": a.watch,
+        "pause_layers": job["pause_layers"],
+        "routes": job["routes"],
+        "presets": [
+            {"name": m["preset"], "reason": m["reason"], "slot": m["key"][-1]}
+            for m in job["mappings"]
+        ],
+        "decisions": decisions,
+        "evidence": info,
+        "projection": image.evidence(),
+        "constraints": job["constraints"],
+        "self_review": job["self_review"],
+        "sample": job["sample"],
+        "stage": job["stage"],
+        "holds": sorted(set(holds)),
+        "unverified": unknown,
+        "gcode_sha256": job["sha"],
+        "gui_sha256": job["gui_sha"],
+        "project_sha256": job["project_sha"],
+    }
+    folder = Path(printlog.HOME) / "approvals" / job["id"] / secrets.token_hex(8)
+    folder.mkdir(mode=0o700, parents=True)
+    png = image.png()
+    for name, payload in (
+        ("plate.png", png),
+        ("review.html", render(card, png).encode()),
+        ("review.json", json.dumps(card, indent=2, allow_nan=False).encode()),
+    ):
+        (folder / name).write_bytes(payload)
+    hashes = {str(p): checksum(p) for p in folder.iterdir()}
+    key = profiles.fingerprint([job["key"], card, hashes]) if not holds else None
+    job.update(
+        approval={
+            "key": key,
+            "filament_grams": gui.get("filament_grams"),
+            "options": options(a),
+            "files": hashes,
+            "watch": a.watch,
+            "created": time.time(),
+            "cost": cost,
+        }
+        if key
+        else None
+    )
+    return {
+        "approval": key,
+        "report": str(folder / "review.html"),
+        "image": str(folder / "plate.png"),
+        "receipt": str(folder / "review.json"),
+        "summary": (
+            {
+                k: card[k]
+                for k in (
+                    "job",
+                    "printer",
+                    "plate",
+                    "items",
+                    "studio",
+                    "material_cost",
+                    "options",
+                    "monitoring",
+                    "pause_layers",
+                    "routes",
+                    "decisions",
+                    "stage",
+                    "holds",
+                    "unverified",
+                )
+            }
+            | {"regions": info["regions"]}
+        )
+        if a.brief
+        else card,
+        "next_step": "Resolve holds and repeat review."
+        if holds
+        else "Show the plate and choices. Check Studio Preview, live slots, printer, bed and start options. Wait for explicit go.",
+    }
+
+
+def verify(a, job, history, checksum):
+    receipt = job.get("approval")
+    if (
+        not receipt
+        or not a.approval
+        or a.approval != receipt["key"]
+        or receipt["options"] != options(a)
+        or not 0 <= time.time() - receipt["created"] <= 900
+        or any(checksum(p) != h for p, h in receipt["files"].items())
+        or criteria.current(job["case"]) != job["constraints"]
+        or criteria.check_batch(job, history)
+    ):
+        raise ValueError(
+            "Missing, changed or stale approval evidence. Repeat review and obtain a fresh go."
+        )
+
+
+def render(card, png):
+    def esc(value):
+        return html.escape(str(value))
+
+    def show(value):
+        return " · ".join(map(str, value)) if isinstance(value, list) else str(value)
+
+    def rows(pairs):
+        return "".join(f"<li><b>{esc(k)}</b> {esc(show(v))}</li>" for k, v in pairs)
+
+    def temp(phases):
+        first, later = (" / ".join(f"{v:g}" for v in phase) for phase in phases)
+        if not first and not later:
+            return "Target unavailable"
+        if not first:
+            return later + " °C on later layers"
+        if not later:
+            return first + " °C on layer 1"
+        return (first if first == later else first + " → " + later) + " °C"
+
+    e, s, studio = card["evidence"], card["evidence"]["settings"], card["studio"]
+
+    def setting(k, suffix=""):
+        return show(s[k]) + suffix if s.get(k) else "Unknown"
+
+    secs = studio["seconds"]
+    duration = f"{secs // 3600}h {secs // 60 % 60:02d}m" if secs else "Time unknown"
+    cost = card["material_cost"]
+    price = f" · {cost['currency']} {cost['amount']:.2f} in filament" if cost else ""
+    src = base64.b64encode(png).decode()
+    items = " · ".join(f"{qty} × {esc(name)}" for name, qty in card["items"].items())
+    title = (
+        "Hold for review" if card["holds"] else "Check live settings before approval"
+    )
+    colours = []
+    for tool, route in card["routes"].items():
+        shade = route["slice_colour"] or "unknown"
+        swatch = (
+            f'<i style="background:{shade}"></i>'
+            if re.fullmatch(r"#[0-9A-Fa-f]{6}", shade)
+            else ""
+        )
+        preset = next(
+            (
+                p
+                for p in card["presets"]
+                if p["slot"].casefold() == route["slot"].casefold()
+            ),
+            {},
+        )
+        phases = temp(e["targets"][tool])
+        weights = card.get("filament_grams") or []
+        if int(tool) < len(weights):
+            phases += f" · {weights[int(tool)]:g} g"
+        colours.append(
+            f"<li>{swatch} <b>{esc(route['slot'])}</b> {esc(shade)} · {esc(phases)}<br><small>{esc(preset.get('name', 'Preset unverified'))} · {esc(preset.get('reason', 'unknown'))}</small></li>"
+        )
+    regions = []
+    for r in e["regions"]:
+        location = ""
+        if "location" in r:
+            x, y = r["location"]
+            location = f" · XY {x:g}, {y:g} mm"
+        status = "Unverified"
+        if r["assignment"] == "wrong":
+            status = "Wrong filament"
+        elif r["coverage"] == "missing":
+            status = "Missing paths"
+        elif r["depth"] == "thin":
+            status = "Too thin"
+        elif (
+            r["depth"] == "meets target"
+            and r["coverage"] == "present"
+            and r["assignment"] == "match"
+        ):
+            status = "Meets target"
+        note = f"Expected {r['slot']} {r['colour'].upper()}"
+        if r["assignment"] == "match":
+            note = f"{r['slot']} matches"
+        elif r["assignment"] == "wrong" and "location" in r:
+            note += f" · observed {r.get('observed_slot') or '?'} {r.get('observed_colour') or '?'}"
+        if "cells" in r:
+            note += (
+                f" · {r['thin_cells']} thin, {r['wrong_cells']} wrong tool, "
+                f"{r['missing_cells']} missing, {r['ambiguous_cells']} ambiguous of {r['cells']} samples"
+            )
+        depth = r["depth"]
+        if r.get("measured_mm") is not None:
+            depth = f"{r['measured_mm']:g} mm"
+        result = f"{note} · coverage {r['coverage']} · depth {depth} · minimum {r['minimum_mm']:g} mm"
+        style = "met" if status == "Meets target" else "issue"
+        regions.append(
+            f'<li><strong class="{style}">{status}</strong> <b>{esc(r["role"])}</b>'
+            f"<small>{esc(location)}</small><br>{esc(result)}</li>"
+        )
+    fields = {
+        "layer_height": "Layer height",
+        "wall_loops": "Walls",
+        "sparse_infill_density": "Infill",
+        "enable_support": "Supports",
+        "wall_generator": "Wall generator",
+        "initial_layer_speed": "First layer speed",
+    }
+
+    def label(k):
+        return fields.get(k, k.replace("_", " ").capitalize())
+
+    opts = card["options"]
+    settings = [
+        (
+            "Layers",
+            setting("layer_height", " mm") + " · " + setting("wall_loops", " walls"),
+        ),
+        (
+            "Infill",
+            setting("sparse_infill_density") + " " + setting("sparse_infill_pattern"),
+        ),
+        ("Wall generator", setting("wall_generator").capitalize()),
+        ("Supports", {"0": "Off", "1": "On"}.get(setting("enable_support"), "Unknown")),
+        (
+            "Surface",
+            "Fuzzy skin "
+            + setting("fuzzy_skin").replace("_", " ")
+            + " · brim "
+            + setting("brim_type").replace("_brim", ""),
+        ),
+        ("Bed", setting("curr_bed_type") + " · " + temp(e["bed_targets"])),
+        ("Start target", f"{opts['bed_temp']} °C"),
+    ]
+    decisions = [
+        (label(d["setting"]), show(d["value"]) + " — " + d["reason"])
+        for d in card["decisions"]
+    ]
+    overrides = [
+        (label(k), f"{show(v[0])} → {show(v[1])}")
+        for k, v in e["process_overrides"].items()
+    ]
+    explanations = {
+        "design-required": "Compare the artwork with the intended design.",
+        "missing-intended-colour": "Verify the intended colours against the loaded spools.",
+        "artwork-required": "Check the thin strokes in Studio.",
+        "artwork-mismatch": "The selected spool or surface colour is wrong. Fix the assignment first.",
+        "artwork-thin": "The colour is shallower than requested.",
+        "artwork-unassessed": "An artwork point could not be verified.",
+        "project-filament_scarf_seam_type": "Resolve the scarf seam difference between project and slice.",
+        "object-count-review": "The quantity differs from the sliced object IDs. Check grouping in Studio.",
+        "bed-target-mismatch": "The first bed target differs from the selected temperature.",
+        "slice-discrepancy": "Review the Studio and CLI estimates and settings below.",
+    }
+    problems = " ".join(
+        explanations.get(k, k.replace("-", " ").replace("_", " ") + ".")
+        for k in card["holds"]
+    )
+    view = card["projection"]
+    focus = view["focus"] or {"zoom": 1, "cx": 0.5, "cy": 0.5}
+    shift = f"translate({50 - 100 * focus['cx']:.2f}%,{50 - 100 * focus['cy']:.2f}%)"
+    changes = rows(overrides) or "<li>No compared process differences recorded.</li>"
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>Print review · {esc(card["job"])}</title>
+<style>
+body{{margin:0 auto;max-width:820px;padding:14px;color:#193538;background:#fbfcfb;font:14px/1.46 system-ui;overflow-wrap:anywhere}}
+h1{{font-size:24px;margin:8px 0 0;letter-spacing:-.7px}}h2{{font-size:15px;margin:12px 0 3px}}
+small,figcaption{{font-size:12px;color:#486367}}figure{{margin:0}}.map{{overflow:hidden;border-radius:12px;position:relative;background:#dfe5ea}}
+img{{display:block;width:100%}}input#zoom:checked~.map img{{transform:scale({focus["zoom"]}) {shift}}}
+input{{margin:12px 4px 9px 0;accent-color:#11685c}}label{{font-size:13px;cursor:pointer}}figcaption{{margin-top:6px}}
+section{{display:grid;grid-template-columns:1fr 1.15fr;gap:24px}}ul{{padding:0;margin:0;list-style:none}}
+li{{padding:2px 0}}i{{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #819b9a;vertical-align:middle}}
+aside{{background:#fff0d4;padding:12px 16px;border-radius:12px;margin:14px 0 4px}}details{{padding:9px 0;border-top:1px solid #cddbd8}}summary{{cursor:pointer;font-weight:600}}pre{{white-space:pre-wrap;font-size:12px}}
+strong{{display:inline-block;font-size:12px;line-height:1.7;padding:0 7px;margin:4px 5px 1px 0;border-radius:6px}}.met{{color:#075649;background:#d9eee7}}.issue{{color:#8a3609;background:#ffead0}}
+.spools{{display:grid;grid-template-columns:1fr 1fr;gap:5px 15px;margin-bottom:9px}}
+@media(max-width:590px){{section,.spools{{display:block}}.map{{max-width:335px;margin:auto}}}}
+</style><small>3D PRINT MAX · {esc(card["printer"])} · {esc(setting("printer_settings_id"))} · Plate {card["plate"]}</small>
+<h1>{items}</h1><b>{duration} · {esc(studio["grams"])} g · {studio["layers"]} layers{esc(price)}</b> <small>Studio estimate</small>
+<aside><b>{title}</b> · {esc(problems or "Review the Studio preview and live controls.")}<br>
+<small>Still to verify · {esc(", ".join(card["unverified"] + ["physical spools", "printer status"]))}</small></aside>
+<section><figure><input type="checkbox" id="zoom" {"checked" if focus["zoom"] > 1.1 else ""}><label for="zoom">Fit paths to view</label>
+<div class="map"><img alt="Depositing paths viewed from above" src="data:image/png;base64,{src}"></div><figcaption>Toolpath centres · {view["omitted"]} omitted. Purge and tower excluded. Check widths in Studio.</figcaption></figure>
+<div><h2>Settings from the plate</h2><ul>{rows(settings)}</ul>
+<h2>Changes from the preset</h2><ul>{changes}</ul>
+<h2>AI choices and reasons</h2><ul>{rows(decisions) or "<li>No AI choices recorded.</li>"}</ul>
+<h2>At the printer</h2><ul>{rows([("Levelling", opts["leveling"] + " · flow calibration " + opts["flow_cal"]), ("Pause layers", card["pause_layers"] or "None"), ("Watch", card["monitoring"])])}</ul></div></section>
+<h2>Filament routes · nozzle targets</h2><ul class="spools">{"".join(colours)}</ul>
+<h2>Colour checks</h2><ul>{"".join(regions) or "<li>No artwork measurements supplied.</li>"}</ul>
+<p><small>Nominal paths only. Verify opacity on a cooled sample. No print is sent from this file.</small></p>
+<details><summary>Design requirements, preset audit and evidence</summary><pre>{esc(json.dumps(card, indent=2, ensure_ascii=False))}</pre></details>
+<small>Studio G-code · {card["gcode_sha256"][:16]}</small></html>"""

@@ -197,6 +197,21 @@ G1 X15 E1
         self.save("dynamics", value=0.023, remember=False)
         self.assertEqual(self.use()["settings"], {})
 
+    def test_printer_bound_profile_height(self):
+        self.fields.update(model="P1S",nozzle=.6)
+        self.live["reference"]=dict(machine="Bambu Lab P1S 0.6 nozzle",bed_type=memory.BED,
+                                    factory_process={"layer_height":"0.3"},
+                                    factory_machine={"layer_heights_mm":[.18,.24,.3]})
+        self.options.reference=copy.deepcopy(self.live["reference"])
+        self.doc["settings"].update(printer_settings_id=["Bambu Lab P1S 0.6 nozzle"],
+                                    nozzle_diameter=["0.6"],layer_height=["0.3"])
+        self.doc["object_layer_steps"]=dict(min_mm=.3,max_mm=.3)
+        self.save("linework")
+        self.assertEqual(self.use()["settings"],{"wall_generator":"classic"})
+        self.options.reference["machine"]="Bambu Lab P1S 0.4 nozzle"
+        with self.assertRaises(ValueError):
+            self.use()
+
     def test_changed_context(self):
         self.save("linework")
         for key, value in (

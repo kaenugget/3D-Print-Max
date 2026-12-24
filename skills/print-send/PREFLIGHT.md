@@ -65,9 +65,13 @@ Use the actual preflight ID instead of JOB_ID. Recover it with `printmax status 
 
 ```sh
 printmax clear JOB_ID clear
-printmax event JOB_ID file-picker-failed
-# Only after explicit go and current idle observation, immediately before the single Send click
-printmax reserve JOB_ID --gui studio.gcode.3mf --idle --go --bed-temp 60 --leveling on --flow-cal auto
+# Use quantities read from Studio, actual decisions and the requested watch mode.
+printmax preview JOB_ID --gui studio.gcode.3mf --item 'Sleeve=1' \
+  --decision 'wall_loops=Keep the grip wall stiff' --price-kg 20 --currency SGD \
+  --watch smart --bed-temp 60 --leveling on --flow-cal auto
+# Show the plate and review. Wait for an explicit go, then recheck the live dialog.
+printmax reserve JOB_ID --approval KEY --gui studio.gcode.3mf --idle --go \
+  --bed-temp 60 --leveling on --flow-cal auto
 # Only after seeing the matching job leave idle on Device
 printmax active JOB_ID --observed-job Grip --device-state printing
 # Only after verifying the outcome
@@ -75,7 +79,13 @@ printmax finish JOB_ID finished
 printmax feedback --last-job
 ```
 
-Reservation consumes the confirmation. If Send may have happened, leave it reserved and investigate. Never retry on uncertainty. Use `finish JOB_ID never-sent --verified-unsent` only with positive evidence that nothing was sent. Other terminal outcomes are `failed` and `stopped`. Device Finished leaves yield unknown. Only owner-confirmed `ok` teaches the next slot recommendation. The guard is local to this data directory and printer name. It cannot prevent direct sends or sends from another computer.
+Use `preview --brief` for a shorter response when the agent has already read preflight. The files retain the full evidence. Open `report` locally. Show `image` or the full visual review with the live settings before requesting permission. `receipt` contains the full local evidence. The top view draws path centres from the exported plate, omitting the purge and tower. Check widths, supports, tool changes and small or obscured details directly in Studio. Counts are operator readbacks checked against object IDs where available. Repeat `--item` for each product and `--decision` for each AI choice. Use the actual setting key and a reason. The value comes from the slice. The optional blended price covers sliced filament only.
+
+Use `--watch off` unless the owner requested monitoring. For a requested watch, use the owner's `printmax watch updates` preference or a job-specific `quiet`, `smart` or `detailed`. Starting the watch is a separate step after verifying the active job. A watch preference never grants permission to pause.
+
+On a hold, `preview` returns exit 2 and no approval key. Otherwise use the current `approval` as KEY within 15 minutes. The key identifies the exact review. It cannot establish consent. Repeat the review after any change, including a new mapping or a revised sample verdict. Generating another review invalidates the earlier key. The reservation checks the receipt, bound inputs, options and current plate confirmation. Read back live options and physical spool assignments yourself before Send.
+
+Reservation consumes the confirmation. If Send may have happened, leave it reserved and investigate. Never retry on uncertainty. Use `finish JOB_ID never-sent --verified-unsent` only with positive evidence that nothing was sent. Other terminal outcomes are `failed` and `stopped`. Device Finished leaves yield unknown. An explicit [clean owner review](LEARNING.md#after-removal) can inform the next matching setup recommendation. The guard is local to this data directory and printer name. It cannot prevent direct sends or sends from another computer.
 
 Log encountered warnings, manual actions and failed automation via `printmax event JOB_ID --help`. Feedback covers the most recent preflight and recorded events. It only includes fixed categories and numeric slice metrics. It excludes job names, paths, camera details, raw log text, profiles, IDs and toolpaths. Review before sharing. No automatic upload.
 

@@ -7,6 +7,8 @@ description: Review mating parts, reversible assembly, insertion clearance, magn
 
 For an existing project, use `printmax memory --hardware LABEL` to recover the owner's measured dimensions or `printmax memory --case NAME` for prior results. Verify a matching setup before reusing either.
 
+Run `printmax test-plan "magnetic grip cap"` with the real case name and any extra `--feature` flags. Test insertion, play, release, grip and slow and quick pulls separately when relevant. For a load-bearing part include `--feature load` and record the load, duration and sag. Preserve [the owner's criteria and measurements](../print-send/LEARNING.md#keep-design-decisions-across-revisions). A clear path in a mesh alone cannot establish retention or safe working load.
+
 When testing one feature, [cut a true-scale coupon from the real model](../print-edit/DESIGN_CHECKS.md#test-a-real-connector). Check support removal and retain the root and surrounding walls. Explain how a crop could change stiffness or retention.
 
 Run the shared `printmax` CLI from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Record dimensions in mm, including whether a clearance is per side or on diameter. Identify intentional contacts, texture exclusions and the exact mating revisions.

@@ -2,6 +2,7 @@
 
 import json
 
+import hardware
 import profiles
 import slices
 
@@ -30,18 +31,33 @@ SUPPORT_OPTIONS = {
 }
 
 
-def evidence(test, doc):
+def heights(ref):
+    machine=ref.get("factory_machine")
+    if machine:
+        return tuple(f"{n:g}" for n in machine["layer_heights_mm"])
+    return ("0.12","0.16","0.2") if ref["machine"]==MACHINE else ()
+
+
+def top_gaps(ref):
+    stock=(ref.get("factory_process") or {}).get("support_top_z_distance")
+    return ("0.2", "0.24", "0.28") + ((str(stock),) if stock else ())
+
+
+def evidence(test, doc, ref=None):
     """Extract a small typed choice. Never merge arbitrary G-code header fields."""
     cfg = doc["settings"]
+    ref=ref or dict(machine=MACHINE)
+    bed=ref.get("bed_type", BED if ref["machine"]==MACHINE else None)
+    nozzle=ref["machine"].rsplit(" ",2)[1]
     if (
-        cfg.get("curr_bed_type") != [BED]
-        or cfg.get("printer_settings_id") != [MACHINE]
-        or cfg.get("nozzle_diameter") != ["0.4"]
+        cfg.get("curr_bed_type") != [bed]
+        or cfg.get("printer_settings_id") != [ref["machine"]]
+        or cfg.get("nozzle_diameter") != [nozzle]
         or doc["errors"]
         or any(key != "extruder" for _, _, key, _ in doc.get("overrides") or [])
     ):
         raise ValueError(
-            "Use one clean A1 0.4 textured PEI calibration slice without setting overrides"
+            "Use one calibration slice for the same printer, nozzle and plate without setting overrides"
         )
 
     def choice(key, allowed):
@@ -50,7 +66,7 @@ def evidence(test, doc):
                 return value
         raise ValueError("Unsupported or missing trial setting " + key)
 
-    height = choice("layer_height", ("0.12", "0.16", "0.2"))
+    height = choice("layer_height", heights(ref))
     steps = doc.get("object_layer_steps")
     if not steps or any(
         abs(steps[key] - float(height)) > 0.0001 for key in ("min_mm", "max_mm")
@@ -78,7 +94,7 @@ def evidence(test, doc):
         return dict(
             height=height,
             support=choice("support_type", ("tree(auto)", "normal(auto)")),
-            gap=choice("support_top_z_distance", ("0.2", "0.24", "0.28")),
+            gap=choice("support_top_z_distance", top_gaps(ref)),
             interface=choice("support_interface_top_layers", ("1", "2", "3")),
             extras={
                 key: choice(key, allowed)
@@ -93,10 +109,12 @@ def evidence(test, doc):
 
 def current(a, entry, resolved):
     fields = entry["setup"]
+    expected = getattr(a, "reference", None)
     if (
         fields["material"] != a.material
-        or fields["nozzle"] != 0.4
-        or resolved["reference"]["machine"] != MACHINE
+        or resolved["reference"]["machine"] != hardware.machine_name(fields.get("model","A1"),fields["nozzle"])
+        or (expected is not None and any(expected.get(k)!=resolved["reference"].get(k)
+            for k in ("machine","factory_process","factory_filament","bed_type")))
         or fields["condition"] != "dry"
         or resolved["reference"].get("unresolved")
         or resolved["holds"]
@@ -132,6 +150,8 @@ def lookup(a, surface, supports):
     fields = entry["setup"]
     live = onboarding.resolve(fields)
     current(a, entry, live)
+    ref = live["reference"]
+    baseline=(ref.get("factory_process") or {}).get("layer_height","0.2")
     latest = {}
     for row in entry["history"]:
         if row["context_id"] != entry["context_id"] or row["test"] in onboarding.NATIVE:
@@ -155,8 +175,8 @@ def lookup(a, surface, supports):
             notes.append(test + " skipped. Check orientation and slice evidence.")
             continue
         height = trial["height"]
-        if height not in ("0.12", "0.16", "0.2") or (
-            group != "steps" and height != changes.get("layer_height", "0.2")
+        if height not in heights(ref) or (
+            group != "steps" and height != changes.get("layer_height", baseline)
         ):
             notes.append(test + " skipped. Different layer height.")
             continue
@@ -180,7 +200,7 @@ def lookup(a, surface, supports):
             group == "release"
             and trial["support"] in ("tree(auto)", "normal(auto)")
             and trial["support"].split("(")[0] in supports
-            and trial["gap"] in ("0.2", "0.24", "0.28")
+            and trial["gap"] in top_gaps(ref)
             and trial["interface"] in ("1", "2", "3")
         ):
             for key, value in trial.get("extras", {}).items():

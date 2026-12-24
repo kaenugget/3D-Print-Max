@@ -159,11 +159,11 @@ def server(paths, check):
         return measure(file_id, plate, read)
 
     @app.tool(annotations=hints)
-    def trial_settings(material: str, goal: str = "") -> dict:
-        """List trials for pla, petg or tpu. Supply a listed goal to get a small experiment for a 0.4 mm nozzle."""
+    def trial_settings(material: str, goal: str = "", model: str | None = None, nozzle: float | None = None) -> dict:
+        """List trials for pla, petg or tpu. Supply a listed goal to get a small experiment or include both Studio model and nozzle diameter in mm."""
         if material not in settings.FILAMENTS or goal and goal not in settings.GOALS:
             raise ValueError("Choose a listed product and goal.")
-        return settings.run(argparse.Namespace(material=material, goal=goal, nozzle=0.4, model=None))
+        return settings.run(argparse.Namespace(material=material, goal=goal, nozzle=nozzle, model=model))
 
     @app.tool(annotations=hints)
     def print_recipes(tested_only: bool = True) -> dict:

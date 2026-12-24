@@ -229,6 +229,9 @@ def run(a, folder):
                 min_mm=r["min_mm"],
                 cells=int(zone.sum()),
                 wrong_or_missing=int(wrong.sum()),
+                wrong_tool=int((wrong & (face != 0) & (face != 255)).sum()),
+                no_path=int((zone & (face == 0)).sum()),
+                ambiguous=int((zone & (face == 255)).sum()),
                 thin=int(shallow.sum()),
             )
         )

@@ -70,6 +70,8 @@ def parser():
             if name == "split":
                 s.add_argument("--z", type=float, help="Cut Z, defaults to midpoint")
             if name == "colour":
+                import printer_options
+                printer_options.configure(s,swatch=True)
                 s.add_argument(
                     "--verify-a1",
                     action="store_true",
@@ -99,15 +101,22 @@ def parser():
 
 def main():
     a = parser().parse_args()
+    import printer_options
+    machine=printer_options.bind(a)
+    def run(folder):
+        result=a.run(a,folder)
+        if machine:
+            result["hardware"]=machine
+        return result
     if getattr(a, "out", None) is None:
-        print(encode(a.run(a, None)))
+        print(encode(run(None)))
         return
     require(not a.out.exists() and not a.out.is_symlink(), "Choose a new output directory")
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=a.out.parent) as tmp:
         stage = Path(tmp) / "result"
         stage.mkdir()
-        report = a.run(a, stage)
+        report = run(stage)
         report["command"] = [str(v) for v in sys.argv[1:]]
         output = encode(report)
         (stage / "report.json").write_text(output)

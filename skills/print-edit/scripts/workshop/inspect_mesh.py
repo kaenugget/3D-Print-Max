@@ -5,6 +5,7 @@ import math
 import numpy as np
 import trimesh as tm
 import surface
+import printer_options
 from shapely.geometry import Polygon
 
 
@@ -29,7 +30,7 @@ def configure(tool):
             "--bed",
             type=float,
             nargs=3,
-            default=[256] * 3,
+            default=None,
             metavar=("X", "Y", "Z"),
             help="Usable envelope in mm",
         )
@@ -37,13 +38,16 @@ def configure(tool):
         cmd.add_argument("--angle", type=float, default=45, help="Overhang threshold from vertical")
         if name == "analyze":
             cmd.add_argument("model")
-            cmd.add_argument("--wall", type=float, default=0.8)
+            printer_options.configure(cmd)
+            cmd.add_argument("--wall", type=float, help="Screen walls below this mm width (default two nozzle diameters)")
             cmd.add_argument("--gap", type=float, default=0.3)
             cmd.set_defaults(run=analyze)
         else:
             cmd.add_argument("models", nargs="+")
             cmd.add_argument("--show-face", choices=surface.FACES)
             cmd.add_argument("--surface", action="store_true")
+            surface.hardware_options(cmd, benchmark=True)
+            cmd.add_argument("--material",choices=("pla","petg","tpu"),default="pla")
             cmd.add_argument(
                 "--groups",
                 nargs="+",
@@ -129,6 +133,24 @@ def usable(a):
     return bed
 
 
+def placement(a, bed, w, h, x=0, y=0, new_row=True):
+    if x + w > bed[0] + 1e-6 or y + h > bed[1] + 1e-6:
+        return None
+    bounds = getattr(a,"keepout",None)
+    if not bounds:
+        return x,y
+    # x and y are relative to the usable bed origin. Keep the same margin
+    # on the inside of excluded regions as around the plate perimeter.
+    left,bottom,right,top = bounds
+    if x+w+2*a.margin<=left or x>=right or y+h+2*a.margin<=bottom or y>=top:
+        return x,y
+    if right+w<=bed[0]+1e-6:
+        return right,y
+    if new_row and top+h<=bed[1]+1e-6:
+        return x,top
+    return None
+
+
 def directions(m, a):
     results = []
     bed = usable(a)
@@ -139,7 +161,8 @@ def directions(m, a):
         rot = tm.geometry.align_vectors(u, [0, 0, 1])
         pts = m.vertices @ rot[:3, :3].T
         size = np.ptp(pts, axis=0)
-        ok = size[2] <= bed[2] and (all(size[:2] <= bed[:2]) or all(size[:2][::-1] <= bed[:2]))
+        ok = size[2] <= bed[2] and any(placement(a,bed,w,h) is not None
+                                       for w,h in (size[:2],size[:2][::-1]))
         nz = m.face_normals @ u
         z = pts[:, 2] - min(pts[:, 2])
         base = (z[m.faces].max(axis=1) < 0.005) & (nz < -0.99)
@@ -250,7 +273,7 @@ def analyze(a, folder):
         report["access"]=access(m)
         if report["access"]["inward_shells"] or report["access"]["blocked_in_five_directions"]:
             flags.append("Check internal voids and support removal at the listed access locations.")
-        for name, sign, threshold in [("walls", -1, a.wall), ("gaps", 1, a.gap)]:
+        for name, sign, threshold in [("walls", -1, a.wall if a.wall is not None else 2*bounded(a.nozzle,.1,2)), ("gaps", 1, a.gap)]:
             result = sample(m, sign, bounded(threshold))
             report[name] = result
             if result["below_threshold"]:
@@ -285,12 +308,12 @@ def layout(a, folder):
         if not a.show_face and not choices[0]["stability_risk"]:
             choices = [r for r in choices if not r["stability_risk"]]
         chosen = surface.select(choices, a.show_face)
-        if a.benchmark_a1 and not a.show_face:
+        if a.benchmark_a1 or a.benchmark:
             from support import compare
 
-            chosen = compare(m, choices)
+            chosen = compare(m, [chosen] if a.show_face else choices, a)
         if a.surface:
-            chosen["surface"] = surface.describe(m, chosen["up"])
+            chosen["surface"] = surface.describe(m, chosen["up"], a.nozzle, a.first_layer)
         part = oriented(m, chosen)
         info = dict(source=index, source_sha256=hash_file(name), orientation=chosen)
         jobs.extend([(group, part, info)] * a.copies)
@@ -304,15 +327,12 @@ def layout(a, folder):
                 if plate["group"] != group:
                     continue
                 for j, row in enumerate(
-                    plate["rows"] + [dict(y=sum(r["h"] + gap for r in plate["rows"]), x=0, h=0)]
+                    plate["rows"] + [dict(y=max((r["y"] + r["h"] + gap for r in plate["rows"]),default=0), x=0, h=0)]
                 ):
                     for rot in (0, 1):
                         w, h = part.extents[:2][:: (-1 if rot else 1)]
-                        if (
-                            row["x"] + w > bed[0] + 1e-6
-                            or row["y"] + h > bed[1] + 1e-6
-                            or (row["h"] and h > row["h"] + 1e-6)
-                        ):
+                        xy=placement(a,bed,w,h,row["x"],row["y"],not row["h"])
+                        if xy is None or (row["h"] and h > row["h"] + 1e-6):
                             continue
                         possible.append(
                             (
@@ -320,19 +340,21 @@ def layout(a, folder):
                                     i == len(plates),
                                     not row["h"],
                                     abs(row["h"] - h),
-                                    bed[0] - row["x"] - w,
+                                    bed[0] - xy[0] - w,
                                     i,
                                     j,
                                     rot,
                                 ),
                                 plate,
                                 row,
+                                xy,
                                 w,
                                 h,
                             )
                         )
             require(possible, "No placement within usable envelope")
-            rank, plate, row, w, h = min(possible, key=lambda z: z[0])
+            rank, plate, row, xy, w, h = min(possible, key=lambda z: z[0])
+            row["x"],row["y"]=xy
             if rank[0]:
                 plates.append(plate)
             if rank[1]:

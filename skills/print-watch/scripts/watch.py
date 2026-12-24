@@ -19,6 +19,7 @@ from pathlib import Path
 import camera
 import tapo
 import observations
+import watch_report
 import intervention
 
 HOME = Path(camera.HOME).expanduser().resolve()
@@ -81,13 +82,16 @@ def running(path):
 
 def describe(path, data):
     video = path / "timelapse.mp4"
+    timer_active = not data["stopped"] and running(path)
     return dict(
+        coverage=watch_report.health(data, time.time(), timer_active),
+        completion=watch_report.summary(path, data) if data["stopped"] else None,
         id=path.name,
         policy=intervention.effective(HOME,data),
         continue_command=(f"watch continue {path.name} --same-job" if data.get("reason") in
                           ("pause-timeout", "inspection-timeout", "watch-limit") else None),
         directory=str(path),
-        timer_running=not data["stopped"] and running(path),
+        timer_running=timer_active,
         movie=str(video) if data.get("encoded") and video.is_file() else None,
         **{k: v for k, v in data.items() if not k.startswith("_")},
     )
@@ -117,7 +121,20 @@ def preference(choice=None):
     return dict(source=saved or "studio", saved=bool(saved), offer_tapo=not saved)
 
 
-def start(job=None, interval=30, checks_only=False, minutes=None, window=None, crop=None, observe_only=False, binding=None):
+def update_mode(choice=None):
+    f = HOME / "watch-updates"
+    if choice:
+        f.parent.mkdir(exist_ok=True, parents=True, mode=0o700)
+        tmp = f.with_suffix("." + secrets.token_hex(6))
+        tmp.write_text(choice)
+        tmp.replace(f)
+    value = f.read_text().strip() if f.exists() else "smart"
+    if value not in watch_report.MODES:
+        raise ValueError("Choose quiet, smart or detailed with watch updates")
+    return value
+
+
+def start(job=None, interval=30, checks_only=False, minutes=None, window=None, crop=None, observe_only=False, binding=None, updates=None):
     path = folder(job or secrets.token_hex(8))
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(path):
@@ -127,6 +144,7 @@ def start(job=None, interval=30, checks_only=False, minutes=None, window=None, c
             row=next(j for j in json.loads((HOME/"jobs.json").read_text()) if j["id"]==job)
             observe_only=observe_only or row.get("observe_only",False)
             pauses=row.get("pause_layers",[])
+            updates = updates or row.get("updates")
             if row.get("run"):
                 tracked=[row["printer"],row["name"],row["run"]]
                 if binding and binding!=tracked:
@@ -171,6 +189,8 @@ def start(job=None, interval=30, checks_only=False, minutes=None, window=None, c
             binding=data.get("binding",binding),
             observe_only=bool(observe_only or data.get("observe_only",False) or intervention.policy(HOME)!=intervention.OPT_IN),
             planned=pauses,
+            updates=updates or data.get("updates") or update_mode(),
+            _sent_overdue=False, due_at=time.time()+60,
             _evidence=[],
             reason=None,
             _tracked=bool(job),
@@ -234,6 +254,7 @@ def continue_watch(path):
             raise ValueError("The print has ended")
         now = time.time()
         data.update(stopped=None, reason=None, heartbeat=now, deadline=None, encoded=False,
+                    due_at=now+60, _sent_overdue=False, _evidence=[],
                     notice="Check Device now. Only monitoring has restarted.")
         if last.get("paused_at") is not None:
             last["paused_at"] = now
@@ -300,8 +321,6 @@ def capture(path, source=None, timed=False):
         data = state(path)
         if data["stopped"] or expired(data) == "watch-limit" or (timed and expired(data)):
             raise ValueError("Watch ended.")
-        if not timed:
-            data["heartbeat"] = time.time()
         tmp = path / ".capture.jpg"
         previous = data["last_photo"]
         try:
@@ -331,6 +350,9 @@ def capture(path, source=None, timed=False):
             )
             data["_last_digest"] = digest
             data["health"] = "possibly-frozen" if data["identical_frames"] >= 3 else "image-saved"
+            data["failed_captures"] = 0
+            if data["health"] != "possibly-frozen":
+                data["_sent_capture"] = False
             data.pop("capture_error", None)
             data["photos"] += 1
             data["inspections"] += int(not timed)
@@ -351,6 +373,7 @@ def capture(path, source=None, timed=False):
             if not timed:
                 data.update(last_check=None, clock_status="unverified", _overlay=None)
             data["missed"] += 1
+            data["failed_captures"] = data.get("failed_captures", 0) + 1
             data["health"] = "unavailable"
             data["capture_error"] = str(exc) if isinstance(exc, RuntimeError) else "Image capture failed."
             data["last_miss"] = timestamp()
@@ -444,6 +467,9 @@ def finish(path, reason="finished"):
         data = state(path)
         if not data["stopped"]:
             data.update(stopped=timestamp(), reason=reason)
+            if reason in watch_report.TIMEOUTS or (reason == "finished" and data.get("last_observation", {}).get("state") not in watch_report.ENDS):
+                data["interruptions"] = data.get("interruptions", 0) + 1
+                watch_report.alert(path, data, "interrupted")
             save(path, data)
         if not data["encoded"] or not (path / "timelapse.mp4").exists():
             try:
@@ -461,6 +487,8 @@ def timer(path, inherited):
         while True:
             with locked(path):
                 data = state(path)
+                if not data["stopped"] and not expired(data) and watch_report.watchdog(path, data, time.time()):
+                    save(path, data)
             if data["stopped"]:
                 break
             reason = expired(data)
@@ -496,6 +524,9 @@ def main():
     resume.add_argument("--same-job", required=True, action="store_true")
     start_args = commands.add_parser("start", help="Record while watching. Default interval is 30 seconds.")
     intervention.configure(commands,start_args)
+    start_args.add_argument("--updates", choices=watch_report.MODES)
+    commands.add_parser("updates", help="Owner photo and chat frequency").add_argument("mode", nargs="?", choices=watch_report.MODES)
+    commands.add_parser("report", help="Evidence and coverage, including missed inspections").add_argument("id")
     start_args.add_argument("--job", help="Active printmax job ID. Omit to get a new watch ID.")
     start_args.add_argument("--interval", type=int, default=30, metavar="SECONDS")
     start_args.add_argument("--minutes", type=int, help="Optional recording time limit")
@@ -528,7 +559,17 @@ def main():
     a = parser.parse_args()
     if getattr(a, "crop", None) and a.action != "reselect" and a.window not in ("studio", "tapo"):
         parser.error("--crop requires --studio or --tapo")
-    if a.action=="policy":
+    if a.action=="updates":
+        result = dict(updates=update_mode(a.mode))
+    elif a.action=="report":
+        path = folder(a.id)
+        with locked(path):
+            data = state(path)
+            result = watch_report.summary(path, data)
+            movie = path / "timelapse.mp4"
+            result["movie"] = str(movie) if data.get("encoded") and movie.is_file() else None
+            result["coverage"] = watch_report.health(data, time.time(), running(path))
+    elif a.action=="policy":
         result=dict(policy=intervention.policy(HOME,a.choice))
     elif a.action in ("prompt","pause-check"):
         path=folder(a.id)
@@ -566,7 +607,7 @@ def main():
         binding=[a.printer,a.device_job,a.run]
         if any(binding) and not all(binding):
             parser.error("Supply printer, device-job and run together")
-        result = start(a.job, a.interval, a.checks_only or a.window == "manual", a.minutes, a.window, a.crop,a.observe_only,binding if all(binding) else None)
+        result = start(a.job, a.interval, a.checks_only or a.window == "manual", a.minutes, a.window, a.crop,a.observe_only,binding if all(binding) else None, a.updates)
     elif a.action == "check":
         if a.window and (a.id or a.image):
             parser.error("Use --studio or --tapo for a new single check. An existing watch remembers its own source.")
@@ -587,9 +628,18 @@ def main():
                 save(path,data)
             result = observations.evaluate(a, path, data, dt.datetime.now(dt.timezone.utc))
             result["policy"]=intervention.effective(HOME,data)
+            if result["photo_to_show"]:
+                result["photo_to_show"] = str(path / result["photo_to_show"])
             with (path / "observations.jsonl").open("a") as log:
                 log.write(json.dumps(result) + "\n")
-            data.update(last_observation=result, heartbeat=time.time())
+            now = time.time()
+            previous = data.get("last_observation", {})
+            data.update(last_observation=result, heartbeat=now, _sent_overdue=False,
+                        due_at=now + (result["next_check_seconds"] or 60))
+            if "camera-limited" in result["events"]:
+                watch_report.alert(path, data, "camera")
+            elif result["alert"] and (result["sign"] or not previous.get("alert") or previous.get("reason") != result["reason"]):
+                watch_report.alert(path, data, "action")
             save(path, data)
         if result["next_check_seconds"] is None:
             result["recording"] = finish(

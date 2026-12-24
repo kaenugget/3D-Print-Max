@@ -67,7 +67,11 @@ class Onboard(unittest.TestCase):
         self.assertEqual(changed["historical_results"], 3)
         self.assertEqual(changed["next_test"], "first-layer")
         self.cli(*self.args, "--colour", "white", rc=1)
-        self.cli(*self.args, "--nozzle", "0.6", rc=1)
+        other=self.cli(*self.args, "--nozzle", "0.6")
+        self.assertEqual(other["historical_results"],3)
+        self.assertIn("unresolved", other["reference"])
+        self.assertIsNone(other["steps"][0]["reference_slice"])
+        self.cli(*self.args, "--nozzle", "nan", rc=1)
 
     def test_modes_and_variants(self):
         for mode in ("quick", "standard", "performance", "precision", "cosmetic", "full"):

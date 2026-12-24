@@ -428,6 +428,12 @@ def production(path):
                         start_seconds=start,
                         end_seconds=elapsed,
                         output_per_run=row["output"],
+                        sample_review=dict(
+                            stage="planning-only", approval=False,
+                            required=["owner-tested first piece", "centre and edge copies from this plate"]
+                            if target > 1 or runs > 1 else ["owner-tested first piece"],
+                            next_step="Use preflight with --batch-size, --case and --setup. Start with --pilot, then supply --sample JOB_ID.",
+                        ),
                         support_layers=info["support_layers"],
                         labelled_extrusion_mm_per_run=info["labelled_extrusion_mm"],
                         grams_per_run=info["grams"],

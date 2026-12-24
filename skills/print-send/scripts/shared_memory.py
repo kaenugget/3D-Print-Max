@@ -30,7 +30,8 @@ def summary(a):
     profile = owner.read()
     spools = read("spools.json", {})
     measurements = read("trials.json", [])
-    cases = sorted({t["case"] for t in measurements})
+    requirements = read("design-requirements.json", {})
+    cases = sorted({t["case"] for t in measurements} | set(requirements))
     hardware = profile["hardware"]
     counts = {
         "spools": len(spools),
@@ -54,7 +55,9 @@ def summary(a):
         result["hardware"] = hardware[a.hardware]
     if a.case:
         groups = trials.summary(measurements, case=a.case)["groups"]
-        if not groups:
+        if a.case.strip().casefold() in requirements:
+            result["requirements"] = requirements[a.case.strip().casefold()][-1]
+        elif not groups:
             raise ValueError("Unknown trial. Check memory --list.")
         result["trials"] = [
             {

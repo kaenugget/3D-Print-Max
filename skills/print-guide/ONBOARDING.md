@@ -15,7 +15,7 @@ From the full checkout, substitute the real identifiers. The example describes a
 
 Omit `--out` for a plan without model files. The local passport is saved in either case. The sample packet requires the full checkout or an archive containing the examples. Use a fresh output directory. Keep the packet private because plan.json includes printer and profile details. Import only the current test. Parts can share an origin. Arrange mechanical parts individually. For verified-colour, keep the assembly aligned and check both colour assignments.
 
-The current process trials cover 0.4 mm nozzles. Use `printmax settings` for supported product names. Read the installed preset and factory reference separately. Review any holds before proceeding. Use `--confirm` only for an owner-confirmed exact installed preset. Verify brand, variant and physical spool even with a matching slot. Never use generic TPU feeder advice for a different flexible product.
+Choose [your printer and nozzle](PRINTERS.md). For other setups, the kit adapts the first-layer square, stepped swatch and two-part colour test to the installed process. Import the two colour STLs together and preserve their shared coordinates. Without a matching process those layer-dependent samples stay pending. Re-slice on the selected printer to get estimates. Use `printmax settings` for supported product names. Read the installed preset and factory reference separately. Review any holds before proceeding. Use `--confirm` only for an owner-confirmed exact installed preset. Verify brand, variant and physical spool even with a matching slot. Never use generic TPU feeder advice for a different flexible product.
 
 | Mode | Choose it for |
 |---|---|

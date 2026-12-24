@@ -23,6 +23,7 @@ class WatchTests(unittest.TestCase):
         self.env = dict(
             os.environ,
             PRINTMAX_HOME=temp.name,
+            PRINTMAX_NO_DESKTOP="1",
             PRINTMAX_CAMERA_URL="",
             PRINTPROOF_CAMERA_URL="",
             PYTHONDONTWRITEBYTECODE="1",
@@ -116,6 +117,23 @@ fi
         self.cli("watch", "finish", key)
         self.cli("watch", "continue", key, "--same-job", rc=1)
 
+    def test_notification_preference(self):
+        self.cli("watch","updates","quiet")
+        job = self.cli("watch","start","--manual")
+        self.assertEqual(job["updates"],"quiet")
+        key = job["id"]
+        pic = self.cli("watch","check",key,"--image",self.image)["photo"]
+        for i in range(1,4):
+            row = self.cli("watch","observe",key,"--state","printing","--layer",str(i),
+                           "--photo",pic,"--visibility","obstructed")
+            self.assertEqual(row["notify"], i == 3)
+        self.assertEqual(row["photo_to_show"],pic)
+        self.assertEqual(self.cli("watch","status",key)["last_alert"]["reason"],"camera")
+        self.cli("watch","finish",key)
+        other = self.cli("watch","start","--manual","--updates","detailed")
+        self.assertEqual(other["updates"],"detailed")
+        self.cli("watch","finish",other["id"])
+
     def test_independent_timer(self):
         self.simulate()
         slow = os.getenv("PRINTMAX_REAL_INTERVAL") == "1"
@@ -138,6 +156,10 @@ fi
             result = self.cli("finish", self.job, "ok")
             time.sleep(1.1)
         self.assertEqual(result["state"], "ok")
+        combined = self.cli("report", self.job)
+        self.assertGreaterEqual(combined["monitoring"]["archive_only_frames"], 2)
+        self.assertEqual(combined["monitoring"]["observations"], 0)
+        self.assertTrue(combined["monitoring"]["coverage"]["alert"])
         self.assertFalse(self.cli("watch", "status", self.job)["timer_running"])
         self.video(result["watch"]["movie"])
         self.cli("watch", "check", self.job, rc=1)
@@ -165,6 +187,14 @@ fi
         closed = self.cli("watch", "observe", key, "--state", "finished")
         self.video(closed["recording"]["movie"])
         self.assertIsNone(closed["next_check_seconds"])
+        report = self.cli("watch","report",key)
+        self.assertEqual(report["observations"], 2)
+        self.assertEqual(report["visible"], 0)
+        self.assertEqual(report["physical_yield"], "unknown")
+        self.assertTrue(report["selected_frames"][0]["frame_verified"])
+        self.assertEqual(report["archive_only_frames"], 1)
+        Path(frame["photo"]).write_bytes(b"changed")
+        self.assertIsNone(self.cli("watch","report",key)["selected_frames"][0]["file"])
         self.assertEqual(json.loads((self.home / "jobs.json").read_text())[0]["state"], "active")
 
     def test_camera_only_images(self):
@@ -233,6 +263,8 @@ fi
             time.sleep(1.25)
             info = self.cli("watch", "status", self.job)
             self.assertEqual(info["reason"], "inspection-timeout")
+            self.assertEqual(info["last_alert"]["reason"],"interrupted")
+            self.assertTrue(info["coverage"]["alert"])
             self.video(info["movie"])
             self.assertEqual(json.loads((self.home / "jobs.json").read_text())[0]["state"], "active")
         finally:

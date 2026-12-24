@@ -137,6 +137,10 @@ class Max(unittest.TestCase):
             with zipfile.ZipFile(ROOT/"examples/workshop/verified-colour/colour.3mf") as template:
                 z.writestr("3D/3dmodel.model", template.read("3D/3dmodel.model"))
 
+    def approval(self, job, temp=60, *extra):
+        return self.call("preview", job, "--gui", self.gui, "--item", "test piece=1",
+                         "--bed-temp", str(temp), "--leveling", "on", "--flow-cal", "auto", *extra)["approval"]
+
     def call(self, *args, rc=0):
         p = subprocess.run(
             [sys.executable, ROOT / "printmax", *args], env=self.env, capture_output=True, text=True
@@ -192,7 +196,7 @@ class Max(unittest.TestCase):
         self.call("clear", job, "clear")
         self.call(
             "reserve",
-            job,
+            job, "--approval", self.approval(job),
             "--gui",
             self.gui,
             "--leveling",
@@ -403,7 +407,7 @@ class Max(unittest.TestCase):
         self.call("watch","policy","pause-confirmed")
         job=self.call(*self.before)["job"]["id"]
         self.call("clear",job,"clear")
-        self.call("reserve",job,"--gui",self.gui,"--leveling","on","--flow-cal","auto","--bed-temp","60","--idle","--go")
+        self.call("reserve",job,"--approval",self.approval(job),"--gui",self.gui,"--leveling","on","--flow-cal","auto","--bed-temp","60","--idle","--go")
         active=self.call("active",job,"--observed-job",PRIVATE,"--device-state","printing","--run","run-1","--observe-only")
         self.assertEqual(active["watch_policy"],"observe-only")
         watch=self.call("watch","start","--job",job,"--manual")
@@ -416,7 +420,7 @@ class Max(unittest.TestCase):
         job = self.call(*self.before)["job"]["id"]
         reserve = [
             "reserve",
-            job,
+            job, "--approval", self.approval(job),
             "--gui",
             self.gui,
             "--leveling",
@@ -432,6 +436,7 @@ class Max(unittest.TestCase):
         self.call("clear", job, "clear")
         self.call("event", job, "file-picker-failed")
         self.assertTrue(self.call(*self.before)["job"]["plate_confirmation_current"])
+        reserve[3] = self.approval(job)
         self.gui.write_text(plate() + "; change")
         self.call(*reserve, rc=1)
         self.gui.write_text(plate())
@@ -454,16 +459,17 @@ class Max(unittest.TestCase):
     def test_profile_changed_after_clear(self):
         job = self.call(*self.before)["job"]["id"]
         self.call("clear", job, "clear")
+        key = self.approval(job)
         save(self.user / (BLACK + ".json"), dict(inherits=BASE, nozzle_temperature=["220"]))
         self.call(
             "reserve",
-            job,
+            job, "--approval", key,
             "--gui",
             self.gui,
             "--leveling",
             "on",
             "--flow-cal",
-            "off",
+            "auto",
             "--bed-temp",
             "60",
             "--idle",

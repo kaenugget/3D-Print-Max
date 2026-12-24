@@ -7,6 +7,7 @@ import test_printmax as base
 class Owner(unittest.TestCase):
     setUp = base.Max.setUp
     call = base.Max.call
+    approval = base.Max.approval
     store = base.Max.store
 
     def run_job(self, outcome="ok"):
@@ -14,7 +15,7 @@ class Owner(unittest.TestCase):
         self.call("clear", job, "clear")
         self.call(
             "reserve",
-            job,
+            job, "--approval", self.approval(job,45),
             "--idle",
             "--go",
             "--gui",
@@ -31,7 +32,7 @@ class Owner(unittest.TestCase):
         final = self.call("finish", job, outcome)
         self.assertEqual(final["physical_review"]["checks"], {})
         self.assertEqual(
-            set(final["physical_review"]["pending"]), {"grip", "magnet", "exposure", "texture", "supports"}
+            set(final["physical_review"]["pending"]), {"grip", "magnet", "exposure", "texture", "supports", "insertion", "play", "release"}
         )
         return job
 
@@ -51,7 +52,7 @@ class Owner(unittest.TestCase):
                 "PRIVATE OBSERVATION",
             )
             self.assertEqual(r["revisions"], 1)
-            self.assertEqual(len(r["pending"]), 3)
+            self.assertEqual(len(r["pending"]), 6)
         self.assertEqual(before, [p.read_bytes() for p in logs])
         self.assertNotIn("PRIVATE OBSERVATION", json.dumps(self.call("feedback", "--last-job")))
 

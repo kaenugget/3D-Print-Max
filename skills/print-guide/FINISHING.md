@@ -6,13 +6,13 @@ For a polished or commercial-looking part, first identify the face people see, h
 
 Every `printmax prepare` run includes a cosmetic review. On a mesh it runs before the trial slice, even without `--finish`. On an existing 3MF it looks at overall geometry, which can combine several plates, modifiers or negative parts. Confirm the specific object and plate in Studio. If geometry cannot be assessed, inspect it manually.
 
-Read `cosmetic_review` in the packet. The `detail` section samples up to 2,000 near-vertical faces in each direction. It marks solid widths and empty spaces under 0.40 mm with source XYZ pairs. This is a prompt to inspect a 0.4 mm nozzle trial. Bevels can trigger it and narrow details can escape the rays. It cannot identify text, prove continuity or measure colour depth. For a logo, also verify the intended spool and [inspect the sliced artwork](../print-send/PROOF.md). Open a suggested kit with `printmax library NAME`.
+Read `cosmetic_review` in the packet. The `detail` section samples up to 2,000 near-vertical faces in each direction. It marks solid widths and empty spaces narrower than the selected nozzle diameter with source XYZ pairs. Actual line widths can differ. Bevels can trigger it and narrow details can escape the rays. It cannot identify text, prove continuity or measure colour depth. For a logo, also verify the intended spool and [inspect the sliced artwork](../print-send/PROOF.md). Open a suggested kit with `printmax library NAME`.
 
-For STL or OBJ, use a new output folder for each A1 0.4 mm reference trial.
+For STL or OBJ, pass [the printer and nozzle](PRINTERS.md) and use a new output folder for each trial.
 
 ```sh
-printmax prepare cover.stl --material pla --finish auto --show-face=+Z --out cover-trial
-printmax prepare cover.stl --material pla --finish smooth --show-face=+Z --out cover-control
+printmax prepare cover.stl --model P1S --nozzle 0.6 --material pla --finish auto --show-face=+Z --out cover-trial
+printmax prepare cover.stl --model P1S --nozzle 0.6 --material pla --finish smooth --show-face=+Z --out cover-control
 ```
 
 `--show-face` chooses which outward direction of the source model points up. Use +X, -X, +Y, -Y, +Z or -Z with the equals sign. Omit it for the normal layout ranking. Verify strength across layer lines, underside finish, stability and orientation in Preview. A forced face can increase support use.
@@ -24,7 +24,7 @@ printmax prepare cover.stl --material pla --finish smooth --show-face=+Z --out c
 | iron | Request topmost ironing on a broad highest plane. Confirm the actual material with a small trial first. |
 | textured | Exterior fuzzy skin with 0.20 mm thickness, 0.80 mm spacing and the first layer excluded. Starts with aligned seams and no ironing. |
 
-All four request 60 mm/s outer walls for PLA and PETG or 30 mm/s for TPU. These are starting trials. Acceleration, cooling and flow limits affect actual speed. Omit the finish option for a review without these finish adjustments. Use `--seam back` for a hidden rear join or `--seam aligned` to avoid a scarf. Keep scarf and texture trials separate.
+Other setups retain their factory wall speeds. On the A1 0.4 mm reference, all four request 60 mm/s outer walls for PLA and PETG or 30 mm/s for TPU. These are starting trials. Acceleration, cooling and flow limits affect actual speed. Omit the finish option for a review without these finish adjustments. Use `--seam back` for a hidden rear join or `--seam aligned` to avoid a scarf. Keep scarf and texture trials separate.
 
 The classifier uses projected area and wall directions. A broad top covers at least 45% of its bounding rectangle and 100 mm². Curved walls occupy at least ten substantial direction bins out of 24 and over 20% of total surface area. Small fillets, multiple bodies, lettering and interrupted faces can fool these estimates. Confirm the actual cosmetic area before choosing a finish.
 
@@ -71,12 +71,12 @@ The second command reviews the shape first. It automatically applies a remembere
 
 | Passed test | What the next trial can use |
 | --- | --- |
-| `contour` | On slopes, reuse the nominal 0.12, 0.16 or 0.20 mm layer height after the first layer. |
+| `contour` | On slopes, reuse a measured height listed by a compatible process after the first layer. |
 | `linework` | On narrow details, reuse Classic or Arachne. Compare gaps and solids in Preview. |
 | `seam` | On curved walls, reuse an aligned, back or contour scarf choice. Scarf trials require rising outer-wall paths. |
-| `support` or `support-channel` | Where supports are called for, reuse normal or tree auto, the requested 0.20, 0.24 or 0.28 mm top gap and one to three top interface layers. Supported style and XY spacing choices also carry over. Recheck the actual gap and access. |
+| `support` or `support-channel` | Where supports are called for, reuse normal or tree auto, the factory top gap or a tested 0.20, 0.24 or 0.28 mm gap and one to three top interface layers. Supported style and XY spacing choices also carry over. Recheck the actual gap and access. |
 
-Use a single-spool calibration slice with constant model steps after the first layer. The checker separates model layers from intermediate support-only heights. Check that no local overrides affect the test. This workflow covers A1, 0.4 mm nozzle and textured PEI. It checks the named roll's recorded setup, preset, product, colour, printer, slot and orientation. Always confirm the roll actually loaded. A different height can invalidate the other choices. Explicit wall, seam, finish and support options take precedence over conflicting choices.
+Use a single-spool calibration slice with constant model steps after the first layer. The checker separates model layers from intermediate support-only heights. Check that no local overrides affect the test. The printer, nozzle and plate must match the selected factory reference. It checks the named roll's recorded setup, preset, product, colour, printer, slot and orientation. Always confirm the roll actually loaded. A different height can invalidate the other choices. Explicit wall, seam, finish and support options take precedence over conflicting choices.
 
 Check `finish_memory` in `review.json` for selected settings, source slice hashes and skipped choices. The trial checks the saved project and both Studio slices. Transfer only the chosen settings to your actual profile, then verify the final slice. Temperatures, speeds, flow and executable code from the test are never copied. The source model, existing 3MF projects, installed presets and send approvals stay untouched.
 

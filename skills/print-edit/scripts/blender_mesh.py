@@ -15,7 +15,6 @@ import os
 import re
 import sys
 import tempfile
-import uuid
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -226,7 +225,7 @@ def export_generic_3mf_from_objs(objs, dst_path, title=None):
     model_lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         f'<model unit="millimeter" xml:lang="en-US" xmlns="{NS_CORE}">',
-        f'  <metadata name="Application">3d-print-max-blender</metadata>',
+        '  <metadata name="Application">3d-print-max-blender</metadata>',
         f'  <metadata name="Title">{_xml_escape(title or os.path.splitext(os.path.basename(dst_path))[0])}</metadata>',
         '  <resources>',
     ]
@@ -659,8 +658,6 @@ def analyze_scene(objs, nozzle=0.4, overhang_deg=45.0, build_volume=(256.0, 256.
     combined_bm.free()
 
     # Footprint / stability metrics
-    xy_bbox_area = max(size.x * size.y, 1e-6)
-    footprint_ratio = total_footprint_area / xy_bbox_area
     if footprint_pts_x and footprint_pts_y:
         fp_w = max(footprint_pts_x) - min(footprint_pts_x)
         fp_d = max(footprint_pts_y) - min(footprint_pts_y)
@@ -732,7 +729,7 @@ def analyze_scene(objs, nozzle=0.4, overhang_deg=45.0, build_volume=(256.0, 256.
             "code": "thin_walls_critical",
             "summary": f"Walls thinner than {nozzle:.2f} mm nozzle detected (min {min_wall_thickness:.2f} mm, {pct:.1f}% of sampled surface)",
             "fix_layer": "cad_or_repair",
-            "suggestion": "Thicken walls in CAD (recommended ≥ 1.2 mm for 0.4 mm nozzle), or try `wall_generator=arachne` / `repair --solidify`.",
+            "suggestion": f"Review thin features for this {nozzle:g} mm nozzle. Compare thicker walls or Arachne in Preview.",
         })
     elif thin_warn_samples > 0 and (thin_warn_samples / max(total_wall_samples, 1)) > 0.03:
         pct = 100.0 * thin_warn_samples / max(total_wall_samples, 1)

@@ -48,8 +48,8 @@ def effective(home, data):
 def prompt(home, data, key):
     mode = effective(home, data)
     return dict(
-        policy=mode,
-        prompt=f"""Use print-watch with the existing watch {key}. Run watch status {key} and re-read watch policy each check. Mode at handoff {mode}. Honour observe-only and revocation. Verify Device identity and compare fresh camera frames relative to the moving bed. Record watch observe with verified --printer, --device-job and --run. Read the bound fields locally, never infer a match from stored values alone. Through layer 15 and until stable check every minute. Recheck suspected spaghetti, detachment or nozzle blob within 5 seconds. Alert immediately. Only after an eligible pause-check receipt and unchanged live Device may you press Pause once. Verify Paused and alert. Never retry, resume, cancel or dismiss a dialog. Respect planned pauses. Keep monitoring when blocked or observe-only. Follow next_check_seconds. Finished alone leaves physical yield unknown.""",
+        policy=mode, updates=data.get("updates","smart"),
+        prompt=f"""Use print-watch with the existing watch {key}. Run watch status {key} and re-read watch policy each check. Mode at handoff {mode}. Honour observe-only and revocation. Verify Device identity and compare fresh camera frames relative to the moving bed. Record watch observe with verified --printer, --device-job and --run. Read the bound fields locally, never infer a match from stored values alone. Through layer 15 and until stable check every minute. Recheck suspected spaghetti, detachment or nozzle blob within 5 seconds. Alert immediately. Only after an eligible pause-check receipt and unchanged live Device may you press Pause once. Verify Paused and alert. Never retry, resume, cancel or dismiss a dialog. Respect planned pauses. Alert on missing or overdue coverage, three obscured checks or a pause. Recheck 5 seconds after observed resume. Follow notify and photo_to_show for chat cadence, never suppress an alert or send the whole camera archive. Keep monitoring when blocked or observe-only. Follow next_check_seconds. Finished alone leaves physical yield unknown.""",
     )
 
 

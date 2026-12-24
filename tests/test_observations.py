@@ -40,7 +40,7 @@ class Adaptive(unittest.TestCase):
         self.assertEqual(delay("printing", 28), 60)
         self.assertEqual(delay("paused", 31, "--source", "dialog"), 180)
         self.now += dt.timedelta(minutes=13)
-        self.assertEqual(delay("printing", 32), 60)
+        self.assertEqual(delay("printing", 32), 5)
         self.assertEqual(delay("printing", 691, "--remaining", "43"), 43)
         self.assertEqual(delay("printing", 702), 60)
         self.assertIsNone(delay("finished", 702))
@@ -103,3 +103,46 @@ class Adaptive(unittest.TestCase):
         self.assertEqual(
             len((self.path / "watches" / key / "observations.jsonl").read_text().splitlines()), 2
         )
+
+    def test_blind_streak_notification_modes_and_first_resume(self):
+        self.data["updates"] = "quiet"
+        def check(n, state="printing", visible=False, *extra):
+            self.now += dt.timedelta(seconds=60)
+            name = self.now.strftime("%Y%m%dT%H%M%S.%fZ-check-123abc.jpg")
+            pic = self.path/name
+            pic.write_bytes(name.encode())
+            self.data.update(last_check=name, _check_digest=hashlib.sha256(pic.read_bytes()).hexdigest(),
+                             _overlay=self.now.astimezone().strftime("%H:%M:%S"))
+            return self.step("--state",state,"--photo",str(pic),"--visibility","clear" if visible else "obstructed",
+                             "--total","702","--layer",str(n),"--pause-layer","31",*extra)
+        self.assertFalse(check(1)["notify"])
+        self.assertFalse(check(2)["alert"])
+        row = check(3)
+        self.assertTrue(row["notify"] and row["alert"])
+        self.assertIn("camera-limited", row["events"])
+        self.assertEqual(check(4)["unseen"],4)
+        self.assertEqual(check(13,"printing",True,"--sign","spaghetti")["next_check_seconds"],5)
+        self.data["updates"]="smart"
+        self.assertTrue(check(14,"printing",True,"--stable")["notify"])
+        self.assertFalse(check(15,"printing",True)["notify"])
+        self.assertTrue(check(31,"paused",True)["alert"])
+        check(31,"unknown")
+        row = check(32,"printing",True)
+        self.assertEqual((row["reason"], row["next_check_seconds"]),("post-resume",5))
+        self.assertEqual(check(33,"printing",True)["next_check_seconds"],60)
+        self.assertEqual(check(34,"printing",True,"--stable")["next_check_seconds"],600)
+        self.data["updates"]="detailed"
+        self.assertTrue(check(35,"printing",True)["photo_to_show"])
+        self.assertEqual(check(702,"finished")["physical_yield"], "unknown")
+
+    def test_timer_photos_cannot_hide_missed_inspections(self):
+        import watch_report as reports
+        from unittest.mock import patch
+        data = dict(mode="timer", heartbeat=100, due_at=160, photos=400)
+        with patch.object(reports, "desktop", return_value="requested"):
+            self.assertFalse(reports.watchdog(self.path,data,159))
+            self.assertTrue(reports.watchdog(self.path,data,166))
+            self.assertFalse(reports.watchdog(self.path,data,220))
+        self.assertEqual(len((self.path/"alerts.jsonl").read_text().splitlines()),1)
+        self.assertTrue(reports.health(data,159,False)["recorder_missing"])
+        self.assertEqual(reports.health(data,184,True)["overdue_seconds"],24)

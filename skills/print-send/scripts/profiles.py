@@ -78,14 +78,24 @@ def script_diff(actual, factory, required):
     return result
 
 
+def bundled_factory():
+    exe = Path(os.environ.get("BAMBU_STUDIO_BIN", "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio")).absolute()
+    candidates = (exe.parent.parent/"Resources/profiles/BBL", exe.parent/"resources/profiles/BBL",
+                  exe.parent.parent/"share/BambuStudio/profiles/BBL")
+    return next((folder for folder in candidates if folder.is_dir()), candidates[0])
+
+
 class Catalog:
-    def __init__(self):
+    def __init__(self, *, factory_only=False):
         studio = Path(os.getenv("PRINTMAX_STUDIO", "~/Library/Application Support/BambuStudio")).expanduser()
         self.system = Path(os.getenv("PRINTMAX_FACTORY", studio / "system/BBL"))
         if not self.system.is_dir() and not os.getenv("PRINTMAX_FACTORY"):
-            self.system = Path("/Applications/BambuStudio.app/Contents/Resources/profiles/BBL")
+            self.system = bundled_factory()
+        self._factory_index = {}
         self.user = {}
         self.invalid = 0
+        if factory_only:
+            return
         for kind in ("filament", "machine", "process"):
             for path in sorted((studio / "user").glob("*/" + kind + "/*.json")):
                 try:
@@ -94,6 +104,22 @@ class Catalog:
                     self.user.setdefault((kind, name), []).append(data)
                 except (OSError, ValueError, AttributeError, TypeError):
                     self.invalid += 1
+
+    def factory_files(self, kind):
+        directory = self.system / kind
+        if directory not in self._factory_index:
+            index = {}
+            for path in directory.rglob("*.json"):
+                if not path.is_symlink():
+                    index.setdefault(path.stem, []).append(path)
+            self._factory_index[directory] = index
+        return self._factory_index[directory]
+
+    def factory_file(self, kind, name):
+        paths = self.factory_files(kind).get(name, [])
+        if len(paths) != 1:
+            raise ValueError("Missing or ambiguous factory profile")
+        return paths[0]
 
     def resolve(self, kind, name, factory=False, trail=()):
         if (
@@ -110,7 +136,7 @@ class Catalog:
         data = (
             custom[0]
             if custom
-            else json.loads((self.system / kind / (name + ".json")).read_text("utf-8-sig"))
+            else json.loads(self.factory_file(kind, name).read_text("utf-8-sig"))
         )
         chain = []
         effective = {}
@@ -131,7 +157,7 @@ class Catalog:
         factory, _ = self.resolve(kind, base, True)
         return actual, factory, [n for n, _ in chain]
 
-    def choose(self, printer, machine, material, shade, slot, confirm=None):
+    def choose(self, printer, machine, material, shade, slot, confirm=None, *, setup=None):
         key = [printer, machine, material.upper(), colour(shade), slot.upper()]
         pref = Path(printlog.HOME) / "preferences.json"
         rules = json.loads(pref.read_text()) if pref.exists() else []
@@ -146,7 +172,16 @@ class Catalog:
         # Spool-specific exceptions must never become automatic via successful-slot history.
         exceptions = [r for r in rules if r.get("manual_only")]
         rules = [r for r in rules if not r.get("manual_only")]
-        history = [e for e in printlog.read() if e.get("outcome") == "ok" and e.get("printer") == printer]
+        history = []
+        for e in printlog.for_advice(setup=setup):
+            if e.get("printer") != printer:
+                continue
+            if e.get("event") == "nozzle":
+                history.clear()
+            if e.get("outcome") == "failed" and any(m["key"] == key for m in e.get("mappings", [])):
+                history.clear()
+            if e.get("outcome") == "ok":
+                history.append(e)
         previous = next(
             ((m, e) for e in reversed(history) for m in e.get("mappings", []) if m.get("key") == key), None
         )

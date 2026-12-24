@@ -7,6 +7,8 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.
 
+Before a revision, look up `printmax requirements CASE` and run `printmax test-plan CASE`. Keep [the owner's reasons and design targets](../print-send/LEARNING.md#keep-design-decisions-across-revisions) with the same `--case` when files change. For example, check both the actual logo filament and its minimum solid colour depth. Before repetitions, require a cooled sample and a checked representative plate.
+
 For a first-use walkthrough run `python3 ../print-send/scripts/printmax.py demo` from this skill's folder (Windows uses `py -3`). Show which stroke has the wrong spool, which needs more depth and what changed after the second measurement. This synthetic exercise needs no printer. Use `demo --proofs NEW_FOLDER` when a visual is requested and the workshop is available.
 
 For community settings use `printmax recipes`. Distinguish a reported result from an unverified trial. Prefer the owner's own measured test for the same setup. When the owner explicitly opts into sharing feedback, prepare a local card with `printmax feedback --anonymous --topic TOPIC --result RESULT`. Show it before sharing. Public GitHub posts reveal the author's account.
@@ -27,7 +29,9 @@ For glow artwork, look up “glow insert depth” and “solid fine artwork”. 
 
 For a new spool or calibration request, follow [filament onboarding](ONBOARDING.md). Read the label and existing passport, choose the smallest useful mode, prepare the packet, guide each supported slicer test and collect physical results. Leave unclear settings pending.
 
-For slicer recommendations read [SLICING.md](SLICING.md). Run `printmax settings --material pla` to list trials, then `printmax settings GOAL --material PRODUCT`. Add `--model A1 --nozzle 0.4` only for matching hardware. Distinguish factory references, owner presets and proposed experiments. Never assume generic, high-flow and flexible AMS products share settings.
+Before recommending a process or preparing a mesh, identify the [printer and fitted nozzle](PRINTERS.md) from the project or spool record. Use `printmax printers` to find installed profiles. Confirm missing or conflicting hardware with the owner. Use both `--model` and `--nozzle` throughout. Keep another machine’s trial results separate.
+
+For slicer recommendations read [SLICING.md](SLICING.md). Run `printmax settings --material pla` to list trials, then `printmax settings GOAL --material PRODUCT`. For a matching P1S, for example, add `--model P1S --nozzle 0.6`. Distinguish factory references, owner presets and proposed experiments. Never assume generic, high-flow and flexible AMS products share settings.
 
 For calibration, replacement parts or joining parts, use the [workshop](../print-edit/WORKSHOP.md). For sanding, paint, texture and bonded seams, use [finishing trials](FINISHING.md). For remaining stock, quoting, printer selection and maintenance, use the [local shop](../print-send/SHOP.md). Before recommending a dimension, use `printmax learn --feature FEATURE` for [owner observations](../print-send/LEARNING.md) and `printmax trial --summary` for measured tests. Check opacity across colours and designs, retention across fits and any changed hardware. Keep unknowns open. Treat reports as historical observations.
 

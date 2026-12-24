@@ -431,6 +431,23 @@ def plan(a):
         return out
     out["reference_kits"] = suggested_kits(text)
     out["review"] = dict(checks=[], needs_attention=[])
+    if a.model is not None or a.nozzle is not None:
+        import hardware
+        import profiles
+        import settings
+
+        if not a.model or a.nozzle is None:
+            raise ValueError("Supply --model and --nozzle together")
+        catalog=profiles.Catalog(factory_only=True)
+        machine=hardware.select(catalog,a.model,a.nozzle)
+        process=settings.process(catalog,machine,settings.GOALS["everyday"][0])
+        out["printer"]=machine
+        out["review"]["checks"].append(f"Target {machine['name']}. Check the actual installed nozzle and plate.")
+        if a.layer_height is not None and not machine["min_layer_mm"]<=float(a.layer_height)<=machine["max_layer_mm"]:
+            raise ValueError("Layer height is outside this printer profile's range")
+        if process and a.layer_height is None and not a.slice and "art" in selected:
+            a.layer_height = Decimal(str(process["layer_height"]))
+            out["review"]["checks"].append(f"Swatches assume {process['name']} and constant artwork layers. Check actual depths in Preview.")
     enclosed = bool(match(r"embedded|enclosed|sealed inside|pause for", text))
     if "magnet" in selected and match(r"press fit|snap fit", text) and enclosed:
         out["review"]["needs_attention"].append(
@@ -506,6 +523,15 @@ def review_slice(a, doc, review, selected, probes, enclosed):
             "Slice incomplete. Export the plate again before relying on these checks."
         )
         return
+    if a.model is not None:
+        import hardware
+
+        machine=hardware.machine_name(a.model,a.nozzle)
+        review["hardware_match"]=(doc["settings"].get("printer_settings_id")==[machine]
+                                and doc["settings"].get("nozzle_diameter")==[f"{a.nozzle:g}"])
+        if not review["hardware_match"]:
+            concerns.append("Printer or nozzle missing or different. Re-slice for the selected machine before budgeting.")
+            return
     review["related_trials"] = owner.related(doc, selected, classify, a.setup)
     if "batch" in selected and a.quantity is None:
         concerns.append(
@@ -638,6 +664,8 @@ def budget(a, review, selected, enclosed):
     )
     review_slice(a, doc, review, selected, probes, enclosed)
     errors = list(doc["errors"])
+    if review.get("hardware_match") is False:
+        errors.append("machine-nozzle")
     for key in ("grams", "seconds", "layers"):
         if not doc[key] or not math.isfinite(doc[key]) or doc[key] <= 0:
             errors.append("missing or invalid " + key)
@@ -784,6 +812,8 @@ def count(value):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--model", help="Installed Studio printer name from printmax printers")
+    p.add_argument("--nozzle", type=float, help="Installed diameter in mm. Use with --model.")
     p.add_argument("--mode", choices=owner.MODES)
     p.add_argument("job", nargs="*")
     p.add_argument("--list", action="store_true", help="List available checks")

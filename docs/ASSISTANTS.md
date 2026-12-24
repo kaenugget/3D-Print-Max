@@ -58,7 +58,7 @@ To measure a file, append `"--slice", "/absolute/path/to/plate.gcode.3mf"` to th
 | `inspect_slice` | Layer count, time, weight, temperature targets and parse errors |
 | `check_colour_depth` | Contiguous colour and surface filament at up to 50 XY points |
 | `check_fit` | One section through a gap or printed span |
-| `trial_settings` | A small test and what to look for on a 0.4 mm nozzle |
+| `trial_settings` | A small test for a material and goal. Supply both `model` and `nozzle` in mm for installed Studio settings |
 | `print_recipes` | Reported trials with evidence, with an option to include unverified trials |
 | `diagnose` | Possible causes ranked by symptom words |
 | `reference_kits` | Current source only. List kits or request a name such as `linework` for instructions and available slice evidence. No file access is required from the chat client. |

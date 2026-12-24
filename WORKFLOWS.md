@@ -10,6 +10,12 @@ Use the [0.7 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0
 - [Inspect the sliced colours and thickness](skills/print-send/PROOF.md). Compare against the intended art and confirm the physical spool mapping.
 - [Compare a failed print with the model and sliced layers](skills/print-edit/DESIGN_CHECKS.md#investigate-a-failed-layer) using a registered overhead photograph.
 
+## See the plate before saying go
+
+Ask “Show me what will print, which rolls it uses, and why you chose those settings. Check the logo on every copy. If I say go, watch for trouble and show me progress photos.” The [visual receipt](skills/print-send/PREFLIGHT.md#track-a-single-job) uses the actual exported Studio plate. The owner reviews it in chat. The CLI cannot press Send or read the live dialog.
+
+During a requested watch, [choose the update frequency](skills/print-watch/SKILL.md#watching-over-time). Inspection intervals are independent. After cooling, [record the usable count, keep your design targets and qualify a repeat layout](skills/print-send/LEARNING.md#repeat-a-reviewed-plate).
+
 ## Choose a surface finish
 
 Ask “Make this look like a manufactured part. Keep the logo on top and preserve the fit.” The skill can [inspect the surfaces and prepare a Studio trial](skills/print-guide/FINISHING.md#before-slicing).
@@ -31,7 +37,7 @@ With Blender, uv and Bambu Studio installed, choose a new output folder for each
 ./printmax pieces insert.stl --out insert-map
 ```
 
-For STL or OBJ, the first command checks the mesh and can correct a single closed inverted shell in a copy. Omit `--upright` to rank six orientations. Automatic support trials compare normal and tree on projected overhangs above 1 mm². Each successful A1 0.4 mm textured PEI trial reopens in Studio and slices again. The recommendation favours lower estimated mass. Check strength, finish and removal yourself. Add `--printer Desk --slot A1 --colour black` to look up owner preferences. Factory reference projects use a placeholder colour. Select the real spool and preset before the final slice.
+For STL or OBJ, the first command checks the mesh and can correct a single closed inverted shell in a copy. Omit `--upright` to rank six orientations. Automatic support trials compare normal and tree on projected overhangs above 1 mm². Each successful trial reopens in Studio and slices again. Pass [the actual printer and nozzle](skills/print-guide/PRINTERS.md), for example `--model P1S --nozzle 0.6`. A bare mesh without a hardware selection or spool uses the A1 0.4 mm reference. The recommendation favours lower estimated mass. Check strength, finish and removal yourself. Add `--printer Desk --slot A1 --colour black` to look up owner preferences. Factory reference projects use a placeholder colour. Select the real spool and preset before the final slice.
 
 For 3MF, the working copy retains project settings. Use a Studio plate export from the same job and select `--plate N` for multiple plates. A missing final export puts the job on hold. `--share` also creates a generic model. Check its part names, colour assignments and attribution before distributing it. Keep the original, job report and printer profiles private.
 
@@ -86,7 +92,7 @@ The [planning guide](skills/print-guide/PLANNING.md) walks through real commands
 
 ## Choose a material and process
 
-Try the [slicer guide](skills/print-guide/SLICING.md) for 19 print goals and nine PLA, PETG and TPU profiles. Start offline or add a Bambu model and 0.4 mm nozzle for local factory settings. These commands only read settings.
+Try the [slicer guide](skills/print-guide/SLICING.md) for 19 print goals and nine PLA, PETG and TPU profiles. Start offline or add the model and fitted diameter from `./printmax printers` for local factory settings. These commands only read settings.
 
 ```sh
 ./printmax settings --material pla
