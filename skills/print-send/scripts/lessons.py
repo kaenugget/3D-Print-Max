@@ -9,6 +9,7 @@ import printlog
 import profiles
 
 QUESTIONS = {
+    "travel": "After cooling, how far does the joint move freely in each direction? Does it stay captive?",
     "insertion": "Does it seat fully without catching? Record orientation and force.",
     "release": "How much force is needed for intentional release after repeated use?",
     "load": "What load, duration and residual sag did you measure?",

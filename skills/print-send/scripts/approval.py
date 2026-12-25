@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import criteria
+import print_card
 import plate_image
 import printlog
 import profiles
@@ -23,6 +24,7 @@ def configure(sub):
     )
     p.add_argument("id")
     p.add_argument("--gui", required=True)
+    p.add_argument("--layer", type=int, default=1, help="Show this sliced layer (1-based)")
     p.add_argument(
         "--brief",
         action="store_true",
@@ -42,6 +44,8 @@ def configure(sub):
         metavar="SETTING=WHY",
         help="Reason for a chosen setting. Values come from this slice.",
     )
+    p.add_argument("--warning", action="append", default=[], help="Unresolved live warning or check. Repeat for each. Blocks approval.")
+    p.add_argument("--warnings-resolved", help="Record fresh evidence resolving previous live warnings. Repeat --warning for anything still open.")
     p.add_argument("--price-kg", type=float, help="Blended filament price per kg")
     p.add_argument(
         "--currency",
@@ -60,6 +64,7 @@ def brief(report):
     gui = report["gui"]
     return {
         "settings": gui["settings"],
+        "in_place": report.get("in_place"),
         "targets": gui["targets"],
         "bed_targets": gui["bed_targets"],
         "printable_area": gui["printable_area"],
@@ -112,11 +117,17 @@ def create(a, job, history, checksum):
     ):
         raise ValueError("A reviewed input changed. Repeat preflight.")
     info = job["brief"]
+    if "in_place" not in job.get("requirements", {}):
+        raise ValueError("Run current preflight to check for moving joints")
     settings = info["settings"]
-    image = plate_image.Plate(
-        info["printable_area"], settings.get("filament_colour", [])
+    image = plate_image.Views(
+        info["printable_area"], settings.get("filament_colour", []), a.layer
     )
     gui = slices.inspect(a.gui, job["plate"], drawing=image, budget=True)
+    model = plate_image.thumbnail(a.gui, job["plate"])
+    if not 1 <= a.layer <= gui["layers"]:
+        raise ValueError(f"Choose a layer from 1 to {gui['layers']}")
+    layer = image.section.png() if image.number == gui["layers"] and image.section.drawn else None
     if gui["sha256"] != job["sha"] or job["gui_sha"] != checksum(a.gui):
         raise ValueError("Plate changed during review")
     items = pairs(a.item, True)
@@ -170,7 +181,24 @@ def create(a, job, history, checksum):
         holds.append("check-representative-plate")
     job["items"] = items
     holds.extend(criteria.check_batch(job, history))
+    if any(not w.strip() or len(w) > 500 for w in a.warning):
+        raise ValueError("Use a nonempty warning of up to 500 characters")
+    if a.warnings_resolved is not None and not a.warnings_resolved.strip():
+        raise ValueError("Explain how the previous warnings were resolved")
+    previous = job.get("live_warnings", [])
+    if a.warnings_resolved:
+        job.setdefault("warning_history", []).append({"warnings": previous, "resolution": a.warnings_resolved})
+        previous = []
+    job["live_warnings"] = list(dict.fromkeys(previous + a.warning))
+    if job["live_warnings"]:
+        holds.append("live-warning")
     unknown = list(job["unassessed"])
+    if job["requirements"]["in_place"]:
+        unknown.append("cooled travel, play and retention")
+        motion = info.get("in_place") or {}
+        if not motion.get("joints") or motion.get("gcode_sha256") != gui["sha256"]:
+            holds.append("in-place-unassessed")
+        holds.extend(motion.get("holds", []))
     if not initial:
         unknown.append("bed target absent from paths, verify the dialog value")
     if not image.known:
@@ -206,6 +234,9 @@ def create(a, job, history, checksum):
         "decisions": decisions,
         "evidence": info,
         "projection": image.evidence(),
+        "embedded_model_preview": model is not None,
+        "layer_view": {"number": a.layer, "z_mm": image.height,
+                       "available": layer is not None, **image.section.evidence()},
         "support_checks": support_review.compact(reviews),
         "constraints": job["constraints"],
         "self_review": job["self_review"],
@@ -213,6 +244,8 @@ def create(a, job, history, checksum):
         "stage": job["stage"],
         "holds": sorted(set(holds)),
         "unverified": unknown,
+        "warnings": job["live_warnings"],
+        "warning_history": job.get("warning_history", []),
         "gcode_sha256": job["sha"],
         "gui_sha256": job["gui_sha"],
         "project_sha256": job["project_sha"],
@@ -220,9 +253,14 @@ def create(a, job, history, checksum):
     folder = Path(printlog.HOME) / "approvals" / job["id"] / secrets.token_hex(8)
     folder.mkdir(mode=0o700, parents=True)
     png = image.png()
+    if model:
+        (folder / "model.png").write_bytes(model)
+    if layer:
+        (folder / "layer.png").write_bytes(layer)
     for name, payload in (
         ("plate.png", png),
-        ("review.html", render(card, png, reviews).encode()),
+        ("summary.html", print_card.render(card, png, problems_for(card), model=model, layer=layer, playback=image.playback(gui["layers"])).encode()),
+        ("review.html", render(card, png, reviews, job.get("joint_image")).encode()),
         ("review.json", json.dumps(card, indent=2, allow_nan=False).encode()),
     ):
         (folder / name).write_bytes(payload)
@@ -245,7 +283,10 @@ def create(a, job, history, checksum):
     return {
         "approval": key,
         "report": str(folder / "review.html"),
+        "visual": str(folder / "summary.html"),
         "image": str(folder / "plate.png"),
+        "model_image": str(folder / "model.png") if model else None,
+        "layer_image": str(folder / "layer.png") if layer else None,
         "receipt": str(folder / "review.json"),
         "summary": (
             {
@@ -267,7 +308,8 @@ def create(a, job, history, checksum):
                     "unverified",
                 )
             }
-            | {"regions": info["regions"], "support_checks": support_review.brief(card["support_checks"])}
+            | {"regions": info["regions"], "support_checks": support_review.brief(card["support_checks"]),
+               "in_place": info.get("in_place")}
         )
         if a.brief
         else card,
@@ -281,6 +323,7 @@ def verify(a, job, history, checksum):
     receipt = job.get("approval")
     if (
         not receipt
+        or "in_place" not in job.get("requirements", {})
         or not job.get("support_digest")
         or receipt.get("support_digest") != job["support_digest"]
         or not a.approval
@@ -296,7 +339,88 @@ def verify(a, job, history, checksum):
         )
 
 
-def render(card, png, reviews):
+MOTION_HOLDS = {
+    "in-place-support-near-joint": "Support paths approach the joint. Check that you can remove them without locking it.",
+    "in-place-brim-near-joint": "The brim reaches a moving part. Inspect the gap on the first layer.",
+    "in-place-skirt-near-joint": "The skirt may touch the assembly. Check its spacing.",
+    "in-place-first-layer": "First-layer spread could close the gap.",
+    "in-place-small-gap": "The sliced gap is smaller than requested.",
+    "in-place-fused-path": "Paths from separate parts touch or overlap.",
+    "in-place-rest-gap": "The parts are too close at rest.",
+    "in-place-travel": "The joint loses clearance during movement.",
+    "in-place-capture-unverified": "The lift test missed the intended retainer.",
+    "in-place-stop-unverified": "Check the end stops. The model moves beyond a specified stop.",
+    "in-place-spec-required": "Identify the moving parts and required clearance.",
+    "in-place-unassessed": "Joint clearance remains unverified.",
+    "in-place-unassigned-path": "A path crosses or misses a part boundary. Verify alignment and inspect for fused parts.",
+    "in-place-missing-island": "A section of the design has no matching paths.",
+    "in-place-outline-unverified": "The sliced perimeter differs from the design.",
+}
+
+
+def motion_section(motion, image):
+    if not motion:
+        return ""
+    lines = []
+    for row in motion.get("joints", []):
+        span, unit = (row["slide_mm"], " mm") if "slide_mm" in row else (row["swing_deg"], "°")
+        lines.append(f'{row["name"]} · {span[0]:g} to {span[1]:g}{unit} · {row["samples"]} poses · '
+                     f'{row["failing_samples"]} below target')
+        worst = row["worst"]
+        if row["failing_samples"]:
+            lines.append(f'Tightest pose at {worst["at"]:g}{unit} · shell {row["moving"]} against '
+                         f'{worst["other"]} · {worst["gap_mm"]:.3f} mm')
+    if "min_gap_mm" in motion:
+        lines.append(f'Minimum required gap {motion["min_gap_mm"]:g} mm')
+    for key, title in (("closest", "Closest paths"), ("first_layer", "First layer after spread"),
+                       ("stacked", "Vertical gap")):
+        hit = motion.get("minima", {}).get(key)
+        if hit:
+            gap = hit["after_spread_mm"] if key == "first_layer" else hit["gap_mm"]
+            lines.append(f'{title} · {gap:.3f} mm at layers {hit["layers"][0]} and {hit["layers"][1]}')
+    for reason, event in motion.get("first_events", {}).items():
+        xy = event.get("witness", {}).get("xy_mm") or event.get("xy_mm")
+        label = reason.removeprefix("in-place-").replace("-", " ").capitalize()
+        lines.append(f'{label} · first seen on layer {event["layer"]}' + (f' at X {xy[0]:.2f}, Y {xy[1]:.2f}' if xy else ""))
+    summary = ("<div><ul>" + "".join(f"<li>{html.escape(s)}</li>" for s in lines) +
+               "</ul><p>" + html.escape(motion["next_step"]) + "</p></div>")
+    title = "<h2>Print-in-place joints</h2>"
+    hit = motion.get("detail")
+    if not image or not hit:
+        return title + summary
+    x, y = hit["xy_mm"]
+    i, j = hit["layers"]
+    layers = f"layer {i}" if i == j else f"layers {i} and {j}"
+    caption = f'Circled gap {hit["gap_mm"]:.3f} mm on {layers} at X {x:.2f}, Y {y:.2f}.'
+    if any(isinstance(part, str) for part in hit["pair"]):
+        caption += " Orange marks temporary material."
+    figure = (f'<figure><img src="data:image/png;base64,{html.escape(image)}" '
+              f'alt="Circled toolpath gap"><figcaption>{caption}</figcaption></figure>')
+    return title + "<section>" + figure + summary + "</section>"
+
+
+def problems_for(card):
+    explanations = {
+        **MOTION_HOLDS,
+        "self-review-required": "Complete the model and function review.",
+        "design-required": "Compare the artwork with the intended design.",
+        "missing-intended-colour": "Verify the intended colours against the loaded spools.",
+        "artwork-required": "Check the thin strokes in Studio.",
+        "artwork-mismatch": "The selected spool or surface colour is wrong. Fix the assignment first.",
+        "artwork-thin": "The colour is shallower than requested.",
+        "artwork-unassessed": "An artwork point could not be verified.",
+        "project-filament_scarf_seam_type": "Resolve the scarf seam difference between project and slice.",
+        "object-count-review": "The quantity differs from the sliced object IDs. Check grouping in Studio.",
+        "bed-target-mismatch": "The first bed target differs from the selected temperature.",
+        "slice-discrepancy": "Review the Studio and CLI estimates and settings below.",
+    }
+    return list(card.get("warnings", [])) + [
+        explanations.get(k, k.replace("-", " ").replace("_", " ").capitalize() + ".")
+        for k in card["holds"] if k != "live-warning"
+    ]
+
+
+def render(card, png, reviews, joint_image=None):
     def esc(value):
         return html.escape(str(value))
 
@@ -433,22 +557,7 @@ def render(card, png, reviews):
         (label(k), f"{show(v[0])} → {show(v[1])}")
         for k, v in e["process_overrides"].items()
     ]
-    explanations = {
-        "design-required": "Compare the artwork with the intended design.",
-        "missing-intended-colour": "Verify the intended colours against the loaded spools.",
-        "artwork-required": "Check the thin strokes in Studio.",
-        "artwork-mismatch": "The selected spool or surface colour is wrong. Fix the assignment first.",
-        "artwork-thin": "The colour is shallower than requested.",
-        "artwork-unassessed": "An artwork point could not be verified.",
-        "project-filament_scarf_seam_type": "Resolve the scarf seam difference between project and slice.",
-        "object-count-review": "The quantity differs from the sliced object IDs. Check grouping in Studio.",
-        "bed-target-mismatch": "The first bed target differs from the selected temperature.",
-        "slice-discrepancy": "Review the Studio and CLI estimates and settings below.",
-    }
-    problems = " ".join(
-        explanations.get(k, k.replace("-", " ").replace("_", " ") + ".")
-        for k in card["holds"]
-    )
+    problems = " ".join(problems_for(card))
     view = card["projection"]
     focus = view["focus"] or {"zoom": 1, "cx": 0.5, "cy": 0.5}
     shift = f"translate({50 - 100 * focus['cx']:.2f}%,{50 - 100 * focus['cy']:.2f}%)"
@@ -479,6 +588,7 @@ strong{{display:inline-block;font-size:12px;line-height:1.7;padding:0 7px;margin
 <h2>Changes from the preset</h2><ul>{changes}</ul>
 <h2>AI choices and reasons</h2><ul>{rows(decisions) or "<li>No AI choices recorded.</li>"}</ul>
 <h2>At the printer</h2><ul>{rows([("Levelling", opts["leveling"] + " · flow calibration " + opts["flow_cal"]), ("Pause layers", card["pause_layers"] or "None"), ("Watch", card["monitoring"])])}</ul></div></section>
+{motion_section(card["evidence"].get("in_place"), joint_image)}
 {support_review.section(reviews)}
 <h2>Filament routes · nozzle targets</h2><ul class="spools">{"".join(colours)}</ul>
 <h2>Colour checks</h2><ul>{"".join(regions) or "<li>No artwork measurements supplied.</li>"}</ul>

@@ -21,6 +21,8 @@ Carry the owner's goal into preflight with `--intent`. For models you created or
 
 For a reverted wall generator, seam or support recipe, [correct a copy once](PREFLIGHT.md#correct-a-copy), inspect the new Studio slice and repeat the checks. Keep the same job name. A failed correction stays on hold.
 
+For print-in-place jobs, include the owner's motion in `--intent` and pass [`--in-place-spec`](../print-fit/PRINT_IN_PLACE.md) with the aligned 3MF and final Studio export. Keep failed bridge, joint and first-layer checks visible. Hold if a moving part or its clearance is unverified.
+
 For artwork, joints, rings or enclosed inserts, [review the actual slice](../print-guide/PLANNING.md#check-the-agents-work) before the send checklist. Use the named trial and declared setup when available. Explain unresolved checks and keep the full preflight and owner approval separate.
 
 When the user chose a surface trial, include `--finish-report FOLDER/review.json` in preflight. Review the final [finish evidence](../print-guide/FINISHING.md#verify-the-result) and inspect the actual visible face. Hold unexplained changes.
@@ -115,6 +117,10 @@ Tell a user who often skips flow dynamics calibration these two things, once:
 - For a filament they print all the time, calibrating it once from Bambu Studio's Calibration tab and saving the result means the option can stay off after that.
 
 ## The summary
+
+Lead with the compact visual from `printmax preview`, including on holds. Pass each unresolved printer alert or owner check as a separate `--warning "message"`. This blocks approval. Warnings persist on retries. Use `--warnings-resolved "fresh evidence"` only after rechecking and repeat `--warning` for any still open. If a prior warning is unresolved, never drop it to get a key.
+
+Render the returned `visual` HTML inline or show its local screenshot. If the client cannot render HTML, embed the available `model_image` (Studio thumbnail), `image` (all layers) and `layer_image` (one sliced layer) images and list the key decisions and outstanding checks beside it. Link the full `report` for detail. Show the rotatable layer preview and Play control when available. For trapped support risks inspect the side view and step through the interface with supports visible. Link the local visual for clients that disable scripts. Playback is illustrative and cannot start a print. Default to layer 1 for adhesion or choose `--layer N` for a critical bridge or joint. Check that the thumbnail matches Studio. It is a rendering, never evidence of a finished print. Never substitute a guessed model image. When only text is available, label the plate view unavailable. On a hold, ask only for the missing checks and wait before asking for a go.
 
 Share the private plate image and the key decisions together in this conversation. Show the job, quantities, printer and nozzle, Studio time and grams, cost if known, loaded slots, settings changes and reasons, planned pauses, levelling, flow calibration, monitoring and anything unverified. Include an actual Preview crop for small features when needed. Do not upload the archive. For example, after verifying every claim:
 

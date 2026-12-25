@@ -8,6 +8,10 @@ Report `studio_estimate` first for the actual GUI plate. Keep CLI estimates and 
 
 For a local cross-check record the Studio PID and Unix time at slice start. Use `printmax discover --pid PID --since START --job JOB_ID`. The search under `bamboo_model` selects by modification time within the process directories. Any numeric suffix can occur, including `.PID.11.gcode`. A tie, changing file, parse errors or mismatched job digest leaves the result unresolved. `--root` accepts another Studio temp directory. A short stability check cannot prove that a writer has finished. Always verify in Studio and preserve the explicit GUI export for preflight.
 
+## When parts move straight off the plate
+
+For a captive hinge, slider or articulated toy, add `--intent "print-in-place hinge"` (adapt to the job) and `--in-place-spec joint.json`. [Identify the moving shells, then check the final assembly and slice](../print-fit/PRINT_IN_PLACE.md). The receipt keeps the measured gaps, sampled travel and first problem locations. A recognized print-in-place job retains this requirement on unresolved retries. A changed spec invalidates the existing approval. For a separate support check, include the same intent to suppress automatic support trials. Manual alternatives still need the complete checks.
+
 ## Before slicing
 
 Run once per intended slot. Substitute the actual printer name, model, nozzle, material, slot and colour. The slot is a physical AMS position. The tool index in a slice is a separate, zero-based number.
@@ -80,6 +84,12 @@ printmax active JOB_ID --observed-job Grip --device-state printing
 printmax finish JOB_ID finished
 printmax feedback --last-job
 ```
+
+For live concerns add repeatable flags such as `--warning "Check the Y-axis belt alert in Device" --warning "Confirm the entire plate is clear and seated"`. Any warning blocks approval across repeated previews. To clear prior warnings, record fresh evidence with `--warnings-resolved "what changed"` and repeat `--warning` for any remaining concerns. Recheck every unresolved item before creating another preview. The compact `visual` (summary.html) and full `report` are private and bound to the receipt. Show the compact visual inline before asking for consent, including when the job is on hold.
+
+Play builds the selected slice one layer at a time. Drag to pause and inspect an individual layer or change speed in layers per second. Drag the angled view or focus it and use the arrow keys to orbit. Zoom with the wheel or +/−. Use Side to compare heights and Reset view to return. Show supports only changes visibility in the two playback views. It never edits the slice or clears a hold. Orange includes support interfaces, which may sit above a lower part and beneath a roof. Inspect the layers immediately below and above, and verify removal access in Studio. The depth-tested view uses illustrative strand widths and 0.05 mm XY rounding. It cannot establish clearances, physical appearance or elapsed time. Missing paths, more than two million segments or 10,000 layers, and unsupported coordinates can leave only static views. The local HTML runs offline and does not control the printer.
+
+The summary pairs the selected plate’s embedded Studio thumbnail, when available, with two views drawn from its G-code. Plain G-code has no Studio plate thumbnail. The right-hand view defaults to layer 1. Use `preview JOB_ID --layer 12` with the usual options to inspect another layer before approval. Orange marks support, purple marks brim and blue marks other paths, independent of filament colour. Check Studio for missing features or omitted moves. A new preview replaces the previous approval key.
 
 Use `preview --brief` for a shorter response when the agent has already read preflight. The files retain the full evidence. Open `report` locally. Show `image` or the full visual review with the live settings before requesting permission. `receipt` contains the full local evidence. The top view draws path centres from the exported plate, omitting the purge and tower. Check widths, supports, tool changes and small or obscured details directly in Studio. Counts are operator readbacks checked against object IDs where available. Repeat `--item` for each product and `--decision` for each AI choice. Use the actual setting key and a reason. The value comes from the slice. The optional blended price covers sliced filament only.
 

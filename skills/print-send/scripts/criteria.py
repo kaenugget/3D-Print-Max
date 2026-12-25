@@ -11,6 +11,7 @@ import printlog
 import profiles
 
 TASKS = {
+    "travel": "Cool the joint. Stop if fused. Record actual travel both ways, binding and whether it stays captive after cycling.",
     "insertion": "Try seating straight and at each intended orientation. Record catches, depth and insertion force separately.",
     "play": "With the joint fully seated, measure lateral movement in mm. Repeat after cycling.",
     "release": "Measure release force along the intended axis and note any sticking or damage.",
@@ -22,6 +23,7 @@ TASKS = {
     "plate": "Inspect a centre and an edge copy. Count usable pieces and note any inconsistent surfaces or fits.",
 }
 PATTERNS = (
+    (r"print(?:ed)?[ _-]*in[ _-]*place|hinge|captive|articulated|\bflexi\b", ("travel", "play")),
     (
         r"magnet|connector|socket|plug|snap|friction|cap\b|sleeve",
         ("insertion", "play", "release"),
@@ -367,6 +369,8 @@ def bind(a, job, report, history):
         tests = [t["feature"] for t in inferred["tests"]]
     if batch and stage != "pilot":
         tests.append("plate")
+    if job["requirements"].get("in_place"):
+        tests.extend(["travel", "play"])
     job["features"] = list(dict.fromkeys(tests + list(saved.get("checks", {}))))
     issues.extend(check_batch(job, history))
     report["batch"] = {

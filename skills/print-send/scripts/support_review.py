@@ -20,6 +20,7 @@ def configure(sub):
         help="Locate unsupported starts and bridge ends in a Studio slice",
     )
     p.add_argument("file", type=Path)
+    p.add_argument("--intent", default="", help="Describe moving gaps before trying support alternatives")
     p.add_argument("--plate", type=int, default=1)
     p.add_argument(
         "--out",
@@ -219,9 +220,16 @@ def run(a, headless, checksum):
             )
         )
     if a.project:
-        rows.extend(
-            trials(a.project, a.plate, info, profiles.Catalog(), headless, checksum)
-        )
+        import intent
+        with zipfile.ZipFile(a.project) as archive:
+            text = " ".join((a.intent, a.file.stem, a.project.stem, intent.labels(archive)))
+        if intent.plan.in_place(text):
+            rows.append(dict(name="Studio trials",
+                             unavailable="Moving gaps need printmax in-place. Check a manually scoped support layout."))
+        else:
+            rows.extend(
+                trials(a.project, a.plate, info, profiles.Catalog(), headless, checksum)
+            )
     result = {
         "plate": a.plate,
         "slices": compact(rows),
@@ -293,7 +301,7 @@ def section(rows):
                 f"<p><b>{name}</b> · Trial unavailable. {esc(row['unavailable'])}</p>"
             )
             continue
-        status = "Hold" if check["holds"] else "No blocking findings"
+        status = "Hold" if check["holds"] else "Layer support checks passed"
         cards = []
         for kind, title in TITLES.items():
             samples = check["examples"].get(kind, [])

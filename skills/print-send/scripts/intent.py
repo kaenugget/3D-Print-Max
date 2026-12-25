@@ -1,6 +1,7 @@
 """Resolve owner intent independently from the slicer's chosen tool."""
 
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -30,6 +31,7 @@ def configure(parser):
     parser.add_argument("--geometry", help="What you checked on the saved model")
     parser.add_argument("--function", help="What you checked against the intended purpose in Preview")
     parser.add_argument("--fit-spec", type=Path, help="Run fit probes on the final slice")
+    parser.add_argument("--in-place-spec", type=Path, help="Check aligned shells and the final Studio slice against joint JSON")
     parser.add_argument("--pocket-spec", type=Path, help="Run pocket and pause checks on the final slice")
     parser.add_argument(
         "--relocate", help="Explain a changed sample location after re-layout. Requires fresh review"
@@ -94,9 +96,50 @@ def verify_design(a, gui, routes, issues):
     }
 
 
+def verify_motion(a, gui, report, issues):
+    """Recompute the joint evidence from this saved project and this exact plate."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "motion"
+        proc = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).with_name("printmax.py")), "in-place",
+             str(a.project), "--spec", str(a.in_place_spec), "--slice", str(a.gui),
+             "--plate", str(a.plate), "--out", str(out)],
+            capture_output=True, text=True, timeout=240,
+        )
+        if proc.returncode not in (0, 2) or not (out / "report.json").is_file():
+            issues.append("in-place-unassessed")
+            return {"holds": ["in-place-unassessed"],
+                    "next_step": "Run printmax in-place separately and resolve input or dependency errors."}
+        result = json.loads((out / "report.json").read_text())
+        if (out / "detail.png").is_file():
+            report["_joint_image"] = base64.b64encode((out / "detail.png").read_bytes()).decode("ascii")
+    paths = result["deposited"] or {}
+    if (result["model_sha256"] != report["project_sha"]
+            or result["spec_sha256"] != report["evidence"][str(a.in_place_spec.absolute())]
+            or paths and paths["gcode_sha256"] != gui["sha256"]):
+        issues.append("in-place-evidence-changed")
+    if not paths or not result["joints"]:
+        issues.append("in-place-unassessed")
+    issues.extend(result["holds"])
+    return dict(
+        shells=len(result["shells"]), min_gap_mm=result["min_gap_mm"],
+        first_layer_spread_mm=result["first_layer_spread_mm"],
+        joints=result["joints"], minima=paths.get("minima", {}),
+        first_events=paths.get("first_events", {}), model_layers=paths.get("model_layers"),
+        detail=(paths.get("detail") or {}).get("witness"),
+        spec_sha256=result["spec_sha256"], gcode_sha256=paths.get("gcode_sha256"),
+        holds=result["holds"], next_step=result["next_step"],
+    )
+
+
 def requirements(a, gui, names, points, report, issues, routes):
     text = " ".join((a.job, a.intent, Path(a.project).stem, names))
     goals = plan.classify(text)
+    motion = bool(a.in_place_spec or plan.in_place(text + " " + (a.case or "")))
+    if motion:
+        goals.add("motion")
+    if a.in_place_spec:
+        report["in_place"] = verify_motion(a, gui, report, issues)
     colours = colour_words(" ".join([a.job, a.intent, names]))
     if a.design or len(colours) > 1:
         goals.add("art")
@@ -158,6 +201,7 @@ def requirements(a, gui, names, points, report, issues, routes):
         generated=a.generated,
         enclosed=enclosed,
         fit=bool(a.fit_spec),
+        in_place=motion,
         pockets=bool(a.pocket_spec),
         artwork=[
             {k: p[k] for k in ("role", "expected_colour", "expected_slot", "xy", "top", "min_mm")}
@@ -166,10 +210,7 @@ def requirements(a, gui, names, points, report, issues, routes):
     )
 
 
-def bind(a, report, history):
-    """Retain checks until the job is resolved, including failed attempts."""
-    current = report["requirements"]
-    issues = report["issues"]
+def previous(a, history):
     for prior in reversed(history):
         if prior["printer"] != a.printer or prior.get("plate") != a.plate:
             continue
@@ -177,6 +218,16 @@ def bind(a, report, history):
             continue
         if prior["state"] not in ("hold", "ready"):
             break
+        return prior
+    return None
+
+
+def bind(a, report, history):
+    """Retain checks until the job is resolved, including failed attempts."""
+    current = report["requirements"]
+    issues = report["issues"]
+    prior = previous(a, history)
+    if prior:
         old = prior.get("requirements", {})
         current["colour_words"] = sorted(set(current["colour_words"]) | set(old.get("colour_words", [])))
         if old.get("design_sha") and current["design_sha"] != old["design_sha"]:
@@ -187,7 +238,7 @@ def bind(a, report, history):
         if old.get("design_criteria") and current.get("case") != old.get("case"):
             issues.append("design-case-changed")
             current.update(case=old["case"], design_criteria=old["design_criteria"])
-        for key in ("generated", "enclosed", "fit", "pockets", "design_needed"):
+        for key in ("generated", "enclosed", "fit", "pockets", "design_needed", "in_place"):
             current[key] |= old.get(key, False)
         current["goals"] = sorted(set(current["goals"]).union(old.get("goals", [])))
         if "requirements" not in prior and prior.get("artwork"):
@@ -227,7 +278,6 @@ def bind(a, report, history):
                     if any(p[k] != v for k, v in point.items() if k != "min_mm")
                 ]
                 current["artwork"].append(point)
-        break
     goals = set(current["goals"])
     if a.relocate or a.plain:
         current["generated"] = True
@@ -250,6 +300,12 @@ def bind(a, report, history):
         issues.append("artwork-required")
     if current["fit"] and not a.fit_spec:
         issues.append("fit-spec-required")
+    if current["in_place"] and not a.in_place_spec:
+        issues.append("in-place-spec-required")
+        report["in_place"] = dict(
+            holds=["in-place-spec-required"],
+            next_step="Run printmax in-place MODEL --out inventory. Confirm travel and clearance, then supply --in-place-spec.",
+        )
     if (current["pockets"] or current["enclosed"]) and not a.pocket_spec:
         issues.append("pocket-spec-required")
     needed = (
@@ -258,6 +314,7 @@ def bind(a, report, history):
         or current["generated"]
         or bool(goals - {"art", "batch"})
         or current["fit"]
+        or current["in_place"]
         or current["pockets"]
     )
     if needed and not report["geometry_evidence"]:
@@ -275,6 +332,7 @@ def bind(a, report, history):
             current,
             report["routes"],
             report.get("fit_probes"),
+            report.get("in_place"),
             report.get("pockets"),
             a.plain,
         ]

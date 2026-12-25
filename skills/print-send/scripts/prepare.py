@@ -42,6 +42,7 @@ def configure(sub):
     p.add_argument("--finish", choices=("auto", "smooth", "iron", "textured"))
     p.add_argument("--show-face", choices=("+X", "+Y", "+Z", "-X", "-Y", "-Z"))
     p.add_argument("--upright", action="store_true", help="Preserve the supplied vertical axis")
+    p.add_argument("--in-place-spec", type=Path, help="Joint requirements for moving shells printed together")
     p.add_argument("--share", action="store_true", help="Also make and audit a generic 3MF")
     p.add_argument("--final", type=Path, help="Actual matching Studio plate export for a supplied project")
     p.add_argument("--plate", type=int, default=1)
@@ -227,6 +228,7 @@ def support_advice(review):
 
 
 def run(a):
+    import intent
     src = a.model.resolve(strict=True)
     project = src.suffix.lower() == ".3mf"
     if src.suffix.lower() not in (".3mf", ".stl", ".obj") or a.out.exists() or a.out.is_symlink():
@@ -250,7 +252,10 @@ def run(a):
             notes.append("Inspect Preview and the cooled outside wall. Settings alone cannot prove seam placement or finish.")
         source = stage / ("input" + src.suffix.lower())
         shutil.copyfile(src, source)
+        label = src.stem
         if project:
+            with zipfile.ZipFile(source) as z:
+                label += " " + intent.labels(z)
             audit = report["project"] = audit_archive(source)
             setup = audit["hardware"]
             if not setup:
@@ -263,6 +268,9 @@ def run(a):
             setup=dict(**ref["factory_machine"],first_layer_mm=float(ref["factory_process"]["initial_layer_print_height"]))
             if ref["bed_type"] != "Textured PEI Plate":
                 notes.append("Check the selected build plate before printing: "+ref["bed_type"])
+        moving = bool(a.in_place_spec or intent.plan.in_place(label))
+        if moving:
+            notes.append("Keep the model aligned. Inspect first-layer spread, moving gaps and the underside of every bridge.")
         report["hardware"]=setup
         if setup and setup["excluded_area"] not in ([],["0x0"]):
             notes.append("Confirm excluded zones, brim and tower in Studio after arranging.")
@@ -276,7 +284,7 @@ def run(a):
             return json.loads(call(EDIT, "check", path, "--json", *mesh_args, codes=(0, 2)))
         diag = report["input_check"] = check(source)
         s = diag["summary"]
-        if not project and s["inverted_shells"] and s["shells"] == 1 and s["manifold"] and not s["nested_shells"] and not s["uncertain_nesting"]:
+        if not project and not moving and s["inverted_shells"] and s["shells"] == 1 and s["manifold"] and not s["nested_shells"] and not s["uncertain_nesting"]:
             fixed = stage / "corrected.stl"
             report["repair"] = call(EDIT, "repair", source, fixed, "--fix-normals", *nozzle_args)
             diag = report["corrected_check"] = check(fixed)
@@ -347,7 +355,7 @@ def run(a):
             layout = json.loads(call(CLI, "layout", source, "--out", stage / "layout",
                                      "--surface", *surface_args,
                                      *(["--show-face=" + a.show_face] if a.show_face else []),
-                                     *(["--upright"] if a.upright else [])))
+                                     *(["--upright"] if a.upright or moving else [])))
             placed = report["orientation"] = layout["plates"][0]["placements"][0]["orientation"]
             report["cosmetic_review"] = dict(state="sampled", **placed["surface"])
             if placed["projected_overhang_mm2"] > 1:
@@ -363,7 +371,7 @@ def run(a):
                     notes.append("Texture applies to the exterior. Exclude threads, logos and mating surfaces before use.")
             choices = [a.supports]
             if a.supports == "auto":
-                choices = ["normal", "tree"] if placed["projected_overhang_mm2"] > 1 and s["shells"] == 1 else ["off"]
+                choices = ["normal", "tree"] if not moving and placed["projected_overhang_mm2"] > 1 and s["shells"] == 1 else ["off"]
                 if s["shells"] > 1:
                     notes.append("Auto supports withheld for multiple shells. Inspect moving gaps and bridges before choosing supports.")
             learned = {}
@@ -398,6 +406,16 @@ def run(a):
                         notes.append("Select " + pick["selected"]["preset"] + " in Studio and repeat preflight.")
                 notes.append("Factory colour is a placeholder. Match your actual spool and reslice in Studio.")
                 notes.append(f"Factory {setup['name']} reference, lowest estimated grams among verified trials. Check finish, spool, strength and release.")
+        if moving:
+            joint = json.loads(call(CLI, "in-place", source, "--out", stage / "joint",
+                                    *(["--spec", a.in_place_spec] if a.in_place_spec else []),
+                                    *(["--slice", a.final, "--plate", str(a.plate)] if a.in_place_spec and a.final else []),
+                                    codes=(0, 2)))
+            report["in_place"] = joint
+            holds.extend(joint["holds"])
+            notes.append(joint["next_step"])
+            if a.final and a.in_place_spec and digest(a.final) != report["final_export_sha256"]:
+                raise ValueError("Studio export changed during joint checks")
         if digest(src) != report["source_sha256"] or digest(stage / ("input" + src.suffix.lower())) != report["source_sha256"]:
             raise ValueError("Input changed during preparation")
         cosmetic = report["cosmetic_review"]

@@ -20,6 +20,10 @@ Start with the right filament profile and a [first-layer square](examples/worksh
 
 First, try turning the part so it needs fewer supports. If it still needs them, check where you'll get a finger or tool in. Try the [small ledge](MODELS.md#support-release-experiment) before printing the whole model. On our A1 with PLA, try a 0.20 mm top gap first. If it sticks, compare 0.24 mm. If the underside sags, try less.
 
+**“Can I see where the supports go before I print?”**
+
+Ask for a [layer preview](skills/print-send/PREFLIGHT.md#track-a-single-job) from the sliced plate. Press Play, rotate the build and pause just before a roof closes. Toggle the orange supports to see whether you could actually reach them inside a drawer or hinge. The preview runs offline and leaves the slice alone.
+
 **“Supports were on. Why did the smile on my vase collapse?”**
 
 Our old check counted 108 layers of support and missed a failed smile. When we reconstructed the slice, the supports stopped at the legs. The middle of the smile started in thin air. Print Max now [checks the paths under each new piece](skills/print-send/SUPPORTS.md), shows the affected layer up close and can try support settings on disposable copies.
@@ -41,6 +45,8 @@ With the local tools, your assistant can [review a model before slicing](skills/
 ## Reference models for you and your AI
 
 You shouldn't have to know the term “snap fit” to ask for a lid that clicks shut.
+
+**Will the hinge actually turn?** A slider can look fine on screen and print shut. Ask your assistant to [check a print-in-place joint](skills/print-fit/PRINT_IN_PLACE.md). It can try the intended movement, find the tightest gap in the sliced layers and show where a brim or support could lock the parts together. Then try one cooled print before making a batch.
 
 Browse the [model library](MODELS.md) by what you want the part to do. Try a [push-button catch](examples/workshop/button-release), [print a hinge in one piece](MODELS.md#print-in-place), [mesh two gears](examples/workshop/gears) or [track down a leak](MODELS.md#where-is-the-water-getting-out). There are also [threads, magnet pockets and screw seats](MODELS.md#holes-and-fasteners). Open the files in your slicer, ask your assistant to explain how they work or adapt one to your project.
 

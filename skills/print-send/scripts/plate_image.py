@@ -4,6 +4,7 @@ import math
 import re
 import struct
 import zlib
+import zipfile
 
 
 def chunk(tag, payload):
@@ -122,3 +123,68 @@ class Plate:
             "unknown_colour_tools": sorted(self.unknown),
             "limits": "Top-down path centres in deposition order. Excludes purge and tower. Check Studio for widths, hidden layers and clearances.",
         }
+
+
+def thumbnail(path, plate):
+    """Optional Studio rendering. Never substitute another plate or project."""
+    if not zipfile.is_zipfile(path):
+        return None
+    name = f"Metadata/plate_{plate}.png"
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = [f for f in archive.infolist() if f.filename == name]
+            if len(entries) != 1 or entries[0].file_size > 4 * 1024 * 1024:
+                return None
+            data = archive.read(entries[0])
+    except (zipfile.BadZipFile, RuntimeError, OSError, zlib.error):
+        return None
+    if (len(data) >= 45 and data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+            and all(0 < n <= 4096 for n in struct.unpack(">II", data[16:24]))
+            and data.endswith(chunk(b"IEND", b""))):
+        return data
+    return None
+
+
+class Views(Plate):
+    """Collect a single feature-coloured section during the normal plate pass."""
+
+    def __init__(self, area, colours, selected):
+        super().__init__(area, colours)
+        self.selected = selected
+        self.number = 0
+        self.height = None
+        self.paths = bytearray()
+        self.starts = []
+        self.section = Plate(area, ["#1757AA", "#D95B09", "#8541AD"])
+
+    def layer(self, z):
+        self.number += 1
+        if self.paths is not None:
+            if self.number > 10000 or not math.isfinite(z):
+                self.paths = None
+            else:
+                self.starts.append((len(self.paths), z))
+        if self.number == self.selected:
+            self.height = z
+
+    def move(self, feature, tool, chords, width, z):
+        super().move(feature, tool, chords, width, z)
+        label = (feature or "").lower()
+        colour = 1 if "support" in label else 2 if "brim" in label else 0
+        if self.number == self.selected:
+            self.section.move(feature, colour, chords, width, z)
+        # Bounded preview only. Keep full precision for the independent checks.
+        if self.paths is not None:
+            if not self.number or self.missing or len(self.paths) + 9 * len(chords) > 18000000:
+                self.paths = None
+                return
+            for start, end in chords:
+                coords = [round(v * 20) for v in (*start, *end)]
+                if min(coords) < -32768 or max(coords) > 32767:
+                    self.paths = None
+                    return
+                self.paths.extend(struct.pack("<hhhhB", *coords, colour))
+
+    def playback(self, count):
+        if self.paths and self.number == count:
+            return self.starts, self.paths

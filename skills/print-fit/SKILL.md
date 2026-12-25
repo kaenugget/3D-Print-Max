@@ -1,6 +1,6 @@
 ---
 name: print-fit
-description: Review mating parts, reversible assembly, insertion clearance, magnet or nut pocket closure and press-fit samples before a functional print.
+description: Check print-in-place hinges, sliders and articulated models for fused gaps and blocked travel. Review mating parts, insertion clearance, magnet or nut pockets and press-fit samples.
 ---
 
 # Verify mechanical intent
@@ -12,6 +12,10 @@ Run `printmax test-plan "magnetic grip cap"` with the real case name and any ext
 When testing one feature, [cut a true-scale coupon from the real model](../print-edit/DESIGN_CHECKS.md#test-a-real-connector). Check support removal and retain the root and surrounding walls. Explain how a crop could change stiffness or retention.
 
 Run the shared `printmax` CLI from the checkout or `python3 ../print-send/scripts/printmax.py` from this folder. Record dimensions in mm, including whether a clearance is per side or on diameter. Identify intentional contacts, texture exclusions and the exact mating revisions.
+
+## Print in place
+
+When parts must move straight off the bed, [check both the saved assembly and its sliced paths](PRINT_IN_PLACE.md). Preserve shell positions. Identify the moving shell, axis, pivot, intended range and minimum gap. Use `printmax in-place` and carry the same `--in-place-spec` into preflight. Show the tightest spot and the first failing layer. Stop on missing evidence, an unsupported roof or possible trapped material. Test one cooled print for free travel, play and retention.
 
 ## Insertion
 

@@ -262,7 +262,7 @@ def analyze(a, folder):
     if not opts[0]["fits"]:
         flags.append("No principal orientation fits the usable bed")
     if m.body_count > 1:
-        flags.append("Multiple components. Check movement, detached details and assembly before joining.")
+        flags.append("Multiple components. Check for detached details. If these move in place, keep them aligned and run printmax in-place before any repair.")
     if not m.is_volume or np.any(m.area_faces <= 1e-10):
         flags.append(
             "Open, degenerate or inconsistent mesh. Functional sections unassessed. Run printedit.py check."

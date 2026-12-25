@@ -23,6 +23,8 @@ Use `printmax prepare MODEL.stl --material pla --out NEW_FOLDER` for a review co
 
 For inlays run `printmax pieces MODEL --out NEW_FOLDER` on both the insert and housing. Match the numbered XY outlines in `pieces.svg` with the bounds in `report.json`. Inspect detached loops, internal shells and mating recesses before joining anything. Compare overhangs with actual bridge layers even if Studio reports no warnings.
 
+For print-in-place assemblies keep the moving shells together at their original offsets. Avoid union, independent arrangement and blanket support or brim fixes. [Check travel and sliced clearances](../print-fit/PRINT_IN_PLACE.md) after each change, including scaling.
+
 Use the [workshop](WORKSHOP.md) for `printmax analyze` on functional meshes, `calibrate` for colour, fit, thread and snap coupons, `trace` for measured flat silhouettes, `assemble` for hardware or modular joints and `layout` for orientation, supports and grouped plates. Use the workshop's new-folder outputs. Check any lost slicer metadata and re-slice before sending. Keep the original and confirm physical measurements independently.
 
 Edits to a slicer project fail quietly: the slice succeeds and the file opens, but the layer height, the prime tower or a designer's per-part setting changed along the way. And downloaded or generated models often carry hidden mesh defects, unprintable thin walls, steep overhangs, or Bambu printer lock-in. This skill checks, highlights, repairs, edits, exports generic 3MFs, and produces a verifiable receipt before filament is spent.

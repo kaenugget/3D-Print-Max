@@ -90,6 +90,8 @@ def parser():
     configure(tool)
     import builds
     builds.configure(tool)
+    import in_place
+    in_place.configure(tool)
     import proof
     proof.configure(tool)
     import design_review

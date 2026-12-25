@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import unittest
+import zipfile
 from pathlib import Path
 
 import test_printmax as base
@@ -71,6 +72,75 @@ class ReviewFlow(unittest.TestCase):
         self.assertEqual(
             self.call("finish", key, "finished")["physical_yield"], "unknown"
         )
+
+    def test_selected_layer_and_raw_gcode_fallback(self):
+        k = self.call(*self.before)["job"]["id"]
+        self.call("clear", k, "clear")
+        result = self.show(k, "Sample=1", "--layer", "2")
+        self.assertIsNone(result["model_image"])
+        self.assertEqual(result["summary"]["layer_view"]["z_mm"], 0.4)
+        self.assertTrue(Path(result["layer_image"]).is_file())
+        self.show(k, "Sample=1", "--layer", "3", rc=1)
+        page = Path(result["visual"]).read_text()
+        self.assertIn("Layer 2 · Z 0.4 mm", page)
+        self.assertIn('type="range" min="1" max="2" value="2"', page)
+        for control in ("iso", "side", "home", "supports", "plus", "minus"):
+            self.assertIn(f'id="{control}"', page)
+        self.assertIn("script-src 'sha256-", page)
+
+    def test_playback_layer_offsets_and_omissions(self):
+        import plate_image
+        import struct
+        views = plate_image.Views(None, ["#000000"], 1)
+        views.layer(.2)
+        views.move("Support interface", 0, [((1, 2), (3, 4))], .4, .2)
+        views.layer(.4)
+        views.move("Outer wall", 0, [((1, 2), (4, 5))], .4, .4)
+        starts, packed = views.playback(2)
+        self.assertEqual(starts, [(0, .2), (9, .4)])
+        self.assertEqual(struct.unpack_from("<hhhhB", packed), (20, 40, 60, 80, 1))
+        self.assertEqual(packed[-1], 0)
+        self.assertIsNone(views.playback(3))
+        views.move("Outer wall", 0, [], .4, .4)
+        self.assertIsNone(views.playback(2))
+
+    def test_selected_studio_thumbnail(self):
+        import plate_image
+        png = plate_image.Plate(None, []).png()
+        with zipfile.ZipFile(self.gui, "w") as archive:
+            archive.writestr("Metadata/plate_1.gcode", base.plate())
+            archive.writestr("Metadata/plate_2.png", png)
+            archive.writestr("Metadata/plate_3.png", b"invalid")
+        self.assertIsNone(plate_image.thumbnail(self.gui, 1))
+        self.assertIsNone(plate_image.thumbnail(self.gui, 3))
+        with zipfile.ZipFile(self.gui, "a") as archive:
+            archive.writestr("Metadata/plate_1.png", png)
+        k = self.call(*self.before)["job"]["id"]
+        self.call("clear", k, "clear")
+        result = self.show(k)
+        self.assertEqual(Path(result["model_image"]).read_bytes(), png)
+        self.assertEqual(Path(result["visual"]).read_text().count("data:image/png"), 3)
+
+    def test_summary_warnings_hold_and_bind_visual(self):
+        k = self.call(*self.before)["job"]["id"]
+        self.call("clear", k, "clear")
+        held = self.show(k, "Drawer=1", "--warning", "Belt <alert>", "--warning",
+                         "Check plate", "--brief", rc=2)
+        self.assertIsNone(held["approval"])
+        for key in ("visual", "report"):
+            html = Path(held[key]).read_text()
+            self.assertIn("Belt &lt;alert&gt;", html)
+            self.assertIn("Check plate", html)
+        self.assertIn("On hold", Path(held["visual"]).read_text())
+        self.assertIsNone(self.show(k, "Drawer=1", rc=2)["approval"])
+        k = self.call(*self.before)["job"]["id"]
+        self.assertIsNone(self.show(k, "Drawer=1", rc=2)["approval"])
+        fresh = self.show(k, "Drawer=1", "--warnings-resolved", "Owner checked belt and plate")
+        visual = Path(fresh["visual"])
+        self.assertIn("Awaiting approval", visual.read_text())
+        self.assertIn("data:image/png;base64,", visual.read_text())
+        visual.write_text("altered")
+        self.reserve(k, fresh["approval"], rc=1)
 
     def test_card_is_local_bound_and_explained(self):
         for path in (self.cli, self.gui):

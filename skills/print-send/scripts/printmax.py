@@ -139,7 +139,7 @@ def check_artwork(points, gui, routes, issues):
 
 def preflight(a, catalog):
     evidence={str(Path(path).absolute()): checksum(path) for path in
-              (a.design,a.fit_spec,a.pocket_spec,a.support_report,a.finish_report) if path}
+              (a.design,a.fit_spec,a.pocket_spec,a.support_report,a.finish_report,a.in_place_spec) if path}
     project_sha = checksum(a.project)
     audit = catalog.audit(a.project)
     gui_sha = checksum(a.gui)
@@ -156,10 +156,6 @@ def preflight(a, catalog):
     issues = list(gui["errors"])
     issues.extend(gui["foundations"]["holds"])
     report["support_checks"] = [support_review.entry("Studio export", gui)]
-    if (machine(a).startswith("Bambu Lab ") and audit["status"] == "match"
-            and gui["settings"].get("printer_settings_id") == [machine(a)]):
-        report["support_checks"].extend(support_review.trials(
-            a.project, a.plate, gui, catalog, headless, checksum))
     if not machine(a).startswith("Bambu Lab "):
         issues.append("unsupported-device-workflow")
     if spec and spec.get("simplified"):
@@ -257,6 +253,12 @@ def preflight(a, catalog):
     if len({m["key"][-1] for m in mappings.values() if m}) < sum(bool(m) for m in mappings.values()):
         issues.append("duplicate-slot")
     report["requirements"] = intent.requirements(a, gui, names, points, report, issues, routes)
+    if (machine(a).startswith("Bambu Lab ") and audit["status"] == "match"
+            and gui["settings"].get("printer_settings_id") == [machine(a)]
+            and not report["requirements"]["in_place"]
+            and not (intent.previous(a, jobs()) or {}).get("requirements", {}).get("in_place")):
+        report["support_checks"].extend(support_review.trials(
+            a.project, a.plate, gui, catalog, headless, checksum))
     if any(checksum(path)!=sha for path,sha in evidence.items()):
         issues.append("review-input-changed")
     if checksum(a.gui) != gui_sha:
@@ -324,6 +326,7 @@ def update(a, report=None):
                 design_criteria=criteria.current(a.case or a.job), batch_size=a.batch_size,
                 sample=a.sample, pilot=a.pilot,
             )
+            prior_review = intent.previous(a, history) or {}
             intent.bind(a, report, history)
             gui = report["gui"]
             key = profiles.fingerprint(
@@ -341,6 +344,9 @@ def update(a, report=None):
                 )
             job.update(
                 approval=None, items={}, nozzle=a.nozzle,
+                live_warnings=prior_review.get("live_warnings", []),
+                warning_history=prior_review.get("warning_history", []),
+                joint_image=report.pop("_joint_image", None),
                 support_digest=profiles.fingerprint(gui["foundations"]),
                 support_checks=report["support_checks"],
                 pause_layers=sorted(a.planned_pause),
@@ -406,6 +412,8 @@ def update(a, report=None):
                 # A large all-layer scan may outlive the approval or the bed observation.
                 if job["clear_until"] <= time.time():
                     raise ValueError("Plate check expired during verification. Recheck the bed.")
+                if any(checksum(path) != sha for path, sha in job["evidence"].items()):
+                    raise ValueError("Review files changed during verification. Repeat preflight.")
                 approval.verify(a, job, history, checksum)
                 job.update(
                     state="reserved",
@@ -489,6 +497,7 @@ DESIGN = {
     "trace": "Rebuild a flat part from a calibrated silhouette",
     "recover": "Pack outstanding replacement pieces by spool",
     "joint": "Sample a rigid insertion and its reverse orientation",
+    "in-place": "Check moving shells, travel and clearance in deposited paths",
     "revision": "Archive a project and compare matched views",
     "surface": "Assess cosmetic faces, seams, ironing and layer choices",
     "pieces": "Map disconnected mesh pieces in a top view",
@@ -756,6 +765,7 @@ def main():
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
                           support_checks=support_review.brief(result["support_checks"]),
+                          in_place=result.get("in_place"),
                           regions=result["regions"], bed_targets=result["gui"]["bed_targets"],
                           targets=result["gui"]["targets"], constraints=result["constraints"],
                           batch=result["batch"], test_plan=result["test_plan"],

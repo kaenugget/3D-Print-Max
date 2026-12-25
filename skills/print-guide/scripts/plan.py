@@ -14,6 +14,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "print-send/scripts"))
 import owner
 
+IN_PLACE = (r"print(?:ed)? ?in ?place|pip|in place (?:hinges?|joints?|bearings?)|"
+            r"captive (?:hinges?|pivots?|sliders?|carriages?|bearings?)|articulated|flexi")
+
+
+def in_place(text):
+    return bool(match(IN_PLACE, re.sub(r"[^a-z0-9]+", " ", text.lower())))
+
+
 # Each row is a possible failure, the smallest useful test, and an observable result.
 TESTS = {
     "art": (
@@ -41,7 +49,7 @@ TESTS = {
         "Cycle it after cooling. It engages and releases as intended without whitening, cracks or permanent set.",
     ),
     "motion": (
-        r"hinges?|print(?:ed)? in place|gears?|ratchets?|ratcheting|pawls?|captive carriage|sliding locks?|slid(?:es?|ers?|ing)|bearings?|pivots?|articulated",
+        IN_PLACE + r"|hinges?|gears?|ratchets?|ratcheting|pawls?|sliding locks?|slid(?:es?|ers?|ing)|bearings?|pivots?",
         "First-layer spread or support fuses a joint",
         "Slice a single mating pair in final orientation. Inspect the floor gap, bridges, seams and support removal path.",
         "After cooling, the joint travels through its full range without binding or unacceptable play.",
@@ -491,6 +499,11 @@ def plan(a):
             }
             if key in tools and (key != "motion" or match(r"hinges?", text)):
                 item["tool_help"] = "printmax " + tools[key] + " --help"
+            if key == "motion" and in_place(text):
+                item["tool_help"] = "printmax in-place --help"
+                item["trial"] = ("Keep the shells aligned. Specify the intended travel and a tested minimum gap. "
+                                 "Check the sliced first layer, every moving gap, bridge roofs and trapped supports. "
+                                 "Cool one joint and test travel, retention and play before repeating.")
             if key == "magnet" and enclosed:
                 item["tool_help"] = "printmax pockets --help"
             out["tests"].append(item)

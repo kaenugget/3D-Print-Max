@@ -81,6 +81,8 @@ After cooling, hold the fixed end of the arm and try the free end in each catch.
 - [Captive hinge](examples/workshop/in-place-hinge/pivot.stl) · The split collar wraps around a pin with flared ends. Look through the C-shaped gap. Try turning the leaf 15° each way. If the base fused, compare first-layer spread on the [frame](examples/workshop/dimensions/dimensions.stl).
 - [Captive slider](examples/workshop/captive-slider/carriage.stl) · Try sliding the carriage 8 mm each way. Check for sag beneath the roof. The designed space above the rail is 0.60 mm. For a separate slider you can sand or replace, use the [dovetail set](examples/workshop/slide) instead.
 
+[Test the saved assembly and sliced layers](skills/print-fit/PRINT_IN_PLACE.md) with the [hinge](skills/print-fit/examples/hinge.json) or [slider](skills/print-fit/examples/slider.json) motion example. Confirm shell IDs and directions after arrangement.
+
 ### Choose a mechanism
 
 These kits come in separate files. Arrange them individually and print at 100%. Each folder has a `report.json` with dimensions and assembly instructions. Ask your assistant to get them with `printmax library gears` or use another kit name.

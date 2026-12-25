@@ -1,0 +1,15 @@
+{
+  "bodies": 2,
+  "min_gap_mm": 0.20,
+  "first_layer_spread_mm": 0.05,
+  "joints": [
+    {
+      "name": "saddle",
+      "moving": 2,
+      "axis": [1, 0, 0],
+      "slide_mm": [-8, 8],
+      "blocked_at": [-10, 10],
+      "capture": [{"against": 1, "offset_mm": [0, 0, 1.5]}]
+    }
+  ]
+}

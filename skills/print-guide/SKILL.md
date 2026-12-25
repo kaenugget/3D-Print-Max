@@ -7,6 +7,8 @@ description: Plan FDM jobs, prepare calibration trials, choose materials and fin
 
 When continuing an owner's project across assistants, run `printmax memory` to check the local store and coaching mode. Recall only the relevant `--spool NAME`, `--hardware LABEL` or `--case NAME`. Check the setup and any holds before reusing a measurement. Keep labels and notes private. Fresh send approval is required for every job.
 
+If the parts should move straight off the bed, start with the [print-in-place check](../print-fit/PRINT_IN_PLACE.md). Identify the required motion. Use a representative cooled joint to choose clearance on the intended printer, nozzle, filament and layer schedule.
+
 Before a revision, look up `printmax requirements CASE` and run `printmax test-plan CASE`. Keep [the owner's reasons and design targets](../print-send/LEARNING.md#keep-design-decisions-across-revisions) with the same `--case` when files change. For example, check both the actual logo filament and its minimum solid colour depth. Before repetitions, require a cooled sample and a checked representative plate.
 
 For a first-use walkthrough run `python3 ../print-send/scripts/printmax.py demo` from this skill's folder (Windows uses `py -3`). Show which stroke has the wrong spool, which needs more depth and what changed after the second measurement. This synthetic exercise needs no printer. Use `demo --proofs NEW_FOLDER` when a visual is requested and the workshop is available.
