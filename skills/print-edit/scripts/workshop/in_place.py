@@ -25,6 +25,7 @@ def configure(tool):
         "--slice", type=Path, help="Studio G-code or sliced 3MF in matching bed coordinates"
     )
     p.add_argument("--plate", type=int, default=1)
+    p.add_argument("--correct", action="store_true", help="Try isolated Studio copies for a held joint")
     p.set_defaults(run=run)
 
 
@@ -287,4 +288,10 @@ def run(a, folder):
             else "Inspect seams and bridge sag in Preview. Cool one test print and check full travel, play and retention."
         ),
     )
+    if getattr(a, "correct", False):
+        require(a.slice and a.spec, "Correction needs a saved assembly, joint spec and final slice")
+        if holds and report["deposited"]:
+            from joint_trials import compare
+            report["correction"] = compare(a, folder, report)
+            report["next_step"] = report["correction"]["next_step"]
     return report

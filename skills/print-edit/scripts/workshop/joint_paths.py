@@ -72,6 +72,8 @@ class Paths:
         self.pending = []
         self.holds = set()
         self.where = {}
+        self.access = dict(layers=0, samples=0, blocked=0, first_blocked=None,
+                           scope="Sampled horizontal 1 mm tool approach only. Removal unverified.")
         self.layer_no = self.model_layers = self.count = 0
         self.z = self.model_top = self.extra_top = 0
         self.seen = set()
@@ -174,6 +176,28 @@ class Paths:
             groups.append(
                 Band(kind, self.layer_no, self.extra_top, self.z, lines[idx], widths[idx])
             )
+        support = lines[kinds == "support"]
+        if len(support):
+            self.access["layers"] += 1
+            # Sample segment centres across each support layer. A straight approach
+            # cannot establish a pull-out path, especially for curved mechanisms.
+            if self.access["layers"] <= 500:
+                z = (self.z + self.extra_top) / 2
+                solid = sh.union_all([section(m, z) for m in self.bodies.values()])
+                radius = 0.5
+                obstacle = solid.buffer(radius)
+                for line in support[::math.ceil(len(support) / 12)]:
+                    pt = line.interpolate(0.5, normalized=True)
+                    self.access["samples"] += 1
+                    if all(obstacle.intersects(sh.LineString([(pt.x, pt.y),
+                           (pt.x+dx, pt.y+dy)])) for dx, dy in
+                           [(200001,0),(-200001,0),(0,200001),(0,-200001)]):
+                        self.access["blocked"] += 1
+                        if not self.access["first_blocked"]:
+                            self.access["first_blocked"] = dict(layer=self.layer_no, z=z,
+                                                                xy_mm=[pt.x,pt.y])
+            else:
+                self.access["truncated"] = True
         if not mask.all():
             self.extra_top = self.z
         # Keep model and support schedules independent. Never shorten a support
@@ -295,6 +319,9 @@ def audit(path, bodies, gap, spread, folder):
         row[2] == "fuzzy_skin" and row[3] != "none" for row in data["overrides"] or []
     ):
         p.holds.add("in-place-texture-unverified")
+    if p.access["blocked"] or p.access.get("truncated"):
+        p.holds.add("in-place-support-access")
+        p.where["in-place-support-access"] = p.access["first_blocked"] or dict(layer=None)
     p.holds.update(data["foundations"]["holds"])
     return {
         "gcode_sha256": data["sha256"],
@@ -304,6 +331,7 @@ def audit(path, bodies, gap, spread, folder):
         "max_outline_residual_mm": p.max_outline_residual,
         "minima": p.best,
         "first_events": p.where,
+        "support_access": p.access,
         "support_holds": data["foundations"]["holds"],
         "errors": data["errors"],
         "detail": p.draw(),

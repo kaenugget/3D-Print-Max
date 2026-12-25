@@ -20,6 +20,7 @@ SUPPORT = ("enable_support", "support_type", "support_style", "support_threshold
            "support_interface_spacing", "support_bottom_interface_spacing", "support_base_pattern",
            "support_base_pattern_spacing")
 SETTINGS = SUPPORT + (
+    "bridge_speed", "thick_bridges",
     "print_sequence",
     "outer_wall_speed", "ironing_type", "fuzzy_skin", "fuzzy_skin_thickness",
     "fuzzy_skin_point_distance", "fuzzy_skin_first_layer",

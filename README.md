@@ -22,7 +22,7 @@ First, try turning the part so it needs fewer supports. If it still needs them, 
 
 **“Can I see where the supports go before I print?”**
 
-Ask for a [layer preview](skills/print-send/PREFLIGHT.md#track-a-single-job) from the sliced plate. Press Play, rotate the build and pause just before a roof closes. Toggle the orange supports to see whether you could actually reach them inside a drawer or hinge. The preview runs offline and leaves the slice alone.
+Ask for a [layer preview](skills/print-send/PREFLIGHT.md#track-a-single-job) from the sliced plate. Press Play, rotate the build and pause just before a roof closes. Toggle the orange supports to see whether you could actually reach them inside a drawer or hinge. The preview runs offline and leaves the slice alone. If support might lock a moving part, [compare new slices on private copies](skills/print-fit/PRINT_IN_PLACE.md#try-corrections-on-private-copies) before committing to a print.
 
 **“Supports were on. Why did the smile on my vase collapse?”**
 

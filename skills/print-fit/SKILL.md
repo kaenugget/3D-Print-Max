@@ -15,6 +15,9 @@ Run the shared `printmax` CLI from the checkout or `python3 ../print-send/script
 
 ## Print in place
 
+On a joint hold, [try corrections on private copies](../print-fit/PRINT_IN_PLACE.md#try-corrections-on-private-copies) with `printmax in-place --correct` for a trusted aligned Studio project and matching slice. Show the comparison and first blocked layer. Keep the hold if a trial fails or access is uncertain. Review a qualifying copy in Studio and repeat full preflight before requesting approval.
+
+
 When parts must move straight off the bed, [check both the saved assembly and its sliced paths](PRINT_IN_PLACE.md). Preserve shell positions. Identify the moving shell, axis, pivot, intended range and minimum gap. Use `printmax in-place` and carry the same `--in-place-spec` into preflight. Show the tightest spot and the first failing layer. Stop on missing evidence, an unsupported roof or possible trapped material. Test one cooled print for free travel, play and retention.
 
 ## Insertion

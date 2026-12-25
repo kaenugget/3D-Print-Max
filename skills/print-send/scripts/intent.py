@@ -125,7 +125,7 @@ def verify_motion(a, gui, report, issues):
         shells=len(result["shells"]), min_gap_mm=result["min_gap_mm"],
         first_layer_spread_mm=result["first_layer_spread_mm"],
         joints=result["joints"], minima=paths.get("minima", {}),
-        first_events=paths.get("first_events", {}), model_layers=paths.get("model_layers"),
+        support_access=paths.get("support_access"), first_events=paths.get("first_events", {}), model_layers=paths.get("model_layers"),
         detail=(paths.get("detail") or {}).get("witness"),
         spec_sha256=result["spec_sha256"], gcode_sha256=paths.get("gcode_sha256"),
         holds=result["holds"], next_step=result["next_step"],

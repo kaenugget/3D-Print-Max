@@ -65,3 +65,19 @@ For sending, add `--intent "print-in-place slider" --in-place-spec joint.json` t
 The checker expects 2–64 separate closed positive solids. Save plain millimetre geometry without modifiers. A one-piece flexible web, synchronized gears, linked kinematics, contact forces and deformation need separate assessment. Each motion moves one shell while the others stay still. The step is at most 1° or 0.25 mm. A collision between samples can still be missed.
 
 The slice check uses the saved 3MF in bed coordinates. It assigns whole extrusion segments to mid-layer sections with 0.025 mm of registration tolerance. It screens for missing islands and large perimeter omissions at roughly one bead width. Round-ended nominal widths, XY arc chords and flat layer intervals approximate the paths. The spread allowance only changes the first-layer risk estimate. Seams, sag, roughness, shrinkage and the real deposited shape need inspection. The checker cannot establish continuous clearance, full mesh identity, physical freedom of motion or print approval.
+
+## Try corrections on private copies
+
+For a held joint in a trusted Bambu Studio project, run one correction cycle before proposing a change. Keep the matching whole assembly on plate 1, its motion spec and its final slice. Set `BAMBU_STUDIO_BIN` to the installed Studio executable if it isn't in the standard macOS location.
+
+```sh
+python3 printmax in-place assembly.3mf --spec joint.json --slice plate.gcode.3mf --correct --out joint-trials
+```
+
+Alternatively add `--correct` to the private `prepare` command above. Open `compare.html` in the output directory (under `joint/` for preparation). Show the original and the best candidate, or explain why all failed. Orange is projected through the whole part to expose interior support. Projection overlap alone cannot establish contact. Inspect the indicated layers and the saved Studio preview.
+
+- A held assembly with slice evidence gets separate trials for painted blockers, supports off, slower and thicker bridges, and two 90° rotations with supports off. A brim conflict adds a no-brim trial. Check the new footprint before accepting any loss of adhesion area.
+- This version edits a single printable mesh containing separate closed shells. Painting requires one separate Studio mesh file without existing support paint. It marks whole downward-facing triangles overlapping the moving shell bounds plus 0.5 mm, which can extend beyond the joint. Rotations move the complete assembly together and transform the motion spec. Use the trial's own `joint.json` and recheck shell IDs. Inspect overrides, first-layer contact, seam placement and visible faces.
+- The access check samples up to 12 support segment centres per layer for 500 support layers. It checks four horizontal directions against the model cross-section with 0.5 mm radial allowance. A blocked sample or incomplete coverage holds the joint. A clear approach cannot prove that supports will break free or fit through the exit. Check vertical access, surrounding supports, real tools and the complete extraction path separately.
+- A recommendation requires a fresh slice with verified trial settings, matching key profile fields, no joint or foundation holds and no support layers. Original orientation takes priority, then shorter estimated time. No trial can clear the original hold. Exit 2 is expected even when a candidate qualifies for review. Inspect the project's copy in Studio, export it again, run full preflight with the matching spec and obtain fresh approval. Never send a trial file directly.
+- When no trial qualifies, use the first failure and the suggested geometry change to plan a new copy. Preserve the moving surfaces, end stops and any fit constraints. Repeat the checks on the changed model.

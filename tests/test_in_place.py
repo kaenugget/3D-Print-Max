@@ -190,6 +190,32 @@ class Movement(unittest.TestCase):
         self.assess(0)
 
     @unittest.skipUnless(TOOLS, "Requires workshop")
+    def test_correction_keeps_hold_on_unsupported_layout(self):
+        self.paths(first=LEFT + RIGHT + line(10, 15, 10.9, 15, "Support interface"))
+        original = [p.read_bytes() for p in (self.spec,self.project,self.gui)]
+        out = self.root / "corrections"
+        result = self.call("in-place", self.project, "--spec", self.spec, "--slice",
+                           self.gui, "--correct", "--out", out, rc=2)
+        access = result["deposited"]["support_access"]
+        self.assertEqual(access["first_blocked"]["layer"], 1)
+        self.assertIn("in-place-support-access", result["holds"])
+        correction = result["correction"]
+        self.assertIsNone(correction["recommendation"])
+        self.assertIsNone(correction["approval"])
+        self.assertEqual(len(correction["trials"]), 6)
+        for trial in correction["trials"][1:]:
+            self.assertEqual(trial["holds"], ["trial-unverified"])
+        self.assertIn("data:image/png", (out/"compare.html").read_text(encoding="utf-8"))
+        self.assertEqual(original,[p.read_bytes() for p in (self.spec,self.project,self.gui)])
+
+    @unittest.skipUnless(TOOLS, "Requires workshop")
+    def test_clean_joint_does_not_invoke_correction(self):
+        result = self.call("in-place", self.project, "--spec", self.spec, "--slice",
+                           self.gui, "--correct", "--out", self.root / "clean")
+        self.assertNotIn("correction", result)
+        self.assertEqual(result["deposited"]["support_access"]["samples"], 0)
+
+    @unittest.skipUnless(TOOLS, "Requires workshop")
     def test_missing_changed_or_ambiguous_geometry(self):
         self.paths(second=LEFT)
         self.assertIn("in-place-missing-island", self.assess()["holds"])

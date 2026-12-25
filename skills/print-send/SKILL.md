@@ -23,6 +23,9 @@ For a reverted wall generator, seam or support recipe, [correct a copy once](PRE
 
 For print-in-place jobs, include the owner's motion in `--intent` and pass [`--in-place-spec`](../print-fit/PRINT_IN_PLACE.md) with the aligned 3MF and final Studio export. Keep failed bridge, joint and first-layer checks visible. Hold if a moving part or its clearance is unverified.
 
+On a joint hold, [try corrections on private copies](../print-fit/PRINT_IN_PLACE.md#try-corrections-on-private-copies) with `printmax in-place --correct` for a trusted aligned Studio project and matching slice. Show the comparison and first blocked layer. Keep the hold if a trial fails or access is uncertain. Review a qualifying copy in Studio and repeat full preflight before requesting approval.
+
+
 For artwork, joints, rings or enclosed inserts, [review the actual slice](../print-guide/PLANNING.md#check-the-agents-work) before the send checklist. Use the named trial and declared setup when available. Explain unresolved checks and keep the full preflight and owner approval separate.
 
 When the user chose a surface trial, include `--finish-report FOLDER/review.json` in preflight. Review the final [finish evidence](../print-guide/FINISHING.md#verify-the-result) and inspect the actual visible face. Hold unexplained changes.

@@ -42,6 +42,7 @@ def configure(sub):
     p.add_argument("--finish", choices=("auto", "smooth", "iron", "textured"))
     p.add_argument("--show-face", choices=("+X", "+Y", "+Z", "-X", "-Y", "-Z"))
     p.add_argument("--upright", action="store_true", help="Preserve the supplied vertical axis")
+    p.add_argument("--correct", action="store_true", help="Run Studio joint trials on private project copies")
     p.add_argument("--in-place-spec", type=Path, help="Joint requirements for moving shells printed together")
     p.add_argument("--share", action="store_true", help="Also make and audit a generic 3MF")
     p.add_argument("--final", type=Path, help="Actual matching Studio plate export for a supplied project")
@@ -54,7 +55,7 @@ def digest(path):
 
 
 def call(script, *args, codes=(0,)):
-    r = subprocess.run([sys.executable, "-B", script, *args], capture_output=True, text=True, timeout=300)
+    r = subprocess.run([sys.executable, "-B", script, *args], capture_output=True, text=True, timeout=1200 if "--correct" in args else 300)
     if r.returncode not in codes:
         raise ValueError((r.stderr or r.stdout or "Model processing failed")[-500:])
     return r.stdout
@@ -235,6 +236,8 @@ def run(a):
         raise ValueError("Use STL, OBJ or 3MF and a new output directory")
     if a.plate < 1 or (not project and (a.final or a.plate != 1 or a.share or not a.material)):
         raise ValueError("Mesh preparation requires --material. Use --final, --plate or --share with a 3MF.")
+    if a.correct and (not project or not a.final or not a.in_place_spec or a.share):
+        raise ValueError("Use --correct with a private aligned project, --final and --in-place-spec")
     if a.final and a.plate != 1 and not zipfile.is_zipfile(a.final):
         raise ValueError("Use a sliced 3MF to select a numbered plate")
     if project and (a.printer_model is not None or a.nozzle is not None or a.spool is not None or a.finish or a.show_face or a.upright or a.material or a.supports != "auto"):
@@ -408,6 +411,7 @@ def run(a):
                 notes.append(f"Factory {setup['name']} reference, lowest estimated grams among verified trials. Check finish, spool, strength and release.")
         if moving:
             joint = json.loads(call(CLI, "in-place", source, "--out", stage / "joint",
+                                    *(["--correct"] if a.correct else []),
                                     *(["--spec", a.in_place_spec] if a.in_place_spec else []),
                                     *(["--slice", a.final, "--plate", str(a.plate)] if a.in_place_spec and a.final else []),
                                     codes=(0, 2)))

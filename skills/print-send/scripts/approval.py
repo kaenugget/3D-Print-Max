@@ -340,6 +340,7 @@ def verify(a, job, history, checksum):
 
 
 MOTION_HOLDS = {
+    "in-place-support-access": "Support removal is uncertain. Check the blocked approach on the indicated layer.",
     "in-place-support-near-joint": "Support paths approach the joint. Check that you can remove them without locking it.",
     "in-place-brim-near-joint": "The brim reaches a moving part. Inspect the gap on the first layer.",
     "in-place-skirt-near-joint": "The skirt may touch the assembly. Check its spacing.",
