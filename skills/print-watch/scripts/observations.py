@@ -34,7 +34,10 @@ def configure(commands):
     )
     for flag in ("printer", "device-job", "run"):
         p.add_argument("--" + flag)
-    p.add_argument("--sign", choices=intervention.SIGNS)
+    signs = p.add_mutually_exclusive_group()
+    signs.add_argument("--sign", choices=intervention.SIGNS)
+    signs.add_argument("--concern", choices=("corner-lift", "sway", "shift"),
+                       help="Alert and inspect again. Never qualifies for Pause.")
     p.add_argument(
         "--live-motion",
         action="store_true",
@@ -207,10 +210,13 @@ def evaluate(a, path, data, now):
     # Keep a pause latched through obscured dialogs. Re-establish adhesion after motion.
     resuming = a.state == "printing" and (previous.get("resume_pending") or previous.get("state") == "paused")
     resume_pending = a.state == "paused" or bool(previous.get("resume_pending") and a.state in ("unknown", "warning", "preparing"))
+    concern = getattr(a, "concern", None)
+    if concern and (a.state != "printing" or a.stable):
+        raise ValueError("Report concerns during printing without --stable")
     stable = bool(
         (a.stable or (not resuming and previous.get("adhesion") == "observed-stable"))
         and view == "visible"
-        and not a.sign
+        and not a.sign and not concern
     )
     fresh = bool(
         a.photo and view == "visible" and 0 <= (now - captured).total_seconds() <= 10
@@ -219,6 +225,13 @@ def evaluate(a, path, data, now):
         raise ValueError("Stable adhesion needs a fresh, clear camera check")
     if a.state == "printing" and not stable and seconds > 60:
         reason, seconds = "adhesion-unverified", 60
+    if data.get("stability_watch") and a.state == "printing":
+        # Layer fraction approximates progress, not height for adaptive slices.
+        limit = 60 if not total or not layer or layer * 4 >= total * 3 else 120 if layer * 2 >= total else 300
+        if seconds > limit:
+            reason, seconds = "stability-watch", limit
+    if concern:
+        reason, seconds = "check-plate-relative", 5
     if resuming:
         reason, seconds = "post-resume", 5
     if a.sign and a.state == "printing":
@@ -257,12 +270,13 @@ def evaluate(a, path, data, now):
         ):
             attempt["verified"] = True
             reason, seconds = "paused-after-attempt", 60
-        elif a.state == "printing":
+        elif a.state in ("printing", "warning", "unknown"):
             reason, seconds = "pause-unverified", 5
     row = dict(
         resume_pending=resume_pending,
         identity_matched=matched,
         sign=a.sign,
+        concern=concern,
         physical_yield="unknown",
         at=now.isoformat(),
         state=a.state,
@@ -281,7 +295,7 @@ def evaluate(a, path, data, now):
         view=view,
         adhesion="observed-stable" if stable else "unassessed",
         physical_fit="unassessed",
-        alert=bool(a.sign)
+        alert=bool(a.sign or concern)
         or reason
         in (
             "paused-after-attempt",

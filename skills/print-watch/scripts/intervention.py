@@ -49,7 +49,7 @@ def prompt(home, data, key):
     mode = effective(home, data)
     return dict(
         policy=mode, updates=data.get("updates","smart"),
-        prompt=f"""Use print-watch with the existing watch {key}. Run watch status {key} and re-read watch policy each check. Mode at handoff {mode}. Honour observe-only and revocation. Verify Device identity and compare fresh camera frames relative to the moving bed. Record watch observe with verified --printer, --device-job and --run. Read the bound fields locally, never infer a match from stored values alone. Through layer 15 and until stable check every minute. Recheck suspected spaghetti, detachment or nozzle blob within 5 seconds. Alert immediately. Only after an eligible pause-check receipt and unchanged live Device may you press Pause once. Verify Paused and alert. Never retry, resume, cancel or dismiss a dialog. Respect planned pauses. Alert on missing or overdue coverage, three obscured checks or a pause. Recheck 5 seconds after observed resume. Follow notify and photo_to_show for chat cadence, never suppress an alert or send the whole camera archive. Keep monitoring when blocked or observe-only. Follow next_check_seconds. Finished alone leaves physical yield unknown.""",
+        prompt=f"""Use print-watch with the existing watch {key}. Run watch status {key} and re-read watch policy each check. Mode at handoff {mode}. Honour observe-only and revocation. Verify Device identity and compare fresh camera frames relative to the moving bed. Record watch observe with verified --printer, --device-job and --run. Read the bound fields locally, never infer a match from stored values alone. Through layer 15 and until stable check every minute. On stability_watch follow the shorter cadence even after adhesion looks stable. Check corners and sway against fixed plate features. Record --concern corner-lift, sway or shift for alert and fresh comparison only. Never pause for a concern alone. Recheck suspected spaghetti, detachment or nozzle blob within 5 seconds. Alert immediately. Only after an eligible pause-check receipt and unchanged live Device may you press Pause once. Verify Paused and alert. Conflicting Resume and Printing indicators mean unknown. Keep checking without clicking again. Never retry, resume, cancel or dismiss a dialog. Respect planned pauses. Alert on missing or overdue coverage, three obscured checks or a pause. Recheck 5 seconds after observed resume. Follow notify and photo_to_show for chat cadence, never suppress an alert or send the whole camera archive. Keep monitoring when blocked or observe-only. Follow next_check_seconds. Finished alone leaves physical yield unknown.""",
     )
 
 
@@ -154,7 +154,7 @@ def decide(home, path, data, a, now, expired):
     data["pause_attempt"] = dict(at=now.isoformat(), sign=last["sign"], verified=False)
     return dict(
         eligible=True,
-        action="If live identity, printing and Pause are still unchanged, press once now. Verify Paused and alert. Never retry.",
+        action="If live identity, printing and Pause are still unchanged, press once now. Verify Paused and alert. Conflicting Resume and Printing indicators mean unknown. Keep checking without clicking again. Never retry.",
         alert=True,
         keep_watching=True,
     )

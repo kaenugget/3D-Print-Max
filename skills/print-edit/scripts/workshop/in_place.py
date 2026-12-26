@@ -290,7 +290,9 @@ def run(a, folder):
     )
     if getattr(a, "correct", False):
         require(a.slice and a.spec, "Correction needs a saved assembly, joint spec and final slice")
-        if holds and report["deposited"]:
+        if report["deposited"] and (holds or report["deposited"]["stability"]):
+            if report["deposited"]["stability"]:
+                report["holds"] = sorted(holds | {"stability-review-required"})
             from joint_trials import compare
             report["correction"] = compare(a, folder, report)
             report["next_step"] = report["correction"]["next_step"]

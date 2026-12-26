@@ -62,6 +62,20 @@ I wanted my assistant to investigate both possibilities even if all I said was �
 
 In a [small test with two local AI models](docs/BENCHMARK.md), both missed the wrong spool even after reading the guide. That's why the package also includes tools that read the instructions the slicer generated. [Open the coaster example](docs/blossoms/README.md) to see where the filament was wrong and where there was too little of it.
 
+## The drawer that came off the bed at layer 880
+
+Studio estimated nearly nine hours for my under-desk drawer. By layer 880 of 1,000, the drawer had come loose and the printer was laying down loops of white filament.
+
+<img src="docs/drawer-watch.png" width="600" alt="Loose white filament across the empty build plate and the assistant’s report that it pressed Pause">
+
+*Excerpts from the Tapo camera and the assistant’s alert. The printer name is hidden.*
+
+I’d opted into automatic pauses for confirmed failures. The assistant pressed **Pause** once. The head parked and Studio offered **Resume**, but it still said **Printing**. Monitoring ended with that contradiction unresolved. [Print Watch](skills/print-watch/SKILL.md) now calls for another check within five seconds and an immediate alert, without pressing Pause again.
+
+**What could we have caught before sending?** The drawer stood on a 40 mm base along the direction the bed moves, with no brim. Turning it a quarter turn put 124.4 mm along that axis. An outer brim also ran between moving parts. Either change needed a closer look in Preview.
+
+We don’t know what knocked the drawer loose. [Preflight](skills/print-send/PREFLIGHT.md#tall-parts-and-detachment) now holds tall, narrow slices for review and remembers reported adhesion problems on the same printer and project. The watch checks more often as those prints get taller.
+
 ## Help throughout a print
 
 - **Design and edit.** [Recreate a flat part from a photo and measurements](skills/print-edit/WORKSHOP.md#reconstruct-a-flat-replacement), modify a model and [compare the new copy with the original](skills/print-model/SKILL.md).

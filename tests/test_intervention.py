@@ -90,6 +90,25 @@ class Run(unittest.TestCase):
         self.now += dt.timedelta(seconds=5)
         self.observe(14, sign)
 
+    def test_tall_watch_and_early_concern(self):
+        self.data["stability_watch"] = True
+        self.assertEqual(self.observe(16, extra=["--stable"])["next_check_seconds"], 300)
+        self.assertEqual(self.observe(41)["next_check_seconds"], 120)
+        self.assertEqual(self.observe(61)["next_check_seconds"], 60)
+        row = self.observe(62, extra=["--concern", "sway"])
+        self.assertEqual(row["next_check_seconds"], 5)
+        self.assertTrue(row["alert"])
+        self.assertEqual(self.data["_evidence"], [])
+        self.assertFalse(self.gate()["eligible"])
+
+    def test_uncertain_pause_keeps_checking(self):
+        self.pair("detachment")
+        self.assertTrue(self.gate()["eligible"])
+        row = self.observe(14, state="unknown")
+        self.assertEqual(row["next_check_seconds"], 5)
+        self.assertFalse(self.data["pause_attempt"]["verified"])
+        self.assertFalse(self.gate()["eligible"])
+
     def test_once_and_verify(self):
         self.pair()
         self.assertTrue(self.gate()["eligible"])

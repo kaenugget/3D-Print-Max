@@ -1,4 +1,4 @@
-"""Conservative first-layer screen for nested, narrow outer-wall contours."""
+"""Conservative first-layer screen for narrow rings and tall parts."""
 
 import math
 
@@ -6,6 +6,7 @@ import math
 class Paths:
     def __init__(self):
         self.groups = []
+        self.heights = {}
         self.current = None
         self.speed = None
         self.speeds = set()
@@ -49,7 +50,46 @@ class Paths:
                 points.append((cx + radius * math.cos(t), cy + radius * math.sin(t)))
         points.append(end)
 
-    def report(self):
+    def stability(self, machine):
+        """Screen part paths only. A brim can never expand the measured model base."""
+        a1 = machine.startswith("Bambu Lab A1 ")
+        risks = []
+        bases = {}
+        brims = set()
+        for (kind, marker), points in self.groups:
+            if kind == "Outer wall":
+                bases.setdefault(marker, []).extend(points)
+            elif kind == "Brim":
+                brims.add(marker)
+        for marker, height in self.heights.items():
+            if height <= 25:
+                continue
+            points = bases.get(marker, [])
+            spans = []
+            for angle in range(0, 180, 5) if points else ():
+                c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+                projection = [x*c + y*s for x, y in points]
+                spans.append(max(projection) - min(projection))
+            narrow = min(spans, default=0)
+            ratio = height / narrow if narrow > 0.001 else None
+            y = spans[18] if spans else 0
+            along = height / y if y > 0.001 else None
+            if ratio is not None and ratio < 4 and not (
+                (a1 and along and along >= 3) or (height >= 150 and ratio >= 2.5)
+            ):
+                continue
+            if ratio is None and height < 100:
+                continue
+            risks.append(dict(object_id=marker, height_mm=round(height, 2),
+                              x_mm=round(spans[0], 2) if spans else None,
+                              y_mm=round(y, 2) if spans else None,
+                              narrow_mm=round(narrow, 2) if spans else None,
+                              height_to_base=round(ratio, 2) if ratio else None,
+                              brim_paths=marker in brims, moving_bed_y=a1,
+                              turn_90=bool(a1 and spans and spans[0] > y*1.2)))
+        return risks
+
+    def report(self, machine=""):
         contours = []
         for (kind, marker), pts in self.groups:
             if len(pts) < 4 or math.dist(pts[0], pts[-1]) > 0.4:
@@ -119,8 +159,9 @@ class Paths:
                 else "unverified"
             )
         return dict(
+            stability=self.stability(machine),
             narrow_rings=rings,
             partial=self.partial,
             outer_feed_mm_s=sorted(self.speeds),
-            limits="Near-circular first-layer contours only. Centreline spacing excludes bead width. Inspect full brim separation, edits and adhesion in Preview and on the bed.",
+            limits="Ring check covers near-circular contours. Stability uses outer-wall spans per object ID. Shared or missing IDs may combine separate bases. Brim presence cannot prove contact. Centreline spacing excludes bead width. Inspect full brim separation, edits and adhesion in Preview and on the bed.",
         )

@@ -73,6 +73,14 @@ class ReviewFlow(unittest.TestCase):
             self.call("finish", key, "finished")["physical_yield"], "unknown"
         )
 
+    def test_adhesion_failure_holds_repeat(self):
+        key = self.call(*self.before)["job"]["id"]
+        self.produce(key)
+        self.call("review", key, "--check", "adhesion=fail", "--note", "came loose")
+        repeat = self.call(*self.before, rc=2)
+        self.assertIn("stability-review-required", repeat["issues"])
+        self.assertEqual(repeat["settings_review"]["previous_adhesion_issue"], key)
+
     def test_selected_layer_and_raw_gcode_fallback(self):
         k = self.call(*self.before)["job"]["id"]
         self.call("clear", k, "clear")

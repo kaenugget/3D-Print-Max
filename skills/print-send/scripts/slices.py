@@ -328,6 +328,9 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     support_layers.add(count)
                 elif feature.lower() not in ("skirt", "brim", "skirt/brim"):
                     part_layers.add(count)
+                    if z is not None and math.isfinite(z):
+                        peaks = footprints_seen.heights
+                        peaks[object_id] = max(z, peaks.get(object_id, 0))
                     if object_id is None:
                         unmapped = True
                     else:
@@ -421,7 +424,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
         tool_changes=changes,
         bridge_layers=sorted(bridges),
         support_layers=sorted(support_layers),
-        footprint=footprints_seen.report(),
+        footprint=footprints_seen.report((config.get("printer_settings_id") or [""])[0]),
         labelled_extrusion_mm={k:{f:round(v,4) for f,v in row.items()} for k,row in extrusion.items()},
         object_layers=object_rows, unmapped_deposition=unmapped,
         ironing_layers=sorted(ironing),

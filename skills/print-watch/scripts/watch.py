@@ -139,11 +139,14 @@ def start(job=None, interval=30, checks_only=False, minutes=None, window=None, c
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(path):
         pauses=[]
+        stability_watch = False
         if job:
             check_job(job)
             row=next(j for j in json.loads((HOME/"jobs.json").read_text()) if j["id"]==job)
             observe_only=observe_only or row.get("observe_only",False)
             pauses=row.get("pause_layers",[])
+            brief = row.get("brief") or {}
+            stability_watch = bool(brief.get("stability") or brief.get("previous_adhesion_issue"))
             updates = updates or row.get("updates")
             if row.get("run"):
                 tracked=[row["printer"],row["name"],row["run"]]
@@ -189,6 +192,7 @@ def start(job=None, interval=30, checks_only=False, minutes=None, window=None, c
             binding=data.get("binding",binding),
             observe_only=bool(observe_only or data.get("observe_only",False) or intervention.policy(HOME)!=intervention.OPT_IN),
             planned=pauses,
+            stability_watch=stability_watch or data.get("stability_watch", False),
             updates=updates or data.get("updates") or update_mode(),
             _sent_overdue=False, due_at=time.time()+60,
             _evidence=[],

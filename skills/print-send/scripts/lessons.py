@@ -276,3 +276,17 @@ def recall(job, history):
         pending_checks=prompts(job),
         notice="Repeat requires identical sliced G-code, setup and mapped process. Advice never authorizes a send.",
     )
+
+
+def previous_adhesion_issue(printer, case, history):
+    """Only explicit owner outcomes count. A failed job alone has no known cause."""
+    _, book = notebook()
+    for prior in reversed(history):
+        if prior.get("printer") != printer or prior.get("state") not in TERMINAL:
+            continue
+        if prior.get("case", prior.get("name", "").strip().casefold()) != case:
+            continue
+        result = latest(book.get(prior["id"], [])).get("adhesion", {}).get("result")
+        if result in ("pass", "mixed", "fail"):
+            return prior["id"] if result != "pass" else None
+    return None

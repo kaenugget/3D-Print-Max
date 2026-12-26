@@ -32,6 +32,8 @@ jobs:
           python -B -m unittest discover -s tests -p test_settings.py -v
           python -B -m unittest discover -s tests -p test_printers.py -v
           python -B -m unittest discover -s tests -p test_owner_workflow.py -v
+          python -B -m unittest discover -s tests -p test_stability.py -v
+          python -B -m unittest discover -s tests -p test_intervention.py -v
           python -B -m unittest discover -s tests -p test_support_review.py -v
           python -B -m unittest discover -s tests -p test_library.py -v
       - name: Check print-in-place movement and saved slice evidence

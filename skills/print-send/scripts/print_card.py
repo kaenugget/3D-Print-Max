@@ -48,6 +48,22 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
             fact("Brim", "Off" if brim == "no_brim" else brim.replace("_", " ")),
         ]
     )
+    risks = card["evidence"].get("stability", [])
+    stability = ""
+    prior = card["evidence"].get("previous_adhesion_issue")
+    if risks or prior:
+        lines = []
+        if prior:
+            lines.append("<li>Previous adhesion issue on this printer and design. Verify what changed before retrying.</li>")
+        for risk in risks:
+            base = (f'X {risk["x_mm"]} × Y {risk["y_mm"]} mm' if risk["x_mm"] is not None
+                    else "base unverified")
+            brim_note = "Brim paths detected, check contact" if risk["brim_paths"] else "No matching brim paths verified"
+            turn = " Compare a quarter-turn to widen the base along bed travel." if risk["turn_90"] else ""
+            ratio = f' · {risk["height_to_base"]}× the narrow span' if risk["height_to_base"] else ""
+            lines.append(f'<li>{esc(risk["height_mm"])} mm tall · {esc(base)}{esc(ratio)}. {brim_note}.{turn}</li>')
+        note = card.get("self_review", {}).get("stability_review")
+        stability = '<aside><b>Check stability</b><ul>' + "".join(lines) + '</ul>' + esc(note or "") + '</aside>'
     routes = []
     for r in card["routes"].values():
         shade = r.get("slice_colour") or ""
@@ -146,7 +162,7 @@ aside{{padding:12px 16px;background:#fff4df;color:#673610;border-radius:10px;mar
 <header><small>3D PRINT MAX · {"EXAMPLE" if example else "STUDIO ESTIMATE"}</small><strong>{state}</strong></header>
 <h1>{esc(items)}</h1>{esc(device)} · {esc(setting("curr_bed_type"))}
 <div class="metrics">{metrics}</div>
-<section>{figure}<div>{"".join(routes)}<div class="grid">{facts}</div>
+{stability}<section>{figure}<div>{"".join(routes)}<div class="grid">{facts}</div>
 {"<b>Why these settings</b><ul>" + changes + "</ul>" if changes else ""}</div></section>
 <aside><b>{"Resolve before printing" if held else "Before sending"}</b><ul>{points}</ul></aside>
 <footer>{esc(footer)}. No print is sent from this card.</footer></article></html>"""

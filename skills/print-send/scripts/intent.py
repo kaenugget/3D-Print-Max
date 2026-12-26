@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import geometry
+import lessons
 import operations
 import owner
 import profiles
@@ -28,6 +29,7 @@ def configure(parser):
         "--generated", action="store_true", help="New or edited geometry requires a bound review"
     )
     parser.add_argument("--review-key", help="Current self-review key after inspecting the listed evidence")
+    parser.add_argument("--stability-review", help="Describe verified base, adhesion mitigation and moving clearances for this slice")
     parser.add_argument("--geometry", help="What you checked on the saved model")
     parser.add_argument("--function", help="What you checked against the intended purpose in Preview")
     parser.add_argument("--fit-spec", type=Path, help="Run fit probes on the final slice")
@@ -319,8 +321,11 @@ def bind(a, report, history):
     )
     if needed and not report["geometry_evidence"]:
         issues.append("saved-geometry-unverified")
+    previous_issue = lessons.previous_adhesion_issue(a.printer, current["case"], history)
+    report["settings_review"]["previous_adhesion_issue"] = previous_issue
     key = profiles.fingerprint(
         [
+            previous_issue,
             a.printer,
             a.job,
             report["project_sha"],
@@ -337,13 +342,18 @@ def bind(a, report, history):
             a.plain,
         ]
     )
+    risks = report["gui"]["footprint"]["stability"] or previous_issue
+    stability = (a.stability_review or "").strip()
+    if risks and (not stability or a.review_key != key):
+        issues.append("stability-review-required")
     reviewed = a.review_key == key and all(s and s.strip() for s in (a.geometry, a.function))
     if (needed or a.review_key or a.geometry or a.function) and not reviewed:
         issues.append("self-review-required")
     report["self_review"] = dict(
         key=key,
         measured_parts=len(report["geometry_evidence"] or []),
-        required=needed,
+        required=needed or bool(risks),
+        stability_review=stability if risks and a.review_key == key else None,
         geometry=a.geometry if reviewed else None,
         function=a.function if reviewed else None,
         plain=a.plain,

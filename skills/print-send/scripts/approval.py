@@ -79,6 +79,8 @@ def brief(report):
         "object_overrides": report["project_overrides"],
         "export_audit": report.get("export_audit", {}).get("status"),
         "layer_steps": gui["layer_steps"],
+        "previous_adhesion_issue": report["settings_review"].get("previous_adhesion_issue"),
+        "stability": gui["footprint"]["stability"],
         "first_layer": gui["footprint"].get("warning"),
         "reasons": {
             k: (p["selected"] or {}).get("reason")
@@ -160,6 +162,8 @@ def create(a, job, history, checksum):
         else None
     )
     holds = list(job["issues"]) + gui["errors"] + reviews[0]["check"]["holds"]
+    if info.get("stability") != gui["footprint"]["stability"]:
+        raise ValueError("Repeat preflight with the current stability checks")
     if not image.drawn:
         holds.append("no-plate-paths")
     initial = gui["bed_targets"][0]
@@ -308,7 +312,7 @@ def create(a, job, history, checksum):
                     "unverified",
                 )
             }
-            | {"regions": info["regions"], "support_checks": support_review.brief(card["support_checks"]),
+            | {"stability": info["stability"], "regions": info["regions"], "support_checks": support_review.brief(card["support_checks"]),
                "in_place": info.get("in_place")}
         )
         if a.brief
@@ -323,6 +327,7 @@ def verify(a, job, history, checksum):
     receipt = job.get("approval")
     if (
         not receipt
+        or "stability" not in (job.get("brief") or {})
         or "in_place" not in job.get("requirements", {})
         or not job.get("support_digest")
         or receipt.get("support_digest") != job["support_digest"]
@@ -403,6 +408,7 @@ def motion_section(motion, image):
 def problems_for(card):
     explanations = {
         **MOTION_HOLDS,
+        "stability-review-required": "Review adhesion risk. Compare orientation and adhesion aids. Verify first-layer paths and joint clearance before approval.",
         "self-review-required": "Complete the model and function review.",
         "design-required": "Compare the artwork with the intended design.",
         "missing-intended-colour": "Verify the intended colours against the loaded spools.",

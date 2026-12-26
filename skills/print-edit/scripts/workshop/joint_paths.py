@@ -332,6 +332,7 @@ def audit(path, bodies, gap, spread, folder):
         "minima": p.best,
         "first_events": p.where,
         "support_access": p.access,
+        "stability": data["footprint"]["stability"],
         "support_holds": data["foundations"]["holds"],
         "errors": data["errors"],
         "detail": p.draw(),

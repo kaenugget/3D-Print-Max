@@ -23,6 +23,7 @@ from core import require, hash_file
 ROOT = "3D/3dmodel.model"
 CONFIG = "Metadata/project_settings.config"
 ROTATIONS = {
+    "turn": np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]),
     "side-x": np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]]),
     "side-y": np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]]),
 }
@@ -106,11 +107,19 @@ def make(a, dest, name, shells):
         )
         cfg = json.loads(src.read(CONFIG))
         delta = {"enable_support": "0"}
+        if name in ("turn", "outer-brim", "turn-brim"):
+            delta = {}
+        if name in ("outer-brim", "turn-brim"):
+            delta.update(brim_type="outer_only", brim_width="5")
         if name == "no-brim":
             delta = {"brim_type": "no_brim"}
-        if name in ROTATIONS:
+        if name in ROTATIONS or name == "turn-brim":
             changes[ROOT], points = rotate(
-                src.read(ROOT), points, spec, shells, ROTATIONS[name]
+                src.read(ROOT),
+                points,
+                spec,
+                shells,
+                ROTATIONS["turn" if name == "turn-brim" else name],
             )
         if name == "blockers":
             meshes = [n for n in names if n.endswith(".model") and n != ROOT]
@@ -244,7 +253,8 @@ def describe(name, path, out, report, edits=None):
     image.save(out / "paths.png")
     return dict(
         name=name,
-        holds=report["holds"],
+        holds=list(report["holds"]),
+        stability=info["footprint"]["stability"],
         profile={
             k: info["settings"].get(k)
             for k in (
@@ -271,6 +281,12 @@ def compare(a, folder, report):
     rows = [describe("original", a.slice, base, report)]
     original = [hash_file(p) for p in (a.model, a.spec, a.slice)]
     names = ["blockers", "unsupported", "bridge", "side-x", "side-y"]
+    if rows[0]["stability"]:
+        names = ["outer-brim"] + (
+            names if set(report["holds"]) - {"stability-review-required"} else []
+        )
+        if any(r["turn_90"] for r in rows[0]["stability"]):
+            names += ["turn", "turn-brim"]
     if "in-place-brim-near-joint" in report["holds"]:
         names.insert(0, "no-brim")
     for name in names:
@@ -291,6 +307,8 @@ def compare(a, folder, report):
             row = dict(**describe(name, trial.slice, out, result, edits), **edits)
             if row["profile"] != rows[0]["profile"] or not all(row["profile"].values()):
                 row["holds"].append("profile-unverified")
+            if row["stability"]:
+                row["holds"].append("stability-review-required")
             rows.append(row)
         except (
             ValueError,
@@ -322,10 +340,15 @@ def compare(a, folder, report):
         advice = "Keep on hold. No trial was verified. Check Studio availability and the project format before changing geometry."
     elif not best and any("gap" in h or "fused" in h for h in report["holds"]):
         advice = "Keep on hold. Increase separation at the tightest measured point, relieve the first layer and verify that the stops still retain the moving part."
+    if rows[0]["stability"] and not best:
+        advice = "Inspect stability before retrying. Keep any brim outside moving gaps. If it reaches the joint, try removable tabs on exposed fixed edges and recheck the new slice."
     if best:
         advice = f"Review {best['name']} first. " + advice
     titles = {
         "original": "Original slice",
+        "turn": "Quarter-turn on bed",
+        "turn-brim": "Quarter-turn and outer brim",
+        "outer-brim": "Outer brim",
         "blockers": "Block joint supports",
         "unsupported": "Supports off",
         "bridge": "Slower, thicker bridges",
