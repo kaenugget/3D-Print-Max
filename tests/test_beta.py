@@ -44,6 +44,18 @@ class FirstUse(unittest.TestCase):
         self.assertEqual(r.returncode, rc, r.stderr or r.stdout)
         return r.stdout if not rc else r.stderr
 
+    def test_fleet_detects_stale_client(self):
+        self.cli("install", "codex", "claude")
+        first = json.loads(self.cli("fleet"))
+        self.assertTrue(first["matches"])
+        self.cli("fleet", "--expect", "0" * 64, rc=2)
+        self.cli("sync", "--expect", "0" * 64, rc=1)
+        self.cli("sync", "--expect", first["running"], "--dry-run")
+        self.cli("sync", "--expect", first["running"])
+        (self.root / ".claude/skills/print-send/SKILL.md").write_text("old")
+        self.cli("fleet", rc=2)
+        self.cli("sync", "--expect", first["running"], rc=1)
+
     def test_demo(self):
         report = json.loads(self.cli("demo", "--json"))
         self.assertEqual([p["status"] for p in report["before"]], ["match", "thin", "mismatch"])

@@ -118,11 +118,15 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
     if playback and len(playback[0]) > 1:
         digest = base64.b64encode(hashlib.sha256(_PLAYER.encode()).digest()).decode()
         policy = f"; script-src 'sha256-{digest}'"
-        figure = (player(playback, card["layer_view"]["number"])
+        figure = (player(playback, card["layer_view"]["number"], card.get("support_checks"))
                   + '<details><summary>Studio model and fixed views</summary>'
                   + figure + '</details>')
     elif png:
         figure += "<small>Playback unavailable for this slice.</small>"
+    checks = card.get("support_checks") or []
+    if checks and checks[0]["check"].get("finish_review"):
+        review = card["self_review"].get("bridge_review")
+        figure += "<aside><b>Underside finish</b> " + esc(review or "Inspect bridge sag and marginal wall contact before sending.") + "</aside>"
     options = card["options"]
     device = f"{card['printer']} · {setting('printer_settings_id')}"
     footer = (
@@ -173,6 +177,8 @@ _PLAYER = """
   const find = id => document.getElementById(id);
   const box = find('playback'), slider = find('seek'), button = find('play');
   const layers = JSON.parse(box.dataset.layers);
+  const spots = JSON.parse(box.dataset.spots);
+  const picker = find('risk');
   const raw = atob(box.dataset.moves);
   const data = new DataView(Uint8Array.from(raw, c => c.charCodeAt(0)).buffer);
   const xy = i => data.getInt16(i,true) / 20;
@@ -210,6 +216,18 @@ _PLAYER = """
       flat.lineTo(270+plan*(xy(i+4)-(left+right)/2),270-plan*(xy(i+6)-(top+bottom)/2));
     }
     if(last!==-1) flat.stroke();
+    const spot=spots[Number(picker.value)];
+    if(spot && spot.layer===n+1){
+      const map=([x,y])=>[270+plan*(x-(left+right)/2),270-plan*(y-(top+bottom)/2)];
+      flat.save();
+      flat.strokeStyle='#d20e49'; flat.lineWidth=4;
+      flat.beginPath();flat.arc(...map(spot.xy_mm),14,0,2*Math.PI);flat.stroke();
+      if(spot.segment_mm){
+        flat.beginPath();flat.moveTo(...map(spot.segment_mm[0]));
+        flat.lineTo(...map(spot.segment_mm[1]));flat.stroke();
+      }
+      flat.restore();
+    }
   }
 
   // Orthographic projection with a per-pixel depth test for the rounded strands.
@@ -307,6 +325,11 @@ _PLAYER = """
     timer=setInterval(()=>show(drawn+1),1000/Number(find('rate').value));
   }
   button.onclick=()=>timer===null?play():stop();
+  picker.onchange=()=>{
+    stop();
+    const spot=spots[Number(picker.value)];
+    show(spot ? spot.layer : Number(slider.value));
+  };
   slider.oninput=()=>{show(Number(slider.value));stop();};
   find('rate').onchange=()=>{if(timer!==null){stop();play();}};
   depth.fill(-Infinity);
@@ -316,12 +339,27 @@ _PLAYER = """
 """
 
 
-def player(playback, selected):
+def player(playback, selected, checks=None):
+    from support_review import TITLES
+    examples = checks[0]["check"]["examples"] if checks else {}
+    spots, options = [], []
+    for kind, items in examples.items():
+        if kind == "on-support":
+            continue
+        for item in items:
+            layer = item["layer"]
+            if not 1 <= layer <= len(playback[0]):
+                continue
+            x, y = item["xy_mm"]
+            options.append(f'<option value="{len(spots)}">L{layer} · {escape(TITLES[kind])} · X{x:g} Y{y:g}</option>')
+            spots.append({k:item.get(k) for k in ("layer","xy_mm","segment_mm")})
+    markers = escape(json.dumps(spots, allow_nan=False), quote=True)
     starts, paths = playback
     encoded = base64.b64encode(paths).decode("ascii")
-    return f"""<div hidden id="playback" data-layers='{json.dumps(starts, allow_nan=False)}' data-moves="{encoded}">
+    return f"""<div hidden id="playback" data-spots="{markers}" data-layers='{json.dumps(starts, allow_nan=False)}' data-moves="{encoded}">
 <style>
 details{{margin-bottom:14px}}summary{{cursor:pointer}}#playback{{margin-bottom:14px}}
+#risk{{display:block;width:100%;margin:5px 0;padding:8px;color:#183a3a;background:#fff;border:1px solid #afc6c6;border-radius:6px;font:inherit}}
 #playback canvas{{width:100%;display:block;background:#edf3f4;border-radius:10px;margin:6px 0}}
 .frames{{display:grid;grid-template-columns:5fr 3fr;gap:10px;margin:8px 0}}
 .controls{{display:flex;align-items:center;gap:8px;margin:8px 0}}
@@ -332,6 +370,9 @@ details{{margin-bottom:14px}}summary{{cursor:pointer}}#playback{{margin-bottom:1
 @media(max-width:480px){{.frames{{grid-template-columns:1fr}}.frames div+div{{max-width:190px;margin:auto}}}}
 </style>
 <header><b>Layer playback</b><output id="position" for="seek"></output></header>
+<label {"" if spots else "hidden"}>Inspect a marked example
+<select id="risk" style="max-width:100%"><option value="-1">Choose a location</option>{"".join(options)}</select>
+<small>Red marks the selected location on the current layer. Step back one layer to inspect its backing.</small></label>
 <div class="frames"><div><canvas id="iso" tabindex="0" aria-label="Build so far. Drag or use arrow keys to rotate" width="900" height="540"></canvas>Drag to rotate · Scroll to zoom</div>
 <div><canvas id="flat" width="540" height="540"></canvas>Current layer</div></div>
 <div class="orbit"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>

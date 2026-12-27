@@ -5,6 +5,10 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+Before each send workflow run `printmax fleet --online` from the active skill, or use `fleet --expect SHA256` with the team's trusted build for offline work. Compare the same fingerprint on each computer. If the command is missing, copies differ or a check fails, stop before Send and [refresh the active installation](SUPPORTS.md#check-the-installed-build). Restart the assistant after an update. Never substitute a log entry or a desktop click for a current reservation.
+
+**Review the finish before requesting a go.** Carry every mesh overhang warning into the final slice review. Match its actual orientation, XY and Z to the first affected lines. Open the marked examples in layer playback. Inspect all copies and any unmarked warnings too. For visible lips and sliding faces, prefer a verified new orientation, removable local support or an approved chamfer. Hold if uncertain. [Resolve bridge finish](SUPPORTS.md#review-the-underside) even when both ends have backing.
+
 **Required for every print, including repeats and retries.** Run `printmax preflight` on the final Studio export, show the owner the `preview` receipt and [local support evidence](SUPPORTS.md), obtain a fresh go, then run `reserve` successfully immediately before Send. If any step is unavailable, inconclusive or held, stop. Never substitute an ad hoc script, support setting, total support count, picture of the whole plate, or earlier approval. Do not direct the owner to send a held plate manually.
 
 Inspect both sides of openings, letters, arches, faces, inserts and horizontal cutouts. Find the first layer above the gap in every copy. A smile can start in midair before either corner closes. Verify backing directly beneath the first piece or both ends of a straight bridge. Show the problem location even on a hold. Check release access and finish before proposing support on the model. A trial can inform a new copy but cannot authorize the original slice.

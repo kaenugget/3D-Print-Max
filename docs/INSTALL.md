@@ -80,3 +80,15 @@ To remove managed skills use `python3 printmax uninstall claude`. Preview a shar
 | macOS | The wider test suite includes workshop geometry and colour proofs. Bambu Studio, Blender and window capture require separate local tools and permissions. |
 
 Studio control and live camera capture are macOS workflows. Remote chat sessions may have no access to the local filesystem or desktop. The CLI never sends a print. Use the [workflow guide](../WORKFLOWS.md) for model preparation and live checks.
+
+## Keep two computers on the same build
+
+On the source machine, run `python3 printmax fleet` and copy the running checks fingerprint. On each machine open a trusted copy of the same Git commit. Replace DIGEST below with that fingerprint.
+
+```sh
+python3 printmax sync --expect DIGEST --dry-run
+python3 printmax sync --expect DIGEST
+python3 printmax fleet --expect DIGEST
+```
+
+Sync updates all installer-managed copies on the current machine. Restart your assistant and check the CLI it actually uses. Local changes, legacy installations and links need separate review. The fingerprint compares skill scripts and guides. It excludes models, private data and client settings. It cannot authenticate an untrusted download. See [checks before sending](../skills/print-send/SUPPORTS.md#check-the-installed-build).

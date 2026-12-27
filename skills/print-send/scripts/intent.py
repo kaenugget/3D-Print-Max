@@ -29,6 +29,7 @@ def configure(parser):
         "--generated", action="store_true", help="New or edited geometry requires a bound review"
     )
     parser.add_argument("--review-key", help="Current self-review key after inspecting the listed evidence")
+    parser.add_argument("--bridge-review", help="Record underside evidence, finish requirement and mitigation for anchored spans")
     parser.add_argument("--stability-review", help="Describe verified base, adhesion mitigation and moving clearances for this slice")
     parser.add_argument("--geometry", help="What you checked on the saved model")
     parser.add_argument("--function", help="What you checked against the intended purpose in Preview")
@@ -325,6 +326,7 @@ def bind(a, report, history):
     report["settings_review"]["previous_adhesion_issue"] = previous_issue
     key = profiles.fingerprint(
         [
+            report["gui"]["foundations"]["schema"],
             previous_issue,
             a.printer,
             a.job,
@@ -342,6 +344,10 @@ def bind(a, report, history):
             a.plain,
         ]
     )
+    bridge = report["gui"]["foundations"]["finish_review"]
+    note = (a.bridge_review or "").strip()
+    if bridge and (not note or a.review_key != key):
+        issues.append("bridge-finish-review-required")
     risks = report["gui"]["footprint"]["stability"] or previous_issue
     stability = (a.stability_review or "").strip()
     if risks and (not stability or a.review_key != key):
@@ -352,7 +358,8 @@ def bind(a, report, history):
     report["self_review"] = dict(
         key=key,
         measured_parts=len(report["geometry_evidence"] or []),
-        required=needed or bool(risks),
+        required=needed or bool(risks) or bridge,
+        bridge_review=note if bridge and a.review_key == key else None,
         stability_review=stability if risks and a.review_key == key else None,
         geometry=a.geometry if reviewed else None,
         function=a.function if reviewed else None,

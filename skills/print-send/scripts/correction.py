@@ -31,7 +31,7 @@ def patch(source, target, requested, *, support_trial=False):
             raise ValueError("Ambiguous archive entries")
         cfg = json.loads(src.read(CONFIG))
         overrides = slices.overrides(src)
-        if support_trial and not requested.keys() <= {"support_on_build_plate_only", "enable_support", "support_threshold_angle", "support_type", "support_style"}:
+        if support_trial and not requested.keys() <= {"bridge_no_support", "support_on_build_plate_only", "enable_support", "support_threshold_angle", "support_type", "support_style"}:
             raise ValueError("Only support settings may change in a trial")
         if overrides is None or (not support_trial and any(k in requested and requested[k] != v for _, _, k, v in overrides)):
             raise ValueError("Review missing or conflicting object settings in Studio")

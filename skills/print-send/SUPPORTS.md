@@ -35,3 +35,24 @@ Compare matching starts by physical XY and Z, not by layer number. A missing mat
 - Counts cover the scan. Each group displays up to four example locations. Crops show nominal XY coverage and can clip long features. Inspect the full paths in Studio. Missing evidence, unsupported motion, invalid layer order or exceeded scan bounds means hold. Sequential, spiral and unusual variable-height jobs may need a different slice. Sub-grid details, deposition order within a layer, weak contact, sparse backing, physical sag, cooling, adhesion, removal and nozzle clearance still need judgment. False positives and missed defects are possible.
 
 The send workflow binds the approved report to the exact project and exported plate. Reservation recomputes the support check and refuses missing, changed or held evidence. This protects the Print Max workflow. It cannot disable the Send button in Studio or control another assistant that ignores the skill.
+
+## Review the underside
+
+A straight bridge with two anchors can still leave loose strands under a drawer lip. Check the selected layer, one below and two above. The red circle marks a sampled location and the red line marks the sampled straight span. The selector shows examples, up to four per group. On large jobs where playback is unavailable use the report crops and Studio Preview.
+
+Short anchored runs and sampled outer or overhang walls with only edge contact trigger `bridge-finish-review-required`. Edge contact means the centreline is over air while the nominal bead still overlaps backing for roughly two line widths on a segment. Short facets, unlabelled details and same-layer effects may escape this screen. The support report separates geometric backing from finish. Review every warning before sending. Never infer underside quality from a wide camera view.
+
+1. Compare the affected face across rotations using `printmax layout front.stl --benchmark-a1 --out orientations` for a single A1 reference part. Preserve strength, joint geometry and face constraints. Factory trials rank stability, underside review, span, mass and time in that order.
+2. On independent Studio copies, paint support under the affected lip or model an approved self-supporting chamfer outside the fitting envelope. Preserve the original. Supply those copies to compare fresh slices alongside automatic trials.
+
+```sh
+printmax support-check actual.gcode.3mf --project original.3mf --alternative painted.3mf --alternative chamfer.3mf --out lip-review
+```
+
+3. Compare settings, location, support removal and motion by hand after changes. A shorter span alone cannot prove fit or finish. If a visible face still needs to bridge, test the actual section or obtain explicit acceptance of the finish risk. Repeat preflight with the current `--review-key`, `--geometry`, `--function` and `--bridge-review` describing the observed location, corrective evidence and remaining risk. This note cannot waive missing anchors, unsupported starts or long bridges. A changed slice requires fresh evidence.
+
+## Check the installed build
+
+`printmax fleet` compares the running Python, Swift and Markdown sources across all detected assistant skill folders against the bundled checks fingerprint. Preflight and reservation run this local check automatically. `printmax fleet --online` reads only the public GitHub main fingerprint. Set `PRINTMAX_CHECK_MAIN=1` to require that lookup automatically at both stages. Network errors then block sending. No project data is uploaded. For offline parity pass another machine's trusted running digest to `printmax fleet --expect SHA256`.
+
+From the same trusted checkout on each machine run `python3 printmax install codex --update --dry-run`, then repeat without `--dry-run` for managed copies. Include other installed clients as needed. Back up legacy folders before replacing them. Update linked checkouts at their source. Verify the active copy and restart the assistant. This check cannot force an older assistant to run a new command.

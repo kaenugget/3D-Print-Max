@@ -128,6 +128,11 @@ class Locations(unittest.TestCase):
         self.assertIn("long-bridge", r["holds"])
         self.assertGreater(r["longest_span_mm"], 19)
 
+    def test_wall_centre_over_air(self):
+        result = self.scan(code((0.2, line(1, 1, 5, 1)), (0.4, line(1, 1.3, 5, 1.3))))
+        self.assertTrue(result["finish_review"])
+        self.assertIn("edge-contact", result["counts"])
+
     def test_curve_and_new_island_on_an_existing_object(self):
         shape = line(0, 0, 2.5, 3, "Bridge") + "G1 X5 Y0 E.3\n"
         self.assertIn(
@@ -223,6 +228,23 @@ class Gate(unittest.TestCase):
     show = workflow.ReviewFlow.show
     reserve = workflow.ReviewFlow.reserve
 
+    def test_short_lip_requires_bound_finish_review(self):
+        for f in self.gui, self.cli:
+            f.write_text(code((0.2, line(10, 9, 10, 11) + line(15, 9, 15, 11)),
+                              (0.4, line(10, 10, 15, 10, "Bridge"))))
+        report = self.call(*self.before, rc=2)
+        self.assertIn("bridge-finish-review-required", report["issues"])
+        shown = self.show(report["job"]["id"], rc=2)
+        page = Path(shown["visual"]).read_text()
+        self.assertIn("Inspect a marked example", page)
+        self.assertIn("segment_mm", page)
+        self.assertFalse(shown["approval"])
+        args = ["--geometry", "Lip", "--function", "Hidden shoulder", "--bridge-review",
+                "Layer 2 underside verified against cooled coupon", "--review-key", report["self_review"]["key"]]
+        self.call(*self.before, *args)
+        self.gui.write_text(self.gui.read_text() + "; changed\n")
+        self.assertIn("bridge-finish-review-required", self.call(*self.before, *args, rc=2)["issues"])
+
     def test_whole_send_flow(self):
         for f in self.gui, self.cli:
             f.write_text(BAD)
@@ -248,6 +270,25 @@ class Gate(unittest.TestCase):
         approved = self.show(new)
         self.assertIn("Starts on support", Path(approved["report"]).read_text())
         self.reserve(new, approved["approval"])
+
+    def test_build_change_invalidates_approval(self):
+        key = self.call(*self.before)["job"]["id"]
+        self.call("clear", key, "clear")
+        token = self.show(key)["approval"]
+        db = self.root / "jobs.json"
+        jobs = json.loads(db.read_text())
+        jobs[-1]["checks_build"] = "a" * 64
+        db.write_text(json.dumps(jobs))
+        self.assertIn("Skill copies changed", self.reserve(key, token, rc=1))
+
+    def test_online_fingerprint(self):
+        import fleet
+        from unittest.mock import patch
+        with patch.object(fleet.skill_update, "fetch", return_value=b"a" * 64):
+            self.assertFalse(fleet.check(online=True)["matches"])
+        with patch.object(fleet.skill_update, "fetch", return_value=b"empty"):
+            with self.assertRaises(ValueError):
+                fleet.check(online=True)
 
     def test_old_or_invented_evidence_fails(self):
         key = self.call(*self.before)["job"]["id"]

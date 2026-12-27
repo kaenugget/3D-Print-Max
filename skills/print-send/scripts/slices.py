@@ -14,7 +14,7 @@ SEAMS = {
     "back": {"seam_position": "back", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "none"},
     "scarf": {"seam_position": "aligned", "override_filament_scarf_seam_setting": "1", "seam_slope_type": "external"},
 }
-SUPPORT = ("enable_support", "support_type", "support_style", "support_threshold_angle",
+SUPPORT = ("enable_support", "bridge_no_support", "support_type", "support_style", "support_threshold_angle",
            "support_on_build_plate_only", "support_top_z_distance", "support_bottom_z_distance",
            "support_object_xy_distance", "support_interface_top_layers", "support_interface_bottom_layers",
            "support_interface_spacing", "support_bottom_interface_spacing", "support_base_pattern",

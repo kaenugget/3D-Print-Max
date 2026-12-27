@@ -107,6 +107,10 @@ Run `python3 printmax printers` to [find your printer and nozzle](skills/print-g
 
 ## At the printer
 
+**“Will the underside of this drawer lip look clean?”** A bridge can reach both ends and still sag between them. The [support check](skills/print-send/SUPPORTS.md#review-the-underside) marks examples in layer playback and holds the job for a finish review. Try the part on its side and compare the sliced paths before committing a plate.
+
+If you design on one computer and print from another, [check both installations](docs/INSTALL.md#keep-two-computers-on-the-same-build). Run `python3 printmax fleet --online` to compare with GitHub main.
+
 You approve each send. The command-line tools never send a print. Monitoring is optional and defaults to observation. You can [allow one pause for a confirmed failure](skills/print-watch/SKILL.md#confirmed-failure-procedure). The assistant never resumes or cancels automatically.
 
 Studio control and camera capture require macOS. Some modelling tools need Blender or uv. [See platform support](docs/INSTALL.md#compatibility).

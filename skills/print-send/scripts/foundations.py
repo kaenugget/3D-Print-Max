@@ -8,7 +8,7 @@ from collections import Counter, deque
 
 from plate_image import chunk
 
-VERSION = "foundation-v1"
+VERSION = "foundation-v2"
 BRIDGE_REVIEW_MM = 10.0  # Review policy, never a material or printer capability.
 ORIGIN = 1024  # pixels of margin for negative X
 EXCLUDED = {"brim", "skirt", "skirt/brim"}
@@ -369,6 +369,7 @@ class Audit:
                 xy,
                 feature=feature,
                 object_id=obj,
+                segment_mm=[[round(v, 3) for v in pt] for pt in (start, end)] if straight else None,
                 span_mm=round(length, 3),
                 start_anchor=left,
                 end_anchor=right,
@@ -389,12 +390,19 @@ class Audit:
             distance = math.hypot(dx, dy)
             n = max(1, math.ceil(distance * scale))
             radius = int(w * scale / 2 + 0.001)
+            marginal = 0
             for i in range(n + 1):
                 x, y = a[0] + dx * i / n, a[1] + dy * i / n
                 col, row = round(x * scale) + ORIGIN, round(y * scale)
-                if (footing.get(row, 0) >> col) & 1 or (
-                    expanded(radius, row) >> col
-                ) & 1:
+                centre = (footing.get(row, 0) >> col) & 1
+                overlap = centre or (expanded(radius, row) >> col) & 1
+                if not centre and overlap and feature in ("overhang wall", "outer wall"):
+                    marginal += 1
+                    if marginal == max(3, math.ceil(w * scale * 2)):
+                        self.record("edge-contact", (x, y), feature=feature, object_id=obj)
+                else:
+                    marginal = 0
+                if overlap:
                     if length:
                         check(True)
                         length = 0
@@ -412,7 +420,7 @@ class Audit:
             self.process(config)
         if not self.model_layers or self.number != self.checked or errors:
             self.unknown("incomplete-plate")
-        holds = sorted(set(self.counts) - {"on-support", "anchored-span"})
+        holds = sorted(set(self.counts) - {"on-support", "anchored-span", "edge-contact"})
         if self.reasons:
             holds.append("support-unassessed")
         return {
@@ -422,6 +430,7 @@ class Audit:
             "model_layers": self.model_layers,
             "support_layers": self.n_support,
             "grid_mm": round(1 / self.scale, 5),
+            "finish_review": bool(self.counts["anchored-span"] or self.counts["edge-contact"]),
             "bridge_review_mm": BRIDGE_REVIEW_MM,
             "longest_span_mm": round(self.longest, 3),
             "counts": dict(self.counts),

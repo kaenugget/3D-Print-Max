@@ -36,19 +36,21 @@ def compare(mesh, choices, a):
                 tests.append(entry)
                 try:
                     info = prepare.recipe(a, stl, root, support)["slice"]
-                    entry.update(grams=info["grams"], seconds=info["seconds"], slice_sha256=info["sha256"])
+                    entry.update(finish_review=info["foundations"]["finish_review"],
+                                 longest_span_mm=info["foundations"]["longest_span_mm"],
+                                 stability=info["footprint"]["stability"], grams=info["grams"], seconds=info["seconds"], slice_sha256=info["sha256"])
                 except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                     entry["unassessed"] = str(exc)
     valid = [t for t in tests if "grams" in t]
     require(valid, "No verified slices. Check Bambu Studio, installed profiles and bed size.")
-    best = min(valid, key=lambda t: (t["grams"], t["seconds"]))
+    best = min(valid, key=lambda t: (bool(t["stability"]), t["finish_review"], t["longest_span_mm"], t["grams"], t["seconds"]))
     return dict(
         next(r for r in choices if r["up"] == best["up"]),
         benchmark=dict(
             selected=best,
             trials=tests,
             factory=names_for(a),
-            scope="Single-item factory comparison by total grams then time. Both automatic support styles enabled separately. Reapply selected settings and re-slice the packed plate.",
+            scope="Single-item factory comparison by stability risk, bridge review, span, grams and time. Both automatic support styles enabled separately. Reapply selected settings and re-slice the packed plate.",
         ),
     )
 

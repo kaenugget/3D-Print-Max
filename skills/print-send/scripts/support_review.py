@@ -27,6 +27,8 @@ def configure(sub):
         type=Path,
         help="New private folder for the HTML proof and measurements",
     )
+    p.add_argument("--alternative", action="append", type=Path, default=[],
+                   help="Fresh Studio trial of a locally supported, rotated or redesigned project copy")
     option = p.add_mutually_exclusive_group()
     option.add_argument(
         "--project",
@@ -62,7 +64,7 @@ def entry(name, info, **extra):
 def trials(path, plate, base, catalog, headless, checksum):
     """Force a fresh independent slice for each alternative. Never reuse embedded toolpaths."""
     check = base["foundations"]
-    if not check["holds"]:
+    if not check["holds"] and not check.get("finish_review"):
         return []
     if check["unassessed"]:
         return [
@@ -95,6 +97,8 @@ def trials(path, plate, base, catalog, headless, checksum):
             k == "enable_support" and v == "1" for _, _, k, v in overrides
         ):
             settings["enable_support"] = "1"
+        if check.get("finish_review") or any("bridge" in k for k in check["holds"]):
+            settings["bridge_no_support"] = "0"
         variants = [
             ("Allow support on the model", settings),
             (
@@ -168,6 +172,10 @@ def verify(check, job, *, require_clear=False):
         or check.get("gcode_sha256") != job["sha"]
         or profiles.fingerprint(check) != job.get("support_digest")
         or (
+            require_clear and check.get("finish_review")
+            and not (job.get("self_review") or {}).get("bridge_review")
+        )
+        or (
             require_clear
             and (check["status"] != "checked" or check["holds"] or check["unassessed"])
         )
@@ -192,11 +200,12 @@ def brief(rows):
         locations = {
             kind: examples[0]
             for kind, examples in check["examples"].items()
-            if kind != "anchored-span" and examples
+            if examples
         }
         result.append(
             {
                 "name": row["name"],
+                "finish_review": check.get("finish_review", False),
                 "status": check["status"],
                 "layers_checked": check["layers_checked"],
                 "holds": check["holds"],
@@ -230,10 +239,29 @@ def run(a, headless, checksum):
             rows.extend(
                 trials(a.project, a.plate, info, profiles.Catalog(), headless, checksum)
             )
+    if len(a.alternative) > 4:
+        raise ValueError("Compare at most four alternative projects")
+    for index, project in enumerate(a.alternative, 1):
+        name = f"Alternative {index}"
+        before = checksum(project)
+        if profiles.Catalog().audit(project)["status"] != "match":
+            rows.append(dict(name=name, unavailable="Resolve the alternative's factory script audit first."))
+            continue
+        candidate = headless(project, a.plate, foundations=True)
+        if checksum(project) != before:
+            raise ValueError("Alternative changed while slicing")
+        if candidate["errors"] or any(
+            not info["settings"].get(k) or candidate["settings"].get(k) != info["settings"][k]
+            for k in ("printer_settings_id", "print_settings_id", "nozzle_diameter",
+                      "layer_height", "filament_settings_id")
+        ):
+            rows.append(dict(name=name, unavailable="Check slice errors and match hardware, process and filament."))
+            continue
+        rows.append(entry(name, candidate, project_sha256=before))
     result = {
         "plate": a.plate,
         "slices": compact(rows),
-        "holds": info["foundations"]["holds"],
+        "holds": info["foundations"]["holds"] + (["bridge-finish-review-required"] if info["foundations"]["finish_review"] else []),
         "next_step": "Inspect each location in Studio. Resolve holds on the actual plate and repeat preflight.",
     }
     if a.out:
@@ -255,7 +283,8 @@ TITLES = {
     "curved-span": "Unsupported curve",
     "long-bridge": "Long bridge",
     "on-support": "Starts on support",
-    "anchored-span": "Both ends backed",
+    "edge-contact": "Wall centre over air · inspect edge contact",
+    "anchored-span": "Ends backed · inspect underside for sag",
 }
 
 
@@ -301,13 +330,14 @@ def section(rows):
                 f"<p><b>{name}</b> · Trial unavailable. {esc(row['unavailable'])}</p>"
             )
             continue
-        status = "Hold" if check["holds"] else "Layer support checks passed"
+        status = ("Hold" if check["holds"] else "Finish review required" if check.get("finish_review")
+                  else "Layer support checks passed")
         cards = []
         for kind, title in TITLES.items():
             samples = check["examples"].get(kind, [])
             if not samples:
                 continue
-            tone = "warn" if kind in check["holds"] else "good"
+            tone = "warn" if kind in ("anchored-span", "edge-contact") or kind in check["holds"] else "good"
             tiles = []
             for e in samples:
                 x, y = e["xy_mm"]
@@ -321,7 +351,7 @@ def section(rows):
                     f'<div><img alt="{title} near X {x:g} Y {y:g}" src="data:image/png;base64,{esc(e["view_png"])}"><b>Layer {e["layer"]} · Z {e["z_mm"]:g}</b><br>X {x:g} · Y {y:g}<br>{desc}</div>'
                 )
             cards.append(
-                f'<details class="{tone}" {"open" if kind in ("floating-island", "partial-support", "on-support", "unanchored-bridge") else ""}><summary>{title} · {check["counts"][kind]} total</summary><div class="tiles">{"".join(tiles)}</div></details>'
+                f'<details class="{tone}" {"open" if kind in ("edge-contact", "anchored-span", "floating-island", "partial-support", "on-support", "unanchored-bridge") else ""}><summary>{title} · {check["counts"][kind]} total</summary><div class="tiles">{"".join(tiles)}</div></details>'
             )
         reason = ", ".join(check["unassessed"])
         settings = row["settings"]

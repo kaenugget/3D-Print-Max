@@ -39,6 +39,7 @@ import owner
 import correction
 import skill_install
 import skill_update
+import fleet
 import shared_memory
 import print_mcp
 import model_check
@@ -153,7 +154,10 @@ def preflight(a, catalog):
     report["evidence"] = evidence
     report["gui_sha"] = gui_sha
     report["audit"] = audit
+    report["fleet"] = fleet.check()
     issues = list(gui["errors"])
+    if not report["fleet"]["matches"]:
+        issues.append("skill-version-mismatch")
     issues.extend(gui["foundations"]["holds"])
     report["support_checks"] = [support_review.entry("Studio export", gui)]
     if not machine(a).startswith("Bambu Lab "):
@@ -343,7 +347,7 @@ def update(a, report=None):
                     id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
                 )
             job.update(
-                approval=None, items={}, nozzle=a.nozzle,
+                approval=None, items={}, nozzle=a.nozzle, checks_build=report["fleet"]["running"],
                 live_warnings=prior_review.get("live_warnings", []),
                 warning_history=prior_review.get("warning_history", []),
                 joint_image=report.pop("_joint_image", None),
@@ -387,6 +391,8 @@ def update(a, report=None):
                 if a.observed != "clear":
                     job["approval"] = None
             elif a.cmd == "reserve" and state == "ready":
+                if not job.get("checks_build") or not fleet.check(expected=job["checks_build"])["matches"]:
+                    raise ValueError("Skill copies changed or differ. Refresh them and repeat preflight.")
                 approval.verify(a, job, history, checksum)
                 if "evidence" not in job or any(checksum(path)!=sha for path,sha in job["evidence"].items()):
                     raise ValueError("Review files changed or preflight is outdated. Repeat preflight.")
@@ -513,6 +519,12 @@ def parser():
 
     skill_install.configure(sub)
     skill_update.configure(sub)
+    sync = sub.add_parser("sync", help="Refresh managed clients from this exact source build")
+    sync.add_argument("--expect", required=True, help="Trusted checks fingerprint")
+    sync.add_argument("--dry-run", action="store_true")
+    f = sub.add_parser("fleet", help="Compare installed skills with this build, another machine or GitHub main")
+    f.add_argument("--online", action="store_true")
+    f.add_argument("--expect", help="Checks fingerprint from another machine")
     print_mcp.configure(sub)
     model_check.configure(sub)
     shared_memory.configure(sub)
@@ -662,6 +674,13 @@ def main():
     if a.cmd in ("clients", "install", "uninstall"):
         skill_install.run(a)
         return 0
+    if a.cmd == "sync":
+        fleet.sync(a.expect, a.dry_run)
+        return 0
+    if a.cmd == "fleet":
+        result = fleet.check(a.online, a.expect)
+        print(json.dumps(result, indent=2))
+        return 0 if result["matches"] else 2
     if a.cmd == "chat-pack":
         model_check.chat_pack(a.out)
         return 0
@@ -761,7 +780,7 @@ def main():
         result["gui"]["foundations"] = result["support_checks"][0]["check"]
         ok = not result["issues"]
         if a.brief:
-            result = dict(job=result["job"], name=a.job, printer=a.printer, plate=a.plate,
+            result = dict(job=result["job"], fleet=result["fleet"], name=a.job, printer=a.printer, plate=a.plate,
                           studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
                           support_checks=support_review.brief(result["support_checks"]),

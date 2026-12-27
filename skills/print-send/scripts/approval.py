@@ -408,6 +408,8 @@ def motion_section(motion, image):
 def problems_for(card):
     explanations = {
         **MOTION_HOLDS,
+        "skill-version-mismatch": "Run printmax fleet and refresh stale skills before sending.",
+        "bridge-finish-review-required": "Inspect short bridges and partially backed walls. Compare orientation and local support before accepting finish risk.",
         "stability-review-required": "Review adhesion risk. Compare orientation and adhesion aids. Verify first-layer paths and joint clearance before approval.",
         "self-review-required": "Complete the model and function review.",
         "design-required": "Compare the artwork with the intended design.",

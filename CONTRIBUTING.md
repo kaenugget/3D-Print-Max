@@ -25,3 +25,12 @@ You can copy a card into [first-use feedback](https://github.com/kaenugget/3D-Pr
 `python3 printmax recipes` lists the community trials and their sources. Filter by goal or material, or use `--tested-only` to see recipes with a physical report. A single report describes that setup. It does not establish reliability on another machine. A blank filter result means the library lacks evidence for that request.
 
 For reproducible results use the [physical trial form](https://github.com/kaenugget/3D-Print-Max/issues/new?template=print-trial.yml). Include failures. After review, maintainers can reference a public report in [community.json](skills/print-guide/data/community.json) and reuse a named [preset](skills/print-guide/data/presets.csv). Keep unknown fields null. Only include a cooled test in `evidence`, with its source, outcome, sample count and observation. A category-only card or a successful slice alone cannot qualify a recipe. Run `python3 -m unittest discover -s tests -p test_beta.py` before submitting.
+
+## Refresh the checks fingerprint
+
+After changing skill Python, Swift or Markdown files, run the following from the project root and include the updated fingerprint in your change. The digest normalises CRLF and excludes bundled kits.
+
+```sh
+python3 -B -c "import sys; sys.path.insert(0,'skills/print-send/scripts'); import fleet; fleet.PIN.write_text(fleet.digest(fleet.installs.SKILLS)+chr(10),encoding='ascii')"
+python3 printmax fleet
+```
