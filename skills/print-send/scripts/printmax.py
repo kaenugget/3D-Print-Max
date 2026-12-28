@@ -517,6 +517,8 @@ def parser():
     ap.add_argument("--version", action="version", version=skill_install.VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    sub.add_parser("assembly", help="Review assembly paths and generate an interactive build sequence")
+    sub.add_parser("strength", help="Compare planar clip and bracket stress under load")
     skill_install.configure(sub)
     skill_update.configure(sub)
     sync = sub.add_parser("sync", help="Refresh managed clients from this exact source build")
@@ -644,6 +646,10 @@ def parser():
 
 
 def main():
+    if sys.argv[1:2] in (["strength"], ["assembly"]):
+        command = sys.argv[1]
+        script = Path(__file__).resolve().parents[2] / f"print-{command}/scripts/{command}.py"
+        return subprocess.call([sys.executable, "-B", str(script), *sys.argv[2:]])
     if sys.argv[1:2] in (["check"], ["repair"]):
         return subprocess.call([sys.executable, "-B", str(WORKSHOP.parent / "printedit.py"), *sys.argv[1:]])
     if len(sys.argv) > 1 and sys.argv[1] in DESIGN:

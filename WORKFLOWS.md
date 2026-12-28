@@ -137,6 +137,8 @@ Keep the eight skill folders together. On macOS, run `./printmax` from this fold
 | Before modelling | [print-guide](skills/print-guide/SKILL.md) | Intended use, smallest representative trial, success criteria |
 | While shaping a part | [print-model](skills/print-model/SKILL.md) | Fixed views, previous version and changes outside the requested parts |
 | Before a functional test | [print-fit](skills/print-fit/SKILL.md) | Sampled insertion, engagement and hardware pause layers |
+| Before putting parts together | [print-assembly](skills/print-assembly/SKILL.md) | Insertion order, driver access, magnets, shopping list and playback |
+| When a clip snaps or a bracket flexes | [print-strength](skills/print-strength/SKILL.md) | Animated frame stress, directional material inputs and physical test plan |
 | When planning repeats | [print-production](skills/print-production/SKILL.md) | Deadline, stock, cost per set and alternatives |
 | When a plate partially fails | [print-recover](skills/print-recover/SKILL.md) | Last deposition, affected parts and named replacement plates |
 | Before committing the design | [print-edit](skills/print-edit/SKILL.md) | Dimensions, mesh issues, preserved features and sliced paths |

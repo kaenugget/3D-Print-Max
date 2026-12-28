@@ -170,4 +170,6 @@ Edit the CSV, keep every field in double quotes, then run `guide.py check`. It r
 
 ## Related checks
 
-Route reference-led revisions to [print-model](../print-model/SKILL.md), mating parts and inserts to [print-fit](../print-fit/SKILL.md), failed plates to [print-recover](../print-recover/SKILL.md) and repeat orders to [print-production](../print-production/SKILL.md).
+Route broken clips and bracket bending to [print-strength](../print-strength/SKILL.md), reference-led revisions to [print-model](../print-model/SKILL.md), mating parts and inserts to [print-fit](../print-fit/SKILL.md), failed plates to [print-recover](../print-recover/SKILL.md) and repeat orders to [print-production](../print-production/SKILL.md).
+
+For multi-part builds use [print-assembly](../print-assembly/SKILL.md) to check insertion order, hardware access and magnet pairing before slicing.

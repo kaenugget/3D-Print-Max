@@ -217,10 +217,12 @@ _PLAYER = """
     }
     if(last!==-1) flat.stroke();
     const spot=spots[Number(picker.value)];
-    if(spot && spot.layer===n+1){
+    if(spot && (spot.layer===n+1 || spot.layer===n+2)){
+      const below=spot.layer===n+2;
       const map=([x,y])=>[270+plan*(x-(left+right)/2),270-plan*(y-(top+bottom)/2)];
       flat.save();
-      flat.strokeStyle='#d20e49'; flat.lineWidth=4;
+      flat.strokeStyle='#cf0035'; flat.lineWidth=6;
+      if(below) flat.setLineDash([9,6]);
       flat.beginPath();flat.arc(...map(spot.xy_mm),14,0,2*Math.PI);flat.stroke();
       if(spot.segment_mm){
         flat.beginPath();flat.moveTo(...map(spot.segment_mm[0]));
@@ -309,7 +311,20 @@ _PLAYER = """
   find('home').onclick=()=>{yaw=.55;tilt=.52;zoom=1;refresh();};
   find('side').onclick=()=>{yaw=tilt=0;zoom=1;refresh();};
   find('supports').onchange=refresh;
-  function show(n){
+  function show(n,compare=false){
+    let spot=spots[Number(picker.value)];
+    if(!spot || (spot.layer!==n && !compare)){
+      picker.value=String(spots.findIndex(s=>s.layer===n));
+      spot=spots[Number(picker.value)];
+    }
+    const below=spot && n===spot.layer-1;
+    find('inspect').hidden=!spot;
+    if(spot){
+      find('tip').textContent=(spot.span_mm ? spot.span_mm+' mm · ' : '')+spot.advice;
+      find('backing').disabled=spot.layer<=1;
+      find('backing').textContent=below?'Return to flagged layer':'Check layer below';
+    }
+    find('map-label').textContent=below?'Dashed guide · next layer above':spot?'Red guide · inspect here':'Current layer';
     build(n,false);section(n-1);
     slider.value=n;
     find('position').textContent='Layer '+n+' / '+layers.length+' · Z '+Number(layers[n-1][1].toFixed(3))+' mm';
@@ -322,18 +337,39 @@ _PLAYER = """
   function play(){
     if(drawn===layers.length) show(1);
     button.textContent='Ⅱ Pause';
-    timer=setInterval(()=>show(drawn+1),1000/Number(find('rate').value));
+    timer=setInterval(()=>{
+      const next=drawn+1;
+      const index=spots.findIndex(s=>s.layer===next);
+      if(index>=0) picker.value=String(index);
+      show(next);
+      if(index>=0 && find('auto-stop').checked) stop();
+    },1000/Number(find('rate').value));
   }
   button.onclick=()=>timer===null?play():stop();
-  picker.onchange=()=>{
+  find('jump-risk').onclick=()=>{
+    const next=spots.findIndex(s=>s.layer>drawn);
+    picker.value=String(Math.max(0,next));
+    picker.onchange();
+  };
+  find('backing').onclick=()=>{
+    const spot=spots[Number(picker.value)];
+    if(!spot) return;
+    show(drawn===spot.layer ? spot.layer-1 : spot.layer,true);
     stop();
+  };
+  picker.onchange=()=>{
     const spot=spots[Number(picker.value)];
     show(spot ? spot.layer : Number(slider.value));
+    stop();
   };
   slider.oninput=()=>{show(Number(slider.value));stop();};
   find('rate').onchange=()=>{if(timer!==null){stop();play();}};
   depth.fill(-Infinity);
-  show(Number(slider.value));
+  if(spots.length && slider.value==='1'){
+    picker.value='0';
+    show(spots[0].layer);
+  }else show(Number(slider.value));
+  stop();
   box.hidden=false;
 })();
 """
@@ -343,6 +379,13 @@ def player(playback, selected, checks=None):
     from support_review import TITLES
     examples = checks[0]["check"]["examples"] if checks else {}
     spots, options = [], []
+    advice = {
+        "anchored-span": "Both ends touch, but the middle can sag. For a visible lip, try printing on its side or test a short section.",
+        "long-bridge": "This span may sag. Try turning the part on its side or adding removable support under the span.",
+        "floating-support": "The support itself starts in air. Check its route down to the plate or model.",
+        "edge-contact": "Only the edge of the bead has backing. Try a gentler slope or a different orientation.",
+        "curved-span": "A curved path can pull inward over air. Reorient it or support the curve.",
+    }
     for kind, items in examples.items():
         if kind == "on-support":
             continue
@@ -351,8 +394,13 @@ def player(playback, selected, checks=None):
             if not 1 <= layer <= len(playback[0]):
                 continue
             x, y = item["xy_mm"]
-            options.append(f'<option value="{len(spots)}">L{layer} · {escape(TITLES[kind])} · X{x:g} Y{y:g}</option>')
-            spots.append({k:item.get(k) for k in ("layer","xy_mm","segment_mm")})
+            options.append(f"L{layer} · {escape(TITLES[kind])} · X{x:g} Y{y:g}")
+            spots.append(dict(layer=layer, xy_mm=[x,y], segment_mm=item.get("segment_mm"),
+                              span_mm=item.get("span_mm"), advice=advice.get(kind,
+                              "Check for backing below the red mark. Reorient the part or add local support. Keep moving gaps clear.")))
+    order = sorted(range(len(spots)), key=lambda i: spots[i]["layer"])
+    spots = [spots[i] for i in order]
+    options = [f'<option value="{j}">{options[i]}</option>' for j,i in enumerate(order)]
     markers = escape(json.dumps(spots, allow_nan=False), quote=True)
     starts, paths = playback
     encoded = base64.b64encode(paths).decode("ascii")
@@ -370,11 +418,17 @@ details{{margin-bottom:14px}}summary{{cursor:pointer}}#playback{{margin-bottom:1
 @media(max-width:480px){{.frames{{grid-template-columns:1fr}}.frames div+div{{max-width:190px;margin:auto}}}}
 </style>
 <header><b>Layer playback</b><output id="position" for="seek"></output></header>
-<label {"" if spots else "hidden"}>Inspect a marked example
+<div {"" if spots else "hidden"}>
+<div class="orbit"><button id="jump-risk">Next flagged layer</button>
+<label><input type="checkbox" id="auto-stop" checked>Pause preview at marked layers</label></div>
+<label>Inspect a marked example
 <select id="risk" style="max-width:100%"><option value="-1">Choose a location</option>{"".join(options)}</select>
-<small>Red marks the selected location on the current layer. Step back one layer to inspect its backing.</small></label>
+</label>
+<div id="inspect" hidden style="background:#fff1da;color:#65330b;padding:10px;border-radius:8px;margin:6px 0">
+<div id="tip" role="status"></div><div class="orbit" style="margin-top:6px"><button id="backing">Check layer below</button><small>Re-slice and verify before sending.</small></div></div>
+<small>Examples only. Pausing the preview does not pause a printer.</small></div>
 <div class="frames"><div><canvas id="iso" tabindex="0" aria-label="Build so far. Drag or use arrow keys to rotate" width="900" height="540"></canvas>Drag to rotate · Scroll to zoom</div>
-<div><canvas id="flat" width="540" height="540"></canvas>Current layer</div></div>
+<div><canvas id="flat" width="540" height="540"></canvas><span id="map-label">Current layer</span></div></div>
 <div class="orbit"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="side">Side</button><button id="home">Reset view</button>
 <label><input type="checkbox" id="supports" checked>Show supports</label></div>

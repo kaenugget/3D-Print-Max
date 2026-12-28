@@ -38,7 +38,9 @@ The send workflow binds the approved report to the exact project and exported pl
 
 ## Review the underside
 
-A straight bridge with two anchors can still leave loose strands under a drawer lip. Check the selected layer, one below and two above. The red circle marks a sampled location and the red line marks the sampled straight span. The selector shows examples, up to four per group. On large jobs where playback is unavailable use the report crops and Studio Preview.
+A straight bridge with two anchors can still leave loose strands under a drawer lip. Check the selected layer, one below and two above. Playback opens paused at the first marked example when starting from layer 1. Leave **Pause preview at marked layers** checked to stop at each marked layer until you press Play again. Select **Next flagged layer** to skip ahead. Use the location menu for other examples on the same layer. **Check layer below** keeps a dashed outline of the upcoming path so you can see what will hold it up. Return to the flagged layer to see the solid mark. Only the preview pauses.
+
+The red circle marks a sampled location and the red line marks the sampled straight span. The selector shows examples, up to four per group. On large jobs where playback is unavailable use the report crops and Studio Preview.
 
 Short anchored runs and sampled outer or overhang walls with only edge contact trigger `bridge-finish-review-required`. Edge contact means the centreline is over air while the nominal bead still overlaps backing for roughly two line widths on a segment. Short facets, unlabelled details and same-layer effects may escape this screen. The support report separates geometric backing from finish. Review every warning before sending. Never infer underside quality from a wide camera view.
 

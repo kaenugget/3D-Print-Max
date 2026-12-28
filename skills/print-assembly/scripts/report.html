@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assembly study</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:920px;font:14px/1.45 system-ui;color:#1b303c;background:#f6f6f1}
+main{padding:16px}header,nav,.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:23px;letter-spacing:-.7px;margin:4px 0 12px}small{letter-spacing:1px;font-weight:650}
+canvas{width:100%;display:block;border-radius:14px;touch-action:none;cursor:grab;background:#142733}
+nav{margin:12px 0}button{background:#dee6e6;border:0;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer;color:inherit}
+#play{background:#006e63;color:white;min-width:78px}input{width:100%;accent-color:#006e63;margin:9px 0}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
+article{padding:14px;border-radius:12px;background:white;overflow-wrap:anywhere}h2{font-size:16px;margin:0 0 8px}
+.line{padding:6px 0;border-top:1px solid #e7ebeb}p{margin:7px 0}.hold{color:#983c08}summary{cursor:pointer}
+</style><main><header><small>3D PRINT MAX / ASSEMBLY</small><small id="status"></small></header>
+<h1></h1><canvas width="1440" height="720" aria-label="Assembly diagram. Drag to rotate"></canvas>
+<nav><button id="play">▶ Play</button><button id="explode">Explode</button><button id="spin">Turntable</button><button id="reset">Reset</button><button id="save">Save film</button></nav>
+<div class="line"><strong id="stage"></strong><span>Drag to rotate</span></div>
+<input aria-label="Assembly step" type="range" min="0" step=".001" id="time">
+<section><article><h2>What you need</h2><div id="bom"></div><details><summary>Assembly order</summary><ol id="order"></ol></details></article>
+<article><h2>Before you build</h2><div id="notes"></div></article></section><p id="scope"></p>
+</main><script type="application/json" id="spec">ASSEMBLY_DATA</script><script>
+const $=id=>document.getElementById(id),r=JSON.parse($('spec').textContent),parts=r.assembly.parts,n=parts.length-1;
+document.querySelector('h1').textContent=r.assembly.title;
+$('status').textContent=r.holds.length?r.holds.length+' OPEN CHECKS':'ENVELOPE REVIEW';
+$('scope').textContent=r.scope;
+function add(id,text,cls='',tag='p'){let e=document.createElement(tag);e.className=cls;e.textContent=text;$(id).append(e)}
+r.bom.forEach(b=>add('bom',b.count+' × '+b.item+' · '+b.kind,'line'));
+parts.forEach(p=>add('order',p.name+' · '+p.offset.join(', ')+' mm → seated','','li'));
+r.holds.forEach(t=>add('notes',t,'hold'));r.notes.forEach(t=>add('notes',t));
+const cv=document.querySelector('canvas'),ctx=cv.getContext('2d'),slider=$('time');
+slider.max=n;slider.value=n;
+let yaw=2.54,pitch=.48,mode='',exploded=false,last,frame,recording;
+function draw(){
+ const t=+slider.value, faces=[], all=[];
+ const ca=Math.cos(yaw),sa=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ function project([x,y,z]){let d=y*ca-x*sa;return [x*ca+y*sa,d*sp-z*cp,-d*cp-z*sp]}
+ parts.forEach((p,i)=>{
+  const visible=exploded||i<=Math.ceil(t);
+  for(const b of p.boxes)for(const end of (exploded||t<n?[0,1]:[0])){
+   for(let j=0;j<8;j++)all.push(project(p.offset.map((o,a)=>b[a+((j>>a)&1)*3]+o*end)));
+  }
+  if(!visible)return;
+  const k=exploded?1:Math.max(0,i-t);
+  for(const b of p.boxes){
+   let points=Array.from({length:8},(_,j)=>project(p.offset.map((o,a)=>b[a+((j>>a)&1)*3]+o*k)));
+   all.push(...points);
+   for(let a=0;a<3;a++){
+    const f=1<<a,u=1<<((a+1)%3),v=1<<((a+2)%3);
+    const start=points[f][2]<points[0][2]?f:0;
+    let poly=[start,start|u,start|u|v,start|v].map(j=>points[j]);
+    // Tile long faces so small details sort close to their mounting surface.
+    const tiles=d=>Math.min(parts.length>20?2:10,Math.ceil((b[d+3]-b[d])/8));
+    const w=tiles((a+1)%3),h=tiles((a+2)%3);
+    const pt=(x,y)=>poly[0].map((q,d)=>q+(poly[1][d]-q)*x/w+(poly[3][d]-q)*y/h);
+    for(let x=0;x<w;x++)for(let y=0;y<h;y++){
+     const tile=[pt(x,y),pt(x+1,y),pt(x+1,y+1),pt(x,y+1)];
+     faces.push({poly:tile,z:pt(x+.5,y+.5)[2],color:p.color,a});
+    }
+   }
+  }
+ });
+ const bounds=[0,1].map(a=>{let q=all.map(p=>p[a]);return [Math.min(...q),Math.max(...q)]});
+ const scale=Math.min(...bounds.map(([l,h],i)=>(i?584:1200)/(h-l)));
+ ctx.fillStyle='#142733';ctx.fillRect(0,0,1440,720);
+ faces.sort((a,b)=>b.z-a.z).forEach(({poly,color,a})=>{
+  ctx.beginPath();for(const p of poly)ctx.lineTo(...bounds.map(([l,h],i)=>(i?360:720)+(p[i]-(l+h)/2)*scale));
+  ctx.closePath();const shade=[.76,.9,1.08][a];
+  ctx.strokeStyle=ctx.fillStyle='rgb('+color.slice(1).match(/../g).map(x=>Math.round(parseInt(x,16)*shade)).join(',')+')';ctx.lineWidth=1.25;ctx.stroke();ctx.fill();
+ });
+ const label=exploded?'Declared starting positions':t===n?'Assembled':(Math.ceil(t)+1)+' / '+parts.length+'   '+parts[Math.ceil(t)].name;
+ $('stage').textContent=label;ctx.fillStyle='#e6efed';ctx.font='26px system-ui';ctx.fillText(label,36,54,1300);
+}
+function stop(){cancelAnimationFrame(frame);mode='';$('play').textContent='▶ Play';if(recording?.state==='recording')recording.stop()}
+function run(which){
+ stop();mode=which;exploded=false;
+ if(which==='spin')slider.value=n;else if(+slider.value===n)slider.value=0;
+ const initial=+slider.value,angle=yaw,start=performance.now();
+ $('play').textContent='Pause';
+ function tick(now){
+  const elapsed=(now-start)/1000, travel=which==='spin'?0:(n-initial)*1.65;
+  slider.value=Math.min(n,initial+elapsed/1.65);
+  yaw=angle+Math.max(0,elapsed-travel)*Math.PI/3;draw();
+  if(elapsed>=travel+(which==='play'?0:6))stop();else frame=requestAnimationFrame(tick)
+ }frame=requestAnimationFrame(tick)
+}
+$('play').onclick=()=>mode?stop():run('play');$('spin').onclick=()=>run('spin');
+$('explode').onclick=()=>{stop();exploded=!exploded;draw()};
+$('reset').onclick=()=>{stop();yaw=2.54;pitch=.48;slider.value=n;exploded=false;draw()};
+slider.oninput=()=>{stop();exploded=false;draw()};
+cv.onpointerdown=e=>{stop();cv.setPointerCapture(e.pointerId);last=e};
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=(e.clientX-last.clientX)*.012;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-last.clientY)*.012));last=e;draw()}};
+$('save').hidden=!window.MediaRecorder||!cv.captureStream;
+$('save').onclick=()=>{
+ stop();slider.value=0;exploded=false;draw();const chunks=[],rec=new MediaRecorder(cv.captureStream(30));$('save').disabled=true;
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));a.download='assembly.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);$('save').disabled=false;rec.stream.getTracks().forEach(t=>t.stop())};
+ run('film');recording=rec;rec.start()
+};draw();
+</script></html>

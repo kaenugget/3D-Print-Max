@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Assembly"
+  short_description: "Preview assembly order and check hardware access"
+  default_prompt: "Use $print-assembly to check my parts, magnet orientation and assembly sequence."

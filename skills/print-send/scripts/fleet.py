@@ -18,7 +18,11 @@ def digest(root):
         if not (folder / "SKILL.md").is_file():
             return None
         for p in installs.files(folder):
-            if p.suffix in {".py", ".md", ".swift"} and "kits" not in p.relative_to(folder).parts:
+            if p == folder / installs.RECEIPT or "kits" in p.relative_to(folder).parts:
+                continue
+            if p.suffix in {".py", ".md", ".swift"} or (
+                name in ("print-strength", "print-assembly") and p.suffix in {".html", ".json", ".yaml"}
+            ):
                 content = p.read_bytes().replace(b"\r\n", b"\n")
                 rows[name + "/" + p.relative_to(folder).as_posix()] = hashlib.sha256(content).hexdigest()
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()

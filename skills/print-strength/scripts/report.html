@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Print Strength · Load comparison</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.45 system-ui;color:light-dark(#193334,#e0eeed);color-scheme:light dark;margin:0 auto;max-width:970px}
+main{padding:14px}h1{font-size:25px;letter-spacing:-.7px;margin:4px 0}h2{font-size:17px;margin:0}
+small,label{font-size:12px}header,nav,.key,.nums{display:flex;gap:12px;align-items:center;justify-content:space-between}
+button,select{font:inherit;border:0;border-radius:8px;padding:8px;background:#156861;color:white;cursor:pointer}
+button{min-width:95px}nav{margin:18px 0;flex-wrap:wrap}input{min-width:85px;flex:1;accent-color:#17877d}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,277px),1fr));gap:12px}
+article{border:1px solid #899e9d77;border-radius:12px;overflow:hidden;padding:12px}
+svg{display:block;background:#edf3f4;width:100%;border-radius:7px;margin:10px 0}
+.nums b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.key{font-size:12px;margin:10px 0}.bar{height:8px;flex:1;border-radius:7px;background:linear-gradient(90deg,#2266b4,#229c9a,#ecba43,#df4029)}
+p{margin:8px 0}.risk{font-size:13px;color:light-dark(#9c381e,#ffc398)}.hint{padding:10px;border-left:3px solid #259e91;background:#259e9114}#source{overflow-wrap:anywhere}
+</style>
+<main><small>3D PRINT MAX &nbsp; / &nbsp; STATIC FRAME ESTIMATE</small>
+<h1>Where does the part bend?</h1><div id="source"></div>
+<nav><button id="play">▶ Play</button><input type="range" id="step" min="0" max="100" value="100" aria-label="Load percentage"><output id="read"></output>
+<label>Motion <select id="gain"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option></select></label></nav>
+<div id="cards"></div>
+<div class="key">0 MPa <span class="bar"></span><span id="max"></span></div>
+<small>Nominal axial + bending stress · Grey shows rest shape · Squares are clamps · Ring marks the most stressed end relative to its input limit.</small>
+<p class="hint" id="tip"></p>
+<details><summary>Assumptions and physical checks</summary>
+<p>Linearly scaled static solutions, no inertia. Ratio = directional limit divided by nominal stress at full input. Even a ratio above 1 cannot establish safety. Joint concentrations, shear, actual infill, layer peeling, buckling, creep, temperature and fatigue are outside this model.</p>
+<p>Print the full flexing span with its mounts, matching layer direction, walls and material. Measure motion and force on a guarded fixture. Inspect for cracking, separation and permanent set after unloading. Check retention separately. Repeat under expected conditions before relying on the design.</p>
+<pre id="spec" style="overflow:auto"></pre></details>
+</main>
+<script type="application/json" id="data">MODEL_DATA</script>
+<script>
+const $=id=>document.getElementById(id), {input,results}=JSON.parse($('data').textContent);
+const peak=Math.max(...results.map(r=>r.peak_MPa)), unit='mm' in input.load?'mm':'N';
+$('source').textContent=input.source;
+$('spec').textContent=JSON.stringify(input,null,2);
+$('max').textContent=peak.toPrecision(3)+' MPa';
+const points=results.flatMap(r=>r.members.flatMap(m=>m.curve));
+const colors=[[34,102,180],[34,156,154],[236,186,67],[223,64,41]];
+function colour(t){
+ const i=Math.min(2,Math.floor(3*t)),a=3*t-i;
+ return 'rgb('+colors[i].map((x,j)=>Math.round(x+a*(colors[i+1][j]-x))).join(',')+')';
+}
+const fmt=x=>Number(x.toPrecision(3)).toString();
+const cards=results.map((r,i)=>{
+ const card=document.createElement('article');
+ card.innerHTML='<header><h2></h2><small></small></header><svg viewBox="0 0 360 218" role="img" aria-label="Frame stress distribution"></svg><div class="nums"></div><p class="risk"></p><small class="note"></small>';
+ $('cards').append(card);
+ card.querySelector('h2').textContent=r.name;
+ card.querySelector('small').textContent='Build '+input.cases[i].build_normal.toUpperCase();
+ const h=r.critical;
+ card.querySelector('.risk').textContent='Check node '+h.node+' · '+h.direction.replaceAll('_',' ')+' · '+fmt(h.stress_MPa)+' MPa at full input';
+ card.querySelector('.note').textContent=r.warnings.join(' ');
+ return card;
+});
+function draw(){
+ const amount=+$('step').value/100,gain=+$('gain').value;
+ $('read').textContent=fmt(amount*input.load[unit])+' '+unit+' · '+input.load.axis.toUpperCase();
+ const bounds=i=>{const values=points.flatMap(p=>[p[i],p[i]+gain*p[i+2]]);return [Math.min(...values),Math.max(...values)]};
+ const [l,r]=bounds(0),[b,t]=bounds(1),scale=Math.min(288/(r-l),154/(t-b));
+ const pos=([x,y,dx=0,dy=0],f=amount)=>[180+scale*(x+gain*f*dx-(l+r)/2),109-scale*(y+gain*f*dy-(b+t)/2)];
+ results.forEach((res,i)=>{
+  let svg='';
+  for(const m of res.members){
+   const w=Math.max(3,m.thickness*scale), a=m.curve[0],z=m.curve.at(-1);
+   svg+='<polyline points="'+pos(a,0)+' '+pos(z,0)+'" stroke="#c0ccce" stroke-width="'+w+'"/>';
+  }
+  for(const m of res.members){
+   const w=Math.max(3,m.thickness*scale);
+   m.curve.slice(1).forEach((p,j)=>{
+    const q=m.curve[j],v=(p[4]+q[4])/2*amount;
+    svg+='<polyline points="'+pos(q)+' '+pos(p)+'" stroke="'+colour(v/peak)+'" stroke-width="'+w+'" stroke-linecap="round"><title>'+fmt(v)+' MPa</title></polyline>';
+   });
+  }
+  const c=input.cases[i];
+  c.nodes.forEach((p,j)=>{
+   const k=c.members.findIndex(m=>m[0]===j||m[1]===j), end=c.members[k][0]===j?0:-1;
+   const [x,y]=pos(res.members[k].curve.at(end));
+   if(j===res.critical.node)svg+='<circle cx="'+x+'" cy="'+y+'" r="14" fill="none" stroke="#152735" stroke-width="2"/>';
+   if(input.clamped.includes(j))svg+='<rect x="'+(x-6)+'" y="'+(y-6)+'" width="12" height="12" fill="#152735"/>';
+   svg+='<text x="'+x+'" y="'+(y-18)+'" font-size="11" text-anchor="middle" fill="#152735">'+j+'</text>';
+  });
+  cards[i].querySelector('svg').innerHTML=svg;
+  cards[i].querySelector('.nums').innerHTML=[['Peak MPa',res.peak_MPa*amount],[unit==='mm'?'Force N':'Travel mm',(unit==='mm'?res.force_N:res.push_mm)*amount],['Full ratio',res.nominal_ratio]].map(([k,v])=>'<small>'+k+'<b>'+fmt(v)+'</b></small>').join('');
+ });
+}
+const best=results.reduce((a,b)=>a.nominal_ratio>b.nominal_ratio?a:b);
+$('tip').textContent=(results.length===2 ? (results[0].nominal_ratio===results[1].nominal_ratio?'Equal nominal ratios. ':best.name+' has more nominal margin. ') : '')+
+ (unit==='mm'?'Try a longer free span or a more flexible mount. Compare push force and test that the clip still holds.':'Try shortening the unsupported span or increasing section depth. Check travel and the mount.')+
+ (best.critical.direction==='across_layers'?' Compare a rotated build with the load along printed layers.':'');
+let timer;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
+$('play').onclick=()=>{if(timer)return stop();if(+$('step').value===100)$('step').value=0;
+ $('play').textContent='Ⅱ Pause';timer=setInterval(()=>{$('step').stepUp();draw();if(+$('step').value===100)stop()},40)};
+$('step').oninput=()=>{stop();draw()};$('gain').onchange=draw;draw();
+</script></html>

@@ -87,9 +87,15 @@ class FirstUse(unittest.TestCase):
                 self.cli("install", name, "--dry-run")
                 self.assertFalse(base.exists())
                 self.cli("install", name)
-                self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 8)
-                self.assertEqual(self.cli("install", name).count("unchanged"), 8)
+                self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 10)
+                self.assertEqual(self.cli("install", name).count("unchanged"), 10)
                 entry = base / "print-send/scripts/printmax.py"
+                assembly = self.root / ("assembly-" + name)
+                self.cli("assembly", "--demo", "--out", assembly, rc=2, path=entry)
+                self.assertTrue((assembly / "report.html").is_file())
+                demo = self.root / ("strength-" + name)
+                self.cli("strength", "--demo", "--out", demo, path=entry)
+                self.assertTrue((demo / "report.html").is_file())
                 self.assertEqual(self.cli("demo", "--json", path=entry), self.cli("demo", "--json"))
                 self.assertTrue(json.loads(self.cli("recipes", path=entry))["recipes"])
                 job = json.loads(self.cli("plan", "white logo on black", "--json", path=entry))
@@ -120,7 +126,7 @@ class FirstUse(unittest.TestCase):
         self.cli("install", "claude", "--update", rc=1)
         self.cli("uninstall", "claude", rc=1)
         self.assertEqual(marker.read_text(), "Private notes")
-        self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 8)
+        self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 10)
 
     def test_upgrade(self):
         pkg = self.root / "local copy"

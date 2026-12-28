@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Strength"
+  short_description: "Compare clip flex and bracket bending under load"
+  default_prompt: "Use $print-strength to investigate my broken clip and compare two designs."

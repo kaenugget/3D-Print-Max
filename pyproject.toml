@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "three-d-print-max"
 version = "0.7.0b1"
 requires-python = ">=3.11"
-description = "Local print checks and eight agent skills for FDM projects"
+description = "Local print checks and ten agent skills for FDM projects"
 license = "MIT"
 
 [project.optional-dependencies]

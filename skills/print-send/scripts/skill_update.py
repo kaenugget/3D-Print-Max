@@ -124,6 +124,8 @@ def run(a):
                 raise ValueError(f"No installer-managed skills at {path}")
             continue
         for name in installer.NAMES:
+            if name in ("print-strength", "print-assembly") and not (path / name).exists():
+                continue  # Older releases shipped eight skills.
             installer.verify(path / name)
         marker = path / "print-send/VERSION"
         current = marker.read_text(encoding="utf-8").strip() if marker.is_file() else "0.6.0-beta.1"

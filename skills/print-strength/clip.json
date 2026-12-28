@@ -1,0 +1,12 @@
+{
+  "source": "Illustrative inputs only. No measured filament data.",
+  "material": {"in_layer": [1800, 32], "across_layers": [1200, 15]},
+  "load": {"node": 3, "axis": "x", "mm": 1.2},
+  "clamped": [0, 2],
+  "cases": [
+    {"name": "Stiff rim", "build_normal": "z", "nodes": [[0,0],[20,0],[40,0],[20,16]],
+     "members": [[0,1,6,2.5],[1,2,6,2.5],[1,3,6,2]]},
+    {"name": "Flexible rim", "build_normal": "z", "nodes": [[0,0],[20,0],[40,0],[20,16]],
+     "members": [[0,1,6,1.2],[1,2,6,1.2],[1,3,6,2]]}
+  ]
+}
