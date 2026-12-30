@@ -16,6 +16,7 @@ import prepare
 import printlog
 import workbench
 import profiles
+import skill_install
 import settings
 
 SKILLS = Path(__file__).resolve().parents[2]
@@ -51,8 +52,8 @@ def doctor(a):
     uv = shutil.which("uv")
     workshop = SKILLS / "print-edit/scripts/workshop"
     skills = {
-        name: (SKILLS / ("print-" + name) / "SKILL.md").is_file()
-        for name in ("guide", "edit", "send", "watch", "model", "fit", "recover", "production")
+        name.removeprefix("print-"): (SKILLS / name / "SKILL.md").is_file()
+        for name in skill_install.NAMES
     }
     cmd = (
         [
@@ -118,7 +119,7 @@ def doctor(a):
     }
     tips = dict(
         python="Use Python 3.11 or later.",
-        skills="Install all eight sibling skill folders.",
+        skills="Install the complete skill set.",
         owner_storage="Choose a writable PRINTMAX_HOME.",
         workshop="Install uv and run printmax orient --help once online to cache dependencies.",
         library="Install the current release with its kits or run from the full ZIP.",

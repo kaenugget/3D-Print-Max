@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
 
 import skill_install as installs
 import skill_update
@@ -20,7 +19,9 @@ def digest(root):
         for p in installs.files(folder):
             if p == folder / installs.RECEIPT or "kits" in p.relative_to(folder).parts:
                 continue
-            if p.suffix in {".py", ".md", ".swift"} or (
+            if p.name == "VERSION" or p.suffix in {".py", ".md", ".swift", ".csv", ".txt"} or (
+                name == "print-guide" and p.parent == folder / "data"
+            ) or (
                 name in ("print-strength", "print-assembly") and p.suffix in {".html", ".json", ".yaml"}
             ):
                 content = p.read_bytes().replace(b"\r\n", b"\n")

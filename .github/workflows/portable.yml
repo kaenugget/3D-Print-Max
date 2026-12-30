@@ -7,6 +7,18 @@ on:
 permissions:
   contents: read
 jobs:
+  full-suite:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install uv "mcp>=1.23,<2"
+      - run: python -B -m unittest discover -s tests -v
+        env:
+          PRINTMAX_TEST_PROOFS: "1"
   offline:
     strategy:
       fail-fast: false

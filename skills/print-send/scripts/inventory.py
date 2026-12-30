@@ -1,5 +1,6 @@
 """Physical roll tracking. All writes share printlog's lock and the shop ledger."""
 
+from collections import Counter
 import json
 import re
 from pathlib import Path
@@ -55,6 +56,25 @@ def read():
     )
 
 
+def printer_key(name: str) -> str:
+    key = " ".join(name.split()).casefold()
+    if not key:
+        raise ValueError("Printer name cannot be blank")
+    return key
+
+
+def resolve_printer(db, history, name: str) -> str:
+    """Keep the unique stored spelling, never merge conflicting device records."""
+    key = printer_key(name)
+    labels = set(db.get("printers", {})) | set(db.get("slots", {}))
+    labels.update(job["printer"] for job in history)
+    matches = [label for label in labels if printer_key(label) == key]
+    if len(matches) > 1:
+        raise ValueError("Ambiguous printer names. Check registered printers, roll slots and job history "
+                         "and resolve duplicate labels before proceeding.")
+    return matches[0] if matches else " ".join(name.split())
+
+
 def busy(history):
     return {
         row["roll"]
@@ -65,6 +85,7 @@ def busy(history):
 
 
 def plan(db, printer, nozzle, routes, gui, flow, history):
+    printer = resolve_printer(db, history, printer)
     slots = db.get("slots", {}).get(printer)
     if slots is None:
         return dict(tracked=False, rolls=[], holds=[])
@@ -85,6 +106,8 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
             first = next(iter(routes))
         else:
             holds.append("Unknown starting tool")
+    allocated = busy(history)
+    routed = {slots.get(r['slot'].upper()) for r in routes.values()}
     for t, route in routes.items():
         slot = route["slot"].upper()
         key = slots.get(slot)
@@ -93,7 +116,7 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
             continue
         s = db["spools"][key]
         grams = weights[int(t)]
-        if key in busy(history) or any(row["roll"] == key for row in rows):
+        if key in allocated or any(row["roll"] == key for row in rows):
             holds.append(f"{key} already allocated")
         if s.get("confidence") == "uncertain":
             holds.append(f"Weigh {key} after interrupted or untracked use")
@@ -127,8 +150,8 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
             k
             for k, b in db["spools"].items()
             if k != key
-            and k not in {slots.get(r["slot"].upper()) for r in routes.values()}
-            and k not in busy(history)
+            and k not in routed
+            and k not in allocated
             and b.get("confidence") != "uncertain"
             and b["material"].casefold() == s["material"].casefold()
             and profiles.colour(b["colour"]) == profiles.colour(s["colour"])
@@ -283,11 +306,12 @@ def run(a, history):
     if a.action == "usage":
         return usage(db, a.month)
     if a.action == "status":
+        totals = Counter()
+        for event in db["jobs"].values():
+            totals.update(event["used"])
         for name, roll in db["spools"].items():
             roll.setdefault("confidence", "declared")
-            roll["logged_usage_g"] = round(
-                sum(e["used"].get(name, 0) for e in db["jobs"].values()), 6
-            )
+            roll["logged_usage_g"] = round(totals[name], 6)
         return dict(
             rolls=db["spools"],
             slots=db.get("slots", {}),
@@ -303,11 +327,10 @@ def run(a, history):
     now = printlog.now()
     if a.action == "load":
         slots = db.setdefault("slots", {})
-        dest = slots.setdefault(a.printer, {})
+        dest = slots.setdefault(resolve_printer(db, history, a.printer), {})
         if (
             dest.get(a.slot.upper()) in busy(history)
             or not a.slot.strip()
-            or not a.printer.strip()
         ):
             raise ValueError("Check printer and slot availability")
         for mapping in slots.values():

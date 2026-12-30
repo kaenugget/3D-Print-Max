@@ -39,7 +39,7 @@ With [uv](https://docs.astral.sh/uv/) installed, use the following example in a 
       "command": "uvx",
       "args": [
         "--with", "mcp>=1.23,<2",
-        "--from", "https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/three_d_print_max-0.7.0b1-py3-none-any.whl",
+        "--from", "https://github.com/kaenugget/3D-Print-Max/releases/download/v0.8.0-beta.1/three_d_print_max-0.8.0b1-py3-none-any.whl",
         "printmax", "mcp"
       ]
     }

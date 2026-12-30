@@ -63,6 +63,59 @@ class Inventory(unittest.TestCase):
             )
         return j
 
+    def test_alias_cannot_evade_stock_or_active_send(self):
+        self.load(1)
+        alias = "  " + fixture.PRIVATE.upper() + "  "
+        args = self.before.copy()
+        args[args.index("--printer") + 1] = alias
+        report = self.call(*args, "--brief", rc=2)
+        self.assertLess(report["inventory"]["rolls"][0]["margin_g"], 0)
+        self.call("inventory", "weigh", "roll", "--gross", "300", "--tare", "200")
+        job = self.start()
+        self.assertIn("Existing send unresolved", self.call(*args, rc=1))
+        self.assertEqual(self.call("status", "--printer", alias)["id"], job)
+
+    def test_duplicate_printers_hold_even_exact_input(self):
+        self.load()
+        path = self.root / "shop.json"
+        db = json.loads(path.read_text())
+        db["slots"][fixture.PRIVATE.upper()] = {}
+        path.write_text(json.dumps(db))
+        original = path.read_bytes()
+        self.assertIn("Ambiguous printer", self.call(*self.before, rc=1))
+        self.assertIn("Ambiguous printer", self.call("inventory", "load", fixture.PRIVATE, "A2", "roll", rc=1))
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_slot_mapping_reuses_display_name(self):
+        self.load()
+        self.call("inventory", "load", "  My   Printer ", "A2", "roll")
+        self.call("inventory", "load", "MY\tPRINTER", "A3", "roll")
+        self.assertEqual(self.stock()["slots"]["My Printer"], {"A3": "roll"})
+
+    def test_alias_added_after_preview_blocks_reservation(self):
+        self.load()
+        job = self.call(*self.before)["job"]["id"]
+        self.call("clear", job, "clear")
+        approval = self.approval(job)
+        path = self.root / "shop.json"
+        db = json.loads(path.read_text())
+        db["slots"][fixture.PRIVATE.upper()] = {}
+        path.write_text(json.dumps(db))
+        history = self.root / "jobs.json"
+        before = history.read_bytes()
+        error = self.call("reserve", job, "--approval", approval, "--gui", self.gui,
+                          "--leveling", "on", "--flow-cal", "auto", "--bed-temp", "60",
+                          "--idle", "--go", rc=1)
+        self.assertIn("Ambiguous printer", error)
+        self.assertEqual(history.read_bytes(), before)
+
+    def test_registered_printer_alias(self):
+        options = ["--model", "A1", "--bed", "256", "256", "256", "--nozzle", ".4",
+                   "--interval", "100", "--since", "5"]
+        self.call("shop", "printer", "My Printer", *options)
+        self.assertIn("already registered", self.call("shop", "printer", "my   PRINTER", *options, rc=1))
+        self.call("shop", "service", " MY printer ", "--note", "checked")
+
     def test_short_and_stale(self):
         self.load(23)
         r = self.call(*self.before, "--brief", rc=2)

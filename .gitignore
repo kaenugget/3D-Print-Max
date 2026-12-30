@@ -38,3 +38,9 @@ examples/agent-check/*
 owner.json
 !examples/agent-check/proof-demo.py
 !examples/agent-check/proof.png
+
+# Local owner state and approval evidence
+.3d-print-max/
+shop.json
+approvals/
+design-requirements.json

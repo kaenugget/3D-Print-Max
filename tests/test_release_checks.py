@@ -39,6 +39,7 @@ class Offline(Fixture):
         result = self.cli("doctor", "--require", "slicing", rc=2)
         self.assertIn("slicing", result["holds"])
         self.assertTrue(all(result["skills"].values()))
+        self.assertTrue({"inventory", "strength", "assembly"} <= result["skills"].keys())
 
     def test_material_and_stock(self):
         self.cli(

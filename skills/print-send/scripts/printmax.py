@@ -311,6 +311,11 @@ def update(a, report=None):
         history = jobs()
         if a.cmd in ("review", "learn"):
             return lessons.run(a, history)
+        if report is not None or a.cmd == "status":
+            resolved = inventory.resolve_printer(inventory.read(), history, a.printer)
+            if report is not None and resolved != a.printer:
+                raise ValueError("Printer records changed during preflight. Repeat preflight.")
+            a.printer = resolved
         if a.cmd == "status":
             current = next((j for j in reversed(history) if j["printer"] == a.printer), None)
             if not current:
@@ -342,7 +347,7 @@ def update(a, report=None):
                  report["routes"], report["artwork"], report["self_review"]]
             )
             job = next((j for j in reversed(history) if j["printer"] == a.printer), None)
-            if job and job["state"] in ("reserved", "active"):
+            if any(j["printer"] == a.printer and j["state"] in ("reserved", "active") for j in history):
                 raise ValueError("Existing send unresolved. Verify Device and finish that job first.")
             if job and job["key"] == key and job["state"] in ("ready", "hold"):
                 history.remove(job)
@@ -379,6 +384,11 @@ def update(a, report=None):
             report["learning"] = lessons.recall(job, history)
         else:
             job = next((j for j in reversed(history) if j["id"] == a.id), None)
+            if job and a.cmd in ("preview", "reserve", "clear"):
+                inventory.resolve_printer(inventory.read(), history, job["printer"])
+                if any(j["printer"] == job["printer"] and j["state"] in ("reserved", "active")
+                       and j is not job for j in history):
+                    raise ValueError("Existing send unresolved. Verify Device and finish that job first.")
             if not job or any(j["printer"] == job["printer"] for j in history[history.index(job) + 1 :]):
                 raise ValueError("Unknown or superseded job")
             history.remove(job)
@@ -789,6 +799,7 @@ def main():
     elif a.cmd == "trial":
         result = trials.run(a)
     elif a.cmd == "presets":
+        a.printer = inventory.resolve_printer(inventory.read(), jobs(), a.printer)
         result = hardware.catalog_for(machine(a)).choose(a.printer, machine(a), a.material, a.colour, a.slot, a.confirm, setup=a.setup)
         ok = bool(result["selected"])
     elif a.cmd == "audit":
@@ -803,6 +814,7 @@ def main():
             and not set(result["unassessed"]) - {"overrides"}
         )
     elif a.cmd == "preflight":
+        a.printer = inventory.resolve_printer(inventory.read(), jobs(), a.printer)
         result = preflight(a, profiles.Catalog())
         result["job"] = update(a, result)
         result["support_checks"] = support_review.compact(result["support_checks"])

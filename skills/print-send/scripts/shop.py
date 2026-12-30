@@ -190,7 +190,12 @@ def run(a):
                 raise ValueError("Check active or uncertain rolls before quoting")
             return quote(a, db)
         key = a.id
-        if not re.fullmatch(r"[\w.-]{1,100}", key):
+        if a.action in ("printer", "service"):
+            key = inventory.resolve_printer(db, history, key)
+            pattern = r"[\w. -]{1,100}"
+        else:
+            pattern = r"[\w.-]{1,100}"
+        if not re.fullmatch(pattern, key):
             raise ValueError("Use a short unique ID")
         event = dict(action=a.action, id=key, at=datetime.now(timezone.utc).isoformat())
         if a.action == "spool":
@@ -234,6 +239,7 @@ def run(a):
                 if used[k] > spools[k]["remaining_g"]:
                     raise ValueError("Usage exceeds inventory. Reconcile net weight.")
                 spools[k]["remaining_g"] = round(spools[k]["remaining_g"] - used[k], 6)
+            a.printer = inventory.resolve_printer(db, history, a.printer)
             printers[a.printer]["since"] += checked(a.hours)
             event.update(used=used, hours=a.hours, printer=a.printer, result=a.result)
             db["jobs"][key] = event

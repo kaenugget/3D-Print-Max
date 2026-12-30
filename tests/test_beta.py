@@ -56,6 +56,16 @@ class FirstUse(unittest.TestCase):
         self.cli("fleet", rc=2)
         self.cli("sync", "--expect", first["running"], rc=1)
 
+    def test_fleet_detects_guide_data_drift(self):
+        self.cli("install", "claude")
+        for name in ("materials.csv", "setting-keys.txt", "community.json"):
+            path = self.root / ".claude/skills/print-guide/data" / name
+            original = path.read_bytes()
+            path.write_bytes(b"")
+            self.cli("fleet", rc=2)
+            path.write_bytes(original)
+        self.cli("fleet")
+
     def test_demo(self):
         report = json.loads(self.cli("demo", "--json"))
         self.assertEqual([p["status"] for p in report["before"]], ["match", "thin", "mismatch"])

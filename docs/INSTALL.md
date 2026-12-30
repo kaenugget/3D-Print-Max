@@ -21,7 +21,7 @@ python3 printmax install auto --dry-run
 
 Use `python3 printmax install auto` to accept the detected list, or `python3 printmax install codex claude` to choose. If nothing is detected, choose explicitly. No client settings or shell startup files change.
 
-The current source includes eleven skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.7.0-beta.1) contains the original 21 kits. Start a fresh assistant session after installation.
+The current source includes eleven skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.1) includes the same eleven skills and 39 kits. Start a fresh assistant session after installation.
 
 | Client | Command | Discovery location |
 | --- | --- | --- |
@@ -42,10 +42,10 @@ Some assistants also discover `~/.agents/skills`. Check the skill picker before 
 With uv installed, run this from any directory. Substitute one or more clients from the table or use `auto --dry-run`.
 
 ```sh
-uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.7.0-beta.1/three_d_print_max-0.7.0b1-py3-none-any.whl printmax install codex
+uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.8.0-beta.1/three_d_print_max-0.8.0b1-py3-none-any.whl printmax install codex
 ```
 
-This command installs the pinned beta with 21 kits. Use the source ZIP above for all 39 and the new kit suggestions. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
+This command installs the pinned beta with all 39 kits. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.
 
 ### Ask for a first check
 
@@ -55,7 +55,9 @@ If the assistant needs a path, the installer prints the location of `printmax.py
 
 ## Update your copies
 
-Use the 0.7 CLI or newer. For a 0.6 installation, unzip the new release first and run these commands from that folder. The first command only checks. The second updates all managed copies, including the CLI inside each skill set, the guide and printable kits.
+Upgrading from 0.6 or 0.7? Download the new source ZIP and run `python3 printmax install codex --update` from the extracted folder for each client you use. The old installer only knows the earlier skill list. Run `python3 printmax fleet` to check every installed copy, including the guide’s material tables.
+
+For subsequent releases use the 0.8 CLI or newer. The first command only checks. The second updates all managed copies, including the CLI inside each skill set, the guide and printable kits.
 
 ```sh
 python3 printmax update --check
