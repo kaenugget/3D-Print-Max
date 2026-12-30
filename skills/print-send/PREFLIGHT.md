@@ -181,3 +181,9 @@ For a two-faced vase avoid placing the join through either face. Try painting th
 Add `--feature finish` and repeat `--show-face` for each visible side on preflight. Preserve other review arguments. Use the returned key with `--review-key KEY --geometry "..." --function "..." --surface-review "..."` only after inspecting the exact paths. State where seams actually land, speed changes near openings, mitigating edits and remaining risk. If a seam crosses a decorative face, propose a corrected copy or obtain explicit owner acceptance of the tradeoff. Missing wall evidence stays on hold. Never treat a bridge review as cosmetic approval.
 
 After cooling, use `printmax review JOB_ID --check finish=pass --note "…"` only for an owner-confirmed pass. Record fail or unknown otherwise. Use a stable case and a specific setup including filament lot and orientation. Matching recorded settings are advice. Reinspect every slice.
+
+### Compare two Studio reviews
+
+Preview both slices with the same printer, nozzle, plate number, case, job name, named quantities and filament routes. The most recent matching review supplies the baseline. The receipt records its G-code hash, selected process settings that differ and whole-plate time and mass deltas when available. Identical G-code or missing comparison evidence gives no highlights. Check that revisions represent the same design and layout before attributing a difference to one setting. Object overrides can change the actual paths.
+
+Use repeatable options such as `--decision "support_top_z_distance=Test easier removal under the lip" --trial support --trial brim`. Use `--trial texture` to offer a separate fuzzy skin test. Trials provide advice only. Open the plate controls for playback and Details for reserve, finish evidence and settings.

@@ -429,6 +429,8 @@ class Inventory(unittest.TestCase):
         self.call("inventory", "weigh", "roll", "--gross", "199", rc=1)
         self.call("inventory", "weigh", "roll", "--gross", "289")
         self.assertEqual(self.stock()["rolls"]["roll"]["remaining_g"], 89)
+        row = self.call(*self.before)["inventory"]["rolls"][0]
+        self.assertRegex(row["last_weighed"], r"^\d{4}-\d{2}-\d{2} ")
 
     def test_learning(self):
         self.load()

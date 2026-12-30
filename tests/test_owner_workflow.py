@@ -165,6 +165,81 @@ class ReviewFlow(unittest.TestCase):
         visual.write_text("altered")
         self.reserve(k, fresh["approval"], rc=1)
 
+    def test_changed_settings_and_optional_trials(self):
+        for height in ("0.2", "0.16"):
+            for path in (self.cli, self.gui):
+                path.write_text(base.plate().replace("; layer_height = 0.2",
+                    f"; layer_height = {height}\n; fuzzy_skin = none"))
+            key = self.call(*self.before)["job"]["id"]
+            self.call("clear", key, "clear")
+            result = self.show(key, "Piece=1", "--decision", "layer_height=Finer <detail>",
+                               "--trial", "support", "--trial", "texture", "--trial", "brim")
+            summary = result["summary"]
+            html = Path(result["visual"]).read_text()
+            self.assertEqual(len(summary["trials"]), 3)
+            self.assertIn("Optional trials · not applied", html)
+            self.assertIn("external fuzzy skin preset", html)
+            if height == "0.2":
+                self.assertFalse(summary["comparison"])
+                self.assertNotIn("Changed for this print", html)
+            else:
+                self.assertIn("Changed for this print", html)
+                self.assertIn("0.2 → 0.16", html)
+                self.assertIn("Finer &lt;detail&gt;", html)
+                self.assertNotIn("Finer <detail>", html)
+                self.assertFalse(self.show(key, "Other=1")["summary"]["comparison"])
+
+    def test_no_texture_on_joint_and_no_unrelated_changes(self):
+        import preview_notes
+        job = dict(printer="A", nozzle=.4, plate=1, case="a", name="a",
+                   items={"a": 1}, routes={"0": "A1"}, sha="new",
+                   requirements={"in_place": True}, metrics={"gui": {}},
+                   brief={"settings": {"fuzzy_skin": ["none"], "brim_width": ["5"]}})
+        self.assertIn("joint smooth", preview_notes.trials(job, ["texture"])[0])
+        old = dict(job, sha="old", brief={"settings": {"brim_width": ["2"]}})
+        for mismatch in (dict(sha="new"), dict(printer="B"), dict(plate=2), dict(nozzle=.6)):
+            self.assertFalse(preview_notes.comparison(job, [old | mismatch], []))
+
+    def test_three_highlights_with_remaining_changes_in_details(self):
+        import print_card
+        import preview_notes
+        key = self.call(*self.before)["job"]["id"]
+        self.call("clear", key, "clear")
+        card = self.show(key)["summary"]
+        settings = dict(brim_type=["outer_only"], brim_width=["5"], wall_loops=["4"],
+                        enable_support=["1"], support_top_z_distance=["0.24"])
+        current = dict(card, name="Pair", nozzle=.4, case="pair", sha="new",
+                       brief={"settings": settings}, metrics={"gui": {"seconds": 660, "grams": 12}})
+        old = dict(current, sha="old", brief={"settings": dict(brim_type=["no_brim"],
+                   brim_width=["2"], wall_loops=["2"], enable_support=["0"],
+                   support_top_z_distance=["0.2"])}, metrics={"gui": {"seconds": 600, "grams": 10}})
+        card["comparison"] = preview_notes.comparison(current, [old], [])
+        html = print_card.render(card, None, [])
+        self.assertEqual(html.split("<section>")[1].split("</section>")[0].count("<li>"), 3)
+        self.assertIn("+2 more in Details", html)
+        self.assertIn("+1.0 min · +2.00 g", html)
+        self.assertIn("Inspect the outer brim paths", preview_notes.trials(current, [])[0])
+
+    def test_compact_stock_and_seam_review(self):
+        import print_card
+        key = self.call(*self.before)["job"]["id"]
+        self.call("clear", key, "clear")
+        card = self.show(key)["summary"]
+        html = print_card.render(card, None, [])
+        self.assertIn("Stock untracked", html)
+        self.assertIn("Visible faces and scarf paths not assessed", html)
+        card["inventory"] = dict(tracked=True, rolls=[dict(slot="A2", roll="PLA", after_g=42,
+            remaining_g=50, confidence="estimated", slice_g=6, extra_g=2, margin_g=22, reserve_g=20)])
+        card["cosmetic"] = dict(risks=["Check <front>"], path_errors=["Incomplete paths"],
+                                scarf="External requested", advice=["Inspect in Studio"])
+        html = print_card.render(card, None, [])
+        self.assertIn("A2 ≈ 42 g left", html)
+        self.assertIn("Check &lt;front&gt;", html)
+        self.assertIn("Incomplete paths", html)
+        self.assertLess(html.index("Incomplete paths"), html.index("<details>"))
+        self.assertLess(html.index("Filament and reserve"), html.index("6 g slice + 2 g extra"))
+        self.assertLess(html.index("Surface finish and seams"), html.index("External requested"))
+
     def test_card_is_local_bound_and_explained(self):
         for path in (self.cli, self.gui):
             path.write_text(base.plate().replace("M83", "M140 S60\nM83"))

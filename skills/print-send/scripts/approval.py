@@ -15,6 +15,7 @@ from approval_view import Record, problems_for, render
 from stock_inputs import Ledger
 from stock_plan import HistoryJob
 import criteria
+import preview_notes
 import print_card
 import plate_image
 import printlog
@@ -52,6 +53,8 @@ def configure(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> Non
         metavar="SETTING=WHY",
         help="Reason for a chosen setting. Values come from this slice.",
     )
+    p.add_argument("--trial", action="append", default=[], choices=("support", "brim", "texture"),
+                   help="Show optional trials without applying them. Repeat for multiple goals.")
     p.add_argument("--warning", action="append", default=[], help="Unresolved live warning or check. Repeat for each. Blocks approval.")
     p.add_argument("--warnings-resolved", help="Record fresh evidence resolving previous live warnings. Repeat --warning for anything still open.")
     p.add_argument("--price-kg", type=float, help="Blended filament price per kg")
@@ -72,6 +75,7 @@ def brief(report: Record) -> Record:
     gui = report["gui"]
     return {
         "settings": gui["settings"],
+        "support_layers": len(gui.get("support_layers", [])),
         "in_place": report.get("in_place"),
         "targets": gui["targets"],
         "bed_targets": gui["bed_targets"],
@@ -262,6 +266,8 @@ def create(a: argparse.Namespace, job: Record, history: list[HistoryJob], checks
             for m in job["mappings"]
         ],
         "decisions": decisions,
+        "comparison": preview_notes.comparison(job, history, decisions),
+        "trials": preview_notes.trials(job, a.trial),
         "evidence": info,
         "projection": image.evidence(),
         "embedded_model_preview": model is not None,
@@ -336,7 +342,7 @@ def create(a: argparse.Namespace, job: Record, history: list[HistoryJob], checks
                     "monitoring",
                     "pause_layers",
                     "routes",
-                    "decisions",
+                    "decisions", "comparison", "trials",
                     "stage",
                     "warnings", "warning_help",
                     "holds",

@@ -18,6 +18,7 @@ class RollEstimate(TypedDict):
     reserve_g: float
     after_g: float
     margin_g: float
+    last_weighed: NotRequired[str | None]
     confidence: str
     samples: int
     context: list[str]
@@ -115,6 +116,9 @@ def plan(db: Ledger, printer: str, nozzle: float, routes: Mapping[str, Mapping[s
         return dict(tracked=False, rolls=[], holds=[])
     holds: list[str] = []
     rows: list[RollEstimate] = []
+    weighed = {event["id"]: event["at"] for event in db.get("events", [])
+               if event.get("action") == "weigh" and isinstance(event.get("id"), str)
+               and isinstance(event.get("at"), str)}
     weights = gui.get("filament_grams") or []
     if not valid_weights(weights, set(routes)):
         return dict(
@@ -159,6 +163,7 @@ def plan(db: Ledger, printer: str, nozzle: float, routes: Mapping[str, Mapping[s
                 slot=slot,
                 tool=t,
                 remaining_g=s["remaining_g"],
+                last_weighed=str(weighed[key]) if key in weighed else None,
                 slice_g=grams,
                 extra_g=extra,
                 reserve_g=s["reserve_g"],

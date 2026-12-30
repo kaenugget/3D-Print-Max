@@ -28,10 +28,9 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
     grams = f"{studio['grams']} g" if studio["grams"] is not None else "Unknown"
     cost = card["material_cost"]
     metrics = fact("Print time", time) + fact("Filament", grams)
+    metrics += fact("Printer", card["printer"])
     if cost:
-        metrics += fact("Material", f"{cost['currency']} {cost['amount']:.2f}")
-    elif studio.get("layers"):
-        metrics += fact("Layers", studio["layers"])
+        metrics += fact("Cost", f"{cost['currency']} {cost['amount']:.2f}")
     brim = setting("brim_type")
     facts = "".join(
         [
@@ -46,6 +45,8 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
                 "Supports",
                 {"0": "Off", "1": "On"}.get(setting("enable_support"), "Unknown"),
             ),
+            fact("Support top gap (mm)", setting("support_top_z_distance")),
+            fact("Brim gap (mm)", setting("brim_object_gap")),
             fact("Brim", "Off" if brim == "no_brim" else brim.replace("_", " ")),
         ]
     )
@@ -81,6 +82,31 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
         f"{esc(' / '.join(map(str, d['value'])))} — {esc(d['reason'])}</li>"
         for d in card["decisions"]
     )
+    comparison = card.get("comparison") or {}
+    rows = comparison.get("changes", [])
+    def change(row):
+        def value(values):
+            raw = " / ".join(map(str, values))
+            if row["setting"] == "enable_support":
+                raw = {"1": "On", "0": "Off"}.get(raw, raw)
+            return esc(raw.replace("_", " "))
+        why = " — " + esc(row["reason"]) if row.get("reason") else ""
+        return f'<li><b>{esc(row["label"])}</b> {value(row["before"])} → {value(row["after"])}{why}</li>'
+    highlights = ""
+    if rows:
+        delta = comparison["estimate_delta"]
+        costs = []
+        if "seconds" in delta:
+            costs.append(f'{delta["seconds"]/60:+.1f} min')
+        if "grams" in delta:
+            costs.append(f'{delta["grams"]:+.2f} g')
+        caption = "Compared with previous Studio slice" + "".join(" · " + c for c in costs)
+        highlights = ('<section><b>Changed for this print</b><ul>' + "".join(map(change, rows[:3]))
+                      + '</ul><small>' + caption + ' · Settings only. Physical result untested.</small></section>')
+        if len(rows) > 3:
+            highlights += f'<small>+{len(rows)-3} more in Details</small>'
+    extra = "".join(map(change, rows[3:]))
+    tips = "".join(f"<li>{esc(t)}</li>" for t in card.get("trials", []))
     held = bool(reasons)
     state = "On hold" if held else "Awaiting approval"
     points = "".join(f"<li>{esc(reason)}</li>" for reason in reasons)
@@ -115,13 +141,13 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
             panels += f'<small>Layer {detail["number"]} unavailable</small>'
         figure = (f'{toggle}<div class="views">{panels}</div>'
                   '<small>Centre lines only · Purge and tower excluded</small>')
+    fixed = ""
     policy = ""
     if playback and len(playback[0]) > 1:
         digest = base64.b64encode(hashlib.sha256(_PLAYER.encode()).digest()).decode()
         policy = f"; script-src 'sha256-{digest}'"
-        figure = (player(playback, card["layer_view"]["number"], card.get("support_checks"))
-                  + '<details><summary>Studio model and fixed views</summary>'
-                  + figure + '</details>')
+        fixed = figure
+        figure = player(playback, card["layer_view"]["number"], card.get("support_checks"))
     elif png:
         figure += "<small>Playback unavailable for this slice.</small>"
     checks = card.get("support_checks") or []
@@ -129,7 +155,36 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
         review = card["self_review"].get("bridge_review")
         figure += "<aside><b>Underside finish</b> " + esc(review or "Inspect bridge sag and marginal wall contact before sending.") + "</aside>"
     options = card["options"]
-    device = f"{card['printer']} · {setting('printer_settings_id')}"
+    device = setting("printer_settings_id")
+    cosmetic = card.get("cosmetic") or {}
+    risks = list(cosmetic.get("risks", [])) + list(cosmetic.get("path_errors", []))
+    scarf = setting("seam_slope_type")
+    if "external" in (settings.get("seam_slope_type") or []) and not cosmetic:
+        risks.append("External scarf requested. Check the seam paths in Studio before printing.")
+    finish = (fact("Seam position", setting("seam_position")) +
+              fact("Process scarf setting", scarf) +
+              fact("Filament scarf setting", setting("filament_scarf_seam_type")) +
+              fact("Outer wall speed (mm/s)", setting("outer_wall_speed")) +
+              fact("Fuzzy skin", setting("fuzzy_skin")))
+    evidence = cosmetic.get("scarf") or "Visible faces and scarf paths not assessed."
+    advice = "".join(f"<li>{esc(line)}</li>" for line in cosmetic.get("advice", []))
+    inventory_report = card.get("inventory", {})
+    balances = inventory_report.get("rolls", [])
+    stock = ""
+    if balances:
+        stock = " · ".join(
+            f"{row['remaining_g']:g} g now → {row['slot']} ≈ {row['after_g']:g} g left"
+            + (" (weighed " + row["last_weighed"][:10] + ")" if row.get("last_weighed") else "")
+            for row in balances
+        )
+    if not inventory_report.get("tracked"):
+        stock = "Stock untracked · Check roll weight and allow extra for startup"
+    elif not balances or inventory_report.get("holds"):
+        stock = "Check roll availability before printing"
+    route_summary = " · ".join(f"{r['slot']} {r['colour']} {r['material']}" for r in card["routes"].values())
+    warnings = alert_help.section(card.get("warning_help", []))
+    risk_list = "".join(f"<li>{esc(r)}</li>" for r in risks)
+    count = sum(card["items"].values())
     footer = (
         (
             f"Levelling {options['leveling']} · Flow calibration {options['flow_cal']} · "
@@ -138,10 +193,13 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
         if not example
         else "From the supplied summary · Actual plate image and live printer state unavailable"
     )
-    if not example:
-        footer += " · Still to verify: " + ", ".join(
-            card["unverified"] + ["physical spools", "printer status"]
-        )
+    pending = [item for item in card.get("unverified", []) if item != "material cost"]
+    if held and not example:
+        pending.append("spools and printer status before sending")
+    if card.get("pause_layers"):
+        pending.append("Planned pauses at layers " + ", ".join(map(str, card["pause_layers"])))
+    if pending:
+        points += "<li>Verify " + esc(" · ".join(dict.fromkeys(pending))) + "</li>"
     import inventory
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'{policy}">
@@ -164,16 +222,36 @@ i{{width:16px;height:16px;border:1px solid #9cb1b2;border-radius:50%}}.spool{{ga
 aside{{padding:12px 16px;background:#fff4df;color:#673610;border-radius:10px;margin:14px 0 10px}}
 .pending strong,.pending aside{{background:#e6f2f5;color:#1d5262}}li+li{{margin-top:5px}}
 @media(max-width:480px){{figure{{width:100%;max-width:320px;margin:auto}}article{{padding:12px}}}}
+details{{border-top:1px solid #dce6e5;padding:10px 0}}summary{{cursor:pointer;font-weight:600}}
+summary::marker{{color:#147970}}details[open]>summary{{margin-bottom:9px}}
+header small{{font-size:11px}}h1{{margin:10px 0 4px}}.metrics{{margin:12px 0 8px}}
+.stock{{font-size:13px;color:#415c5b}}.stock.caution{{color:#88440c;font-weight:600}}
+section{{border-left:3px solid #138477;padding:4px 12px;margin:14px 0}}
+aside summary{{font-size:13px}}aside details{{border:0;padding:6px 0 0}}
+aside h2{{display:none}}.pending aside.risk{{background:#fff4df;color:#673610}}
+#playback{{margin-top:14px}}footer{{border-top:1px solid #dce6e5;padding:14px 0}}.orbit button,.controls button{{min-height:34px}}
+@media(max-width:480px){{.metrics b{{font-size:17px}}h1{{font-size:22px}}.metrics div{{min-width:74px}}}}
 </style><article class="{"held" if held else "pending"}">
-<header><small>3D PRINT MAX · {"EXAMPLE" if example else "STUDIO ESTIMATE"}</small><strong>{state}</strong></header>
-<h1>{esc(items)}</h1>{esc(device)} · {esc(setting("curr_bed_type"))}
+<header><small>3D PRINT MAX · {"EXAMPLE" if example else "PLATE " + esc(card["plate"])}</small><strong>{state}</strong></header>
+<h1>{esc(card.get("job") or items)}</h1>
+<aside><b>{"Resolve before printing" if held else "Before sending"}</b><ul>{points}</ul>
+{"<details><summary>How to resolve these alerts</summary>" + warnings + "</details>" if warnings else ""}</aside>
+<span>{esc(route_summary)} · {esc(setting("curr_bed_type"))}{" · " + esc(options["bed_temp"]) + " °C" if not example else ""}</span>
 <div class="metrics">{metrics}</div>
-{inventory.card_html(card)}
-{stability}<section>{figure}<div>{"".join(routes)}<div class="grid">{facts}</div>
-{"<b>Why these settings</b><ul>" + changes + "</ul>" if changes else ""}</div></section>
-<aside><b>{"Resolve before printing" if held else "Before sending"}</b><ul>{points}</ul></aside>
-{alert_help.section(card.get("warning_help", []))}
-<footer>{esc(footer)}. No print is sent from this card.</footer></article></html>"""
+<div class="stock{"" if balances and not inventory_report.get("holds") else " caution"}">{esc(stock)}</div>
+{stability}
+{"<aside class='risk'><b>Check the finish</b><ul>" + risk_list + "</ul></aside>" if risk_list else ""}
+{highlights}
+{"<details><summary>Optional trials · not applied</summary><ul>" + tips + "</ul><small>Test on a copy, re-slice and review before sending.</small></details>" if tips else ""}
+{figure}
+<details><summary>Details · {count} {"part" if count == 1 else "parts"} · settings and checks</summary>
+{"<details><summary>Studio model and fixed views</summary>" + fixed + "</details>" if fixed else ""}
+<details><summary>Plate contents · {count} {"part" if count == 1 else "parts"}</summary>{esc(items)}</details>
+<details><summary>Filament and reserve</summary>{"".join(routes)}{inventory.card_html(card)}</details>
+<details><summary>Surface finish and seams</summary><div class="grid">{finish}</div>{esc(evidence)}<ul>{advice}</ul></details>
+<details><summary>Print settings and decisions</summary>{esc(device)} · {esc(studio.get("layers", "Unknown"))} layers
+<div class="grid">{facts}</div>{"<b>Other changes</b><ul>" + extra + "</ul>" if extra else ""}{"<b>Why these settings</b><ul>" + changes + "</ul>" if changes else ""}</details>
+</details><footer>{esc(footer)}. No print is sent from this card.</footer></article></html>"""
 
 
 _PLAYER = """
@@ -293,6 +371,8 @@ _PLAYER = """
   }
   function magnify(factor){zoom=Math.max(.5,Math.min(4,zoom*factor));refresh();}
   let drag=null;
+  canvas.onclick=()=>{find('controls').open=true;};
+  find('controls').ontoggle=()=>{if(!find('controls').open) stop();};
   canvas.onpointerdown=e=>{
     if(!e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];
@@ -324,6 +404,8 @@ _PLAYER = """
     const below=spot && n===spot.layer-1;
     find('inspect').hidden=!spot;
     if(spot){
+      find('controls').open=true;
+      find('layer-detail').open=true;
       find('tip').textContent=(spot.span_mm ? spot.span_mm+' mm · ' : '')+spot.advice;
       find('backing').disabled=spot.layer<=1;
       find('backing').textContent=below?'Return to flagged layer':'Check layer below';
@@ -410,16 +492,16 @@ def player(playback, selected, checks=None):
     encoded = base64.b64encode(paths).decode("ascii")
     return f"""<div hidden id="playback" data-spots="{markers}" data-layers='{json.dumps(starts, allow_nan=False)}' data-moves="{encoded}">
 <style>
-details{{margin-bottom:14px}}summary{{cursor:pointer}}#playback{{margin-bottom:14px}}
+#playback{{margin-bottom:14px}}
 #risk{{display:block;width:100%;margin:5px 0;padding:8px;color:#183a3a;background:#fff;border:1px solid #afc6c6;border-radius:6px;font:inherit}}
 #playback canvas{{width:100%;display:block;background:#edf3f4;border-radius:10px;margin:6px 0}}
-.frames{{display:grid;grid-template-columns:5fr 3fr;gap:10px;margin:8px 0}}
+.frames{{margin:8px 0}}#flat{{max-width:400px;margin:auto!important}}
 .controls{{display:flex;align-items:center;gap:8px;margin:8px 0}}
 .controls button,.controls select{{font:inherit;border:0;border-radius:8px;padding:9px;background:#e2edef;color:#183a3a}}
 .controls button{{background:#10665f;color:white;min-width:90px;cursor:pointer}}
 #iso{{touch-action:none;cursor:grab}}#iso:active{{cursor:grabbing}}.orbit{{display:flex;align-items:center;gap:6px;flex-wrap:wrap}}.orbit button{{border:1px solid #afc6c6;background:#f1f7f7;border-radius:6px;padding:6px 10px;color:#183a3a;cursor:pointer}}#supports{{accent-color:#c45008}}
 #seek{{min-width:0;flex:1;accent-color:#117267;cursor:pointer}}
-@media(max-width:480px){{.frames{{grid-template-columns:1fr}}.frames div+div{{max-width:190px;margin:auto}}}}
+
 </style>
 <header><b>Layer playback</b><output id="position" for="seek"></output></header>
 <div {"" if spots else "hidden"}>
@@ -431,13 +513,16 @@ details{{margin-bottom:14px}}summary{{cursor:pointer}}#playback{{margin-bottom:1
 <div id="inspect" hidden style="background:#fff1da;color:#65330b;padding:10px;border-radius:8px;margin:6px 0">
 <div id="tip" role="status"></div><div class="orbit" style="margin-top:6px"><button id="backing">Check layer below</button><small>Re-slice and verify before sending.</small></div></div>
 <small>Examples only. Pausing the preview does not pause a printer.</small></div>
-<div class="frames"><div><canvas id="iso" tabindex="0" aria-label="Build so far. Drag or use arrow keys to rotate" width="900" height="540"></canvas>Drag to rotate · Scroll to zoom</div>
-<div><canvas id="flat" width="540" height="540"></canvas><span id="map-label">Current layer</span></div></div>
+<div class="frames"><div><canvas id="iso" tabindex="0" aria-label="Build so far. Drag or use arrow keys to rotate" width="900" height="540"></canvas>Tap for layers · Drag to rotate · Scroll to zoom</div>
+</div>
+<details id="controls" {"open" if spots else ""}><summary>Play layers and inspect supports</summary>
 <div class="orbit"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="side">Side</button><button id="home">Reset view</button>
 <label><input type="checkbox" id="supports" checked>Show supports</label></div>
 <div class="controls"><button id="play" type="button">▶ Play</button>
 <input id="seek" type="range" min="1" max="{len(starts)}" value="{selected}" aria-label="Layer">
 <select id="rate" aria-label="Layers per second"><option value="2">2/s</option><option value="6" selected>6/s</option><option value="24">24/s</option><option value="60">60/s</option></select></div>
-<small><b style="color:#147970">Paths</b> · <b style="color:#ad4700">Support</b> · <b style="color:#8541ad">Brim</b> · Approximate paths, uniform layer timing. Purge and tower excluded.</small>
+<details id="layer-detail"><summary>Layer cross-section · <span id="map-label">Current layer</span></summary>
+<canvas id="flat" width="540" height="540" aria-label="Current layer toolpaths"></canvas></details>
+<small><b style="color:#147970">Paths</b> · <b style="color:#ad4700">Support</b> · <b style="color:#8541ad">Brim</b> · Approximate paths, uniform layer timing. Purge and tower excluded.</small></details>
 </div><script>{_PLAYER}</script>"""
