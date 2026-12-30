@@ -1,19 +1,20 @@
 """Physical roll tracking. All writes share printlog's lock and the shop ledger."""
 
-from collections import Counter
+import argparse
+from typing import Any
+from collections import defaultdict
 import json
 import re
 from pathlib import Path
-from statistics import median
 
 import printlog
-import profiles
+from stock_plan import HistoryJob, busy, plan as plan, printer_key, resolve_printer as resolve_printer
 import shop
-from stock_inputs import (ENDED, LIVE, Ledger, read_ledger, slot_key, valid_weights,
+from stock_inputs import (ENDED, LIVE, Ledger, UsageRecord, read_ledger, slot_key,
                           validate_history, validate_ledger)
 
 
-def configure(sub):
+def configure(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     actions = sub.add_parser(
         "inventory", help="Track rolls, check runway and reconcile usage"
     ).add_subparsers(dest="action", required=True)
@@ -54,131 +55,7 @@ def read() -> Ledger:
     return read_ledger(Path(printlog.HOME) / "shop.json")
 
 
-def printer_key(name: str) -> str:
-    key = " ".join(name.split()).casefold()
-    if not key:
-        raise ValueError("Printer name cannot be blank")
-    return key
-
-
-def resolve_printer(db: Ledger, history: list[dict], name: str) -> str:
-    """Keep the unique stored spelling, never merge conflicting device records."""
-    key = printer_key(name)
-    labels = set(db.get("printers", {})) | set(db.get("slots", {}))
-    labels.update(job["printer"] for job in history)
-    matches = [label for label in labels if printer_key(label) == key]
-    if len(matches) > 1:
-        raise ValueError("Ambiguous printer names. Check registered printers, roll slots and job history "
-                         "and resolve duplicate labels before proceeding.")
-    return matches[0] if matches else " ".join(name.split())
-
-
-def busy(history: list[dict]) -> set[str]:
-    return {
-        row["roll"]
-        for job in history
-        if job["state"] in ("reserved", "active")
-        for row in job.get("inventory", {}).get("rolls", [])
-    }
-
-
-def plan(db, printer, nozzle, routes, gui, flow, history):
-    printer = resolve_printer(db, history, printer)
-    slots = db.get("slots", {}).get(printer)
-    if slots is None:
-        return dict(tracked=False, rolls=[], holds=[])
-    holds, rows = [], []
-    weights = gui.get("filament_grams") or []
-    if not valid_weights(weights, set(routes)):
-        return dict(
-            tracked=True, rolls=[], holds=["Unresolved per-tool sliced weights"]
-        )
-    first = str((gui.get("first_tool") or {}).get("tool"))
-    if first not in routes:
-        if len(routes) == 1:
-            first = next(iter(routes))
-        else:
-            holds.append("Unknown starting tool")
-    allocated = busy(history)
-    routed = {slots.get(slot_key(r["slot"])) for r in routes.values()}
-    for t, route in routes.items():
-        slot = slot_key(route["slot"])
-        key = slots.get(slot)
-        if not key:
-            holds.append(f"{slot} has no assigned roll")
-            continue
-        s = db["spools"][key]
-        grams = weights[int(t)]
-        if key in allocated or any(row["roll"] == key for row in rows):
-            holds.append(f"{key} already allocated")
-        if s.get("confidence") == "uncertain":
-            holds.append(f"Weigh {key} after interrupted or untracked use")
-        if s["material"].casefold() != route["material"].casefold() or profiles.colour(
-            s["colour"]
-        ) != profiles.colour(route["colour"]):
-            holds.append(f"{key} material or colour mismatch")
-        context = [
-            printer,
-            str(nozzle),
-            s["material"].casefold(),
-            s["colour"].casefold(),
-            flow,
-        ]
-        # Only single-tool receipts identify how much extra that first roll used.
-        samples = []
-        if len(routes) == 1:
-            for event in reversed(db["jobs"].values()):
-                if (event.get("context") == context and key in event.get("actual", {})
-                        and event["result"] in ("ok", "finished")):
-                    samples.append(event["actual"][key] - event["slice"][key])
-                    if len(samples) == 10:
-                        break
-        learned = max(0, median(samples)) if len(samples) >= 3 else 0
-        extra = max(
-            s["startup_g"] if t == first else 0, learned
-        )
-        left = round(s["remaining_g"] - grams - extra, 6)
-        margin = round(left - s["reserve_g"], 6)
-        if margin < 0:
-            holds.append(f"{key} short by {-margin:g} g including reserve")
-        backups = [
-            k
-            for k, b in db["spools"].items()
-            if k != key
-            and k not in routed
-            and k not in allocated
-            and b.get("confidence") != "uncertain"
-            and b["material"].casefold() == s["material"].casefold()
-            and profiles.colour(b["colour"]) == profiles.colour(s["colour"])
-            and b["remaining_g"]
-            >= grams + max(extra, b.get("startup_g", 0)) + b.get("reserve_g", 20)
-        ]
-        rows.append(
-            dict(
-                roll=key,
-                slot=slot,
-                tool=t,
-                remaining_g=s["remaining_g"],
-                slice_g=grams,
-                extra_g=extra,
-                reserve_g=s["reserve_g"],
-                after_g=left,
-                margin_g=margin,
-                confidence=s.get("confidence", "declared"),
-                samples=len(samples),
-                context=context,
-                backup_candidates=backups,
-            )
-        )
-    return dict(
-        tracked=True,
-        rolls=rows,
-        holds=holds,
-        notice="Reserve stays on the roll. Extra is a supplied or learned allowance. Verify actual rolls and backup settings.",
-    )
-
-
-def check_rolls(db: Ledger, history: list[dict]) -> None:
+def check_rolls(db: Ledger, history: list[HistoryJob]) -> None:
     """Every sent job must account for its rolls before any balance changes or roll is offered."""
     validate_history(history)
     tracked = {printer_key(name) for name in db.get("slots", {})}
@@ -196,7 +73,7 @@ def check_rolls(db: Ledger, history: list[dict]) -> None:
             raise ValueError(f"Missing finished_at for the job at history index {index}.")
 
 
-def reconcile(db, history):
+def reconcile(db: Ledger, history: list[HistoryJob]) -> Ledger:
     check_rolls(db, history)
     changed = False
     for job in history:
@@ -209,7 +86,7 @@ def reconcile(db, history):
         ):
             continue
         complete = job["state"] in ("ok", "finished")
-        event = dict(
+        event = UsageRecord(
             id=key,
             printer=job["printer"],
             action="tracked",
@@ -267,13 +144,13 @@ def reconcile(db, history):
     return db
 
 
-def usage(db, month):
+def usage(db: Ledger, month: str) -> dict[str, object]:
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[012])", month):
         raise ValueError("Use YYYY-MM")
-    totals = {}
+    totals: dict[str, dict[str, float]] = {}
     pending = []
-    labelled = {}
-    startup = 0
+    labelled: dict[str, float] = {}
+    startup = 0.0
     for key, event in db["jobs"].items():
         if not event["at"].startswith(month):
             continue
@@ -313,16 +190,17 @@ def usage(db, month):
     )
 
 
-def run(a, history):
+def run(a: argparse.Namespace, history: list[HistoryJob]) -> dict[str, object] | UsageRecord:
     db = reconcile(read(), history)
     if a.action == "detail":
         return db["jobs"][a.job]
     if a.action == "usage":
         return usage(db, a.month)
     if a.action == "status":
-        totals = Counter()
+        totals: defaultdict[str, float] = defaultdict(float)
         for event in db["jobs"].values():
-            totals.update(event["used"])
+            for roll_id, grams in event["used"].items():
+                totals[roll_id] += grams
         for name, roll in db["spools"].items():
             roll.setdefault("confidence", "declared")
             roll["logged_usage_g"] = round(totals[name], 6)
@@ -351,25 +229,21 @@ def run(a, history):
                 if mapping[slot] == k:
                     del mapping[slot]
         dest[target] = k
-        s.update(
-            reserve_g=shop.checked(s.get("reserve_g", 20) if a.reserve is None else a.reserve),
-            startup_g=shop.checked(s.get("startup_g", 0) if a.startup is None else a.startup),
-        )
+        s.update({
+            "reserve_g": shop.checked(s.get("reserve_g", 20) if a.reserve is None else a.reserve),
+            "startup_g": shop.checked(s.get("startup_g", 0) if a.startup is None else a.startup),
+        })
     elif a.action == "weigh":
         if a.tare is None and "tare_g" not in s:
             raise ValueError("Provide --tare for this physical spool")
         tare = shop.checked(a.tare if a.tare is not None else s["tare_g"])
-        s.update(
-            tare_g=tare,
-            remaining_g=shop.checked(shop.checked(a.gross) - tare),
-            confidence="measured",
-            latest=None,
-        )
+        s.update({"tare_g": tare, "remaining_g": shop.checked(shop.checked(a.gross) - tare),
+                  "confidence": "measured", "latest": None})
     elif a.action == "manual":
         grams = shop.checked(a.grams, True)
         if a.job in db["jobs"] or any(j["id"] == a.job for j in history):
             raise ValueError("Duplicate job ID")
-        s.update(remaining_g=shop.checked(s["remaining_g"] - grams), latest=None)
+        s.update({"remaining_g": shop.checked(s["remaining_g"] - grams), "latest": None})
         db["jobs"][a.job] = dict(
             action="manual", at=now, used={k: grams}, result="manual"
         )
@@ -384,20 +258,18 @@ def run(a, history):
                 "Only correct the latest tracked use once, before other adjustments"
             )
         grams = shop.checked(a.grams)
-        s.update(
-            remaining_g=shop.checked(event["before"][k] - grams), confidence="estimated"
-        )
+        s.update({"remaining_g": shop.checked(event["before"][k] - grams), "confidence": "estimated"})
         event["actual"][k] = event["used"][k] = grams
     db["events"].append(dict(action=a.action, id=k, at=now, after_g=s["remaining_g"]))
     save(db)
     return dict(roll=k, stock=s, slots=db.get("slots", {}))
 
 
-def current(history):
+def current(history: list[HistoryJob]) -> Ledger:
     return reconcile(read(), history)
 
 
-def card_html(card):
+def card_html(card: dict[str, Any]) -> str:
     from html import escape
 
     report = card.get("inventory", {})

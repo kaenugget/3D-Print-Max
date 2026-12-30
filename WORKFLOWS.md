@@ -2,7 +2,7 @@
 
 [Start here](README.md) · [Model library](MODELS.md) · [Contribute a trial](CONTRIBUTING.md)
 
-Use the [0.8 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.2) or the current checkout. [Install the skills](docs/INSTALL.md), run `python3 printmax demo` and compare [real print photos](docs/prints/README.md). Use `python3 printmax recipes --goal supports` to see community trials and their limitations.
+Use the [0.8 beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.3) or the current checkout. [Install the skills](docs/INSTALL.md), run `python3 printmax demo` and compare [real print photos](docs/prints/README.md). Use `python3 printmax recipes --goal supports` to see community trials and their limitations.
 
 ## Check the job before committing a plate
 

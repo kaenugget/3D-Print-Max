@@ -20,10 +20,32 @@ class Roll(TypedDict):
     logged_usage_g: NotRequired[float]
 
 
+class Extrusion(TypedDict, total=False):
+    startup_positive_e_mm: dict[str, float]
+    labelled_mm: dict[str, dict[str, float]]
+
+
+class UsageRecord(TypedDict):
+    id: NotRequired[str]
+    action: str
+    at: str
+    printer: NotRequired[str]
+    before: NotRequired[dict[str, float]]
+    rates: NotRequired[dict[str, float]]
+    evidence: NotRequired[Extrusion]
+    through_layer: NotRequired[int]
+    partial_estimate: NotRequired[str]
+    used: dict[str, float]
+    actual: NotRequired[dict[str, float]]
+    slice: NotRequired[dict[str, float]]
+    context: NotRequired[list[str] | None]
+    result: str
+
+
 class Ledger(TypedDict):
     spools: dict[str, Roll]
     printers: dict[str, dict[str, object]]
-    jobs: dict[str, dict[str, object]]
+    jobs: dict[str, UsageRecord]
     events: list[dict[str, object]]
     slots: NotRequired[dict[str, dict[str, str]]]
 
@@ -108,7 +130,10 @@ def validate_ledger(db: object) -> Ledger:
     if not all(isinstance(item, dict) for item in db["printers"].values()):
         raise ValueError("Invalid printer record")
     for event in db["jobs"].values():
-        if not isinstance(event, dict) or "used" not in event:
+        if (not isinstance(event, dict) or "used" not in event
+                or not timestamp(event.get("at"))
+                or not all(isinstance(event.get(field), str) and event[field].strip()
+                           for field in ("action", "result"))):
             raise ValueError("Invalid usage record")
         for field in ("used", "slice", "actual"):
             values = event.get(field, {})

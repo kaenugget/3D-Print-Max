@@ -1,4 +1,6 @@
 """Compare actual skill code across local clients and a pinned or published build."""
+from pathlib import Path
+from typing import TypedDict
 import hashlib
 import json
 import os
@@ -10,7 +12,16 @@ import skill_update
 PIN = installs.SKILLS / "print-send/CHECKS.sha256"
 
 
-def digest(root):
+class FleetStatus(TypedDict):
+    version: str
+    running: str | None
+    reference: str | None
+    source: str
+    copies: dict[str, str | None]
+    matches: bool
+
+
+def digest(root: Path) -> str | None:
     rows = {}
     for name in installs.NAMES:
         folder = (root / name).resolve()
@@ -27,7 +38,7 @@ def digest(root):
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
 
 
-def check(online=False, expected=None):
+def check(online: bool = False, expected: str | None = None) -> FleetStatus:
     actual = digest(installs.SKILLS)
     pin = PIN.read_text().strip() if PIN.exists() else None
     reference = expected or pin
@@ -47,7 +58,7 @@ def check(online=False, expected=None):
                 (not expected or actual == expected) and all(v == actual for v in copies.values()))
 
 
-def sync(expected, dry_run):
+def sync(expected: str, dry_run: bool) -> None:
     """Upgrade all receipt-managed clients from one verified source checkout."""
     state = check(expected=expected)
     if state["running"] != expected or state["reference"] != expected or PIN.read_text().strip() != expected:

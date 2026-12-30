@@ -21,7 +21,7 @@ python3 printmax install auto --dry-run
 
 Use `python3 printmax install auto` to accept the detected list, or `python3 printmax install codex claude` to choose. If nothing is detected, choose explicitly. No client settings or shell startup files change.
 
-The current source includes eleven skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.2) includes the same eleven skills and 39 kits. Start a fresh assistant session after installation.
+The current source includes eleven skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.3) includes the same eleven skills and 39 kits. Start a fresh assistant session after installation.
 
 | Client | Command | Discovery location |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Some assistants also discover `~/.agents/skills`. Check the skill picker before 
 With uv installed, run this from any directory. Substitute one or more clients from the table or use `auto --dry-run`.
 
 ```sh
-uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.8.0-beta.2/three_d_print_max-0.8.0b2-py3-none-any.whl printmax install codex
+uvx --from https://github.com/kaenugget/3D-Print-Max/releases/download/v0.8.0-beta.3/three_d_print_max-0.8.0b3-py3-none-any.whl printmax install codex
 ```
 
 This command installs the pinned beta with all 39 kits. For a persistent `printmax` command use `uv tool install` followed by the same wheel URL.

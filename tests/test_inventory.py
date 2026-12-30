@@ -161,6 +161,33 @@ class Inventory(unittest.TestCase):
         self.assertFalse(stock_inputs.valid_weights([1, 2], {"0"}))
         self.assertFalse(stock_inputs.valid_weights([1], {"0", "-1"}))
 
+    def test_backup_needs_its_own_allowances_and_must_be_idle(self):
+        roll = dict(material="PLA", colour="black", remaining_g=30, per_kg=20,
+                    reserve_g=20, startup_g=2)
+        db = dict(spools={"main": roll, "exact": roll.copy(), "short": dict(roll, remaining_g=29.99),
+                          "busy": roll.copy(), "uncertain": dict(roll, confidence="uncertain")},
+                  slots={"Desk": {"A1": "main"}}, printers={}, jobs={}, events=[])
+        history = [dict(printer="Other", state="active", inventory={"rolls": [{"roll": "busy"}]})]
+        before = json.dumps([db, history])
+        plan = inventory.plan(db, "desk", .4, {"0": dict(slot="A1", material="PLA", colour="black")},
+                              {"filament_grams": [8]}, "auto", history)
+        self.assertEqual(plan["rolls"][0]["backup_candidates"], ["exact"])
+        self.assertEqual(plan["rolls"][0]["margin_g"], 0)
+        self.assertEqual(json.dumps([db, history]), before)
+
+    def test_invalid_usage_metadata_cannot_replace_ledger(self):
+        self.load()
+        path = self.root / "shop.json"
+        before = path.read_bytes()
+        db = inventory.read()
+        for field, bad in (("at", "invalid"), ("action", None), ("result", " ")):
+            with self.subTest(field=field):
+                db["jobs"]["damaged"] = dict(action="manual", result="manual", at="2026-12-01", used={})
+                db["jobs"]["damaged"][field] = bad
+                with self.assertRaisesRegex(ValueError, "Invalid usage record"):
+                    inventory.save(db)
+                self.assertEqual(path.read_bytes(), before)
+
     def test_only_ten_latest_matching_samples_count(self):
         self.load()
         args = self.before.copy()
