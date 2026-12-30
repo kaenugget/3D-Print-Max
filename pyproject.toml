@@ -10,7 +10,7 @@ description = "Local print checks and eleven agent skills for FDM projects"
 license = "MIT"
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.23,<2"]
+mcp = ["mcp>=1.23,<3"]
 
 [project.scripts]
 printmax = "printmax_cli:run"
