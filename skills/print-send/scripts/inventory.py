@@ -20,11 +20,10 @@ def configure(sub):
     p.add_argument("printer")
     p.add_argument("slot")
     p.add_argument("roll")
-    p.add_argument("--reserve", type=float, default=20)
+    p.add_argument("--reserve", type=float, help="Keep current reserve, initially 20 g")
     p.add_argument(
         "--startup",
         type=float,
-        default=0,
         help="Additional uncounted grams on first tool only",
     )
     p = actions.add_parser("weigh")
@@ -316,7 +315,10 @@ def run(a, history):
                 if mapping[slot] == k:
                     del mapping[slot]
         dest[a.slot.upper()] = k
-        s.update(reserve_g=shop.checked(a.reserve), startup_g=shop.checked(a.startup))
+        s.update(
+            reserve_g=shop.checked(s.get("reserve_g", 20) if a.reserve is None else a.reserve),
+            startup_g=shop.checked(s.get("startup_g", 0) if a.startup is None else a.startup),
+        )
     elif a.action == "weigh":
         if a.tare is None and "tare_g" not in s:
             raise ValueError("Provide --tare for this physical spool")

@@ -172,3 +172,12 @@ class Inventory(unittest.TestCase):
         )
         result = self.call("production", spec, rc=2)
         self.assertEqual(result["options"][0]["achievable"]["sets"], 1)
+
+    def test_move_preserves_allowances_and_accepts_zero(self):
+        self.load()
+        load = ("inventory", "load", fixture.PRIVATE)
+        self.call(*load, "A2", "roll", "--reserve", "35")
+        moved = self.call(*load, "A1", "roll")["stock"]
+        self.assertEqual((moved["reserve_g"], moved["startup_g"]), (35, 1))
+        reset = self.call(*load, "A1", "roll", "--startup", "0", "--reserve", "0")["stock"]
+        self.assertEqual((reset["reserve_g"], reset["startup_g"]), (0, 0))

@@ -17,7 +17,7 @@ printmax inventory load nugget A1 black-01 --reserve 20 --startup 0
 printmax inventory weigh black-01 --gross 532 --tare 190
 ```
 
-Weigh only when the readings are available. Tare is saved per roll. Use the exact printer and slot labels used in --map. Repeat load after moving a roll. It clears its previous slot. Reconfirm settings when loading. Loading enables checks on that printer, including external feeds. Register every depositing roll. Confirm the live slots before sending. Other printers remain untracked.
+Weigh only when the readings are available. Tare is saved per roll. Use the exact printer and slot labels used in --map. Repeat load after moving a roll. It clears its previous slot. Moving a roll keeps its reserve and startup allowance. Override either explicitly when changing setups. Loading enables checks on that printer, including external feeds. Register every depositing roll. Confirm the live slots before sending. Other printers remain untracked.
 
 ## Before and after a job
 
