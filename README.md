@@ -79,6 +79,7 @@ We don’t know what knocked the drawer loose. [Preflight](skills/print-send/PRE
 ## Help throughout a print
 
 - **Design and edit.** [Recreate a flat part from a photo and measurements](skills/print-edit/WORKSHOP.md#reconstruct-a-flat-replacement), modify a model and [compare the new copy with the original](skills/print-model/SKILL.md).
+- **Will my filter be due during this print?** [Track print hours](skills/print-send/SHOP.md#print-hours-and-filter-changes) for each printer. Set separate reminders for filters and nozzles. Even a failed print counts toward use.
 - **Will the roll last?** [Track each roll](skills/print-inventory/SKILL.md) and see what will remain after the plate, startup allowance and reserve. Correct a failed job with a scale and check monthly spending.
 - **Can you still reach that screw once the lid is on?** [Play the assembly](skills/print-assembly/SKILL.md), check tool access and magnet polarity, then get a shopping list. Try `python3 printmax assembly --demo --out lamp-study`. The sample leaves two physical checks open and exits 2.
 - **Investigate a snapped clip.** [Compare two frame designs](skills/print-strength/SKILL.md) at the same push distance. See where stress moves and what happens to the force needed for insertion. Try `python3 printmax strength --demo --out clip-study`.

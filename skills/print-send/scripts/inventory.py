@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 import printlog
-from stock_plan import HistoryJob, busy, plan as plan, printer_key, resolve_printer as resolve_printer
+from stock_plan import HistoryJob, busy, check_runs, plan as plan, printer_key, resolve_printer as resolve_printer
 import shop
 from stock_inputs import (ENDED, LIVE, Ledger, UsageRecord, read_ledger, slot_key,
                           validate_history, validate_ledger)
@@ -58,6 +58,7 @@ def read() -> Ledger:
 def check_rolls(db: Ledger, history: list[HistoryJob]) -> None:
     """Every sent job must account for its rolls before any balance changes or roll is offered."""
     validate_history(history)
+    check_runs(db, history)
     tracked = {printer_key(name) for name in db.get("slots", {})}
     for index, job in enumerate(history):
         stock, live = job.get("inventory", {}), job["state"] in LIVE

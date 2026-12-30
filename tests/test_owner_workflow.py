@@ -65,7 +65,7 @@ class ReviewFlow(unittest.TestCase):
             "--device-state",
             "printing",
             "--run",
-            "fixture",
+            f"fixture-{key}",
         )
         self.assertTrue(started["monitoring_requested"])
         self.assertFalse(started["monitoring_started"])
@@ -128,6 +128,21 @@ class ReviewFlow(unittest.TestCase):
         result = self.show(k)
         self.assertEqual(Path(result["model_image"]).read_bytes(), png)
         self.assertEqual(Path(result["visual"]).read_text().count("data:image/png"), 3)
+
+    def test_y_belt_help_is_offline_and_stays_held(self):
+        key = self.call(*self.before)["job"]["id"]
+        self.call("clear", key, "clear")
+        msg = "The resonance frequency of the Y axis is low. The timing belt may be loose."
+        held = self.show(key, "Vase=1", "--warning", msg, "--brief", rc=2)
+        self.assertIsNone(held["approval"])
+        help_row = held["summary"]["warning_help"][0]
+        self.assertEqual(help_row["link_status"], "offline reference")
+        self.assertTrue(help_row["url"].endswith("belt_tension#y-axis-belt-tensioning"))
+        for field in ("report", "visual"):
+            content = Path(held[field]).read_text()
+            self.assertIn(help_row["url"], content)
+            self.assertIn("Vibration Compensation", content)
+        self.assertIsNone(self.show(key, rc=2)["approval"])
 
     def test_summary_warnings_hold_and_bind_visual(self):
         k = self.call(*self.before)["job"]["id"]

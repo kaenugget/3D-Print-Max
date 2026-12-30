@@ -5,6 +5,9 @@ description: Compare sliced layouts, complete-set costs, usable spool stock, rep
 
 # Plan a batch
 
+For [mixed plates across chats](../print-send/SHOP.md#one-plate-assembled-from-several-chats), check `printmax shop runs PRINTER` first. Only the sending chat logs the final sliced plate, with one verified --run and repeated --source labels at activation. Other chats reuse the same job ID. Count time, filament and waste once per physical run. Never resend based on a missing record alone.
+
+
 Run `printmax production batch.json` from the checkout or `python3 ../print-send/scripts/printmax.py production batch.json` from this folder. Read the owner's spool weights with `printmax shop status` where available. Use remaining net grams after any earlier consumption. Keep a reserve for uncertainty.
 
 Treat this schedule as a budget. Before a repeated send, [stage the order](../print-send/LEARNING.md#repeat-a-reviewed-plate) using `--batch-size`, one cooled `--pilot`, a centre and edge review on a representative plate and `--sample` for exact repeats. Price the run using that layout. Subtract any confirmed usable test pieces from remaining demand. Hold an unreviewed layout or changed setup.

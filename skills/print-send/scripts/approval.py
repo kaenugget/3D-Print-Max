@@ -6,6 +6,7 @@ from typing import Literal, overload
 import json
 import math
 import re
+import alert_help
 import secrets
 import time
 from pathlib import Path
@@ -274,6 +275,8 @@ def create(a: argparse.Namespace, job: Record, history: list[HistoryJob], checks
         "holds": sorted(set(holds)),
         "unverified": unknown,
         "warnings": job["live_warnings"],
+        "warning_help": [alert_help.explain((settings.get("printer_settings_id") or [""])[0], w)
+                         for w in job["live_warnings"]],
         "warning_history": job.get("warning_history", []),
         "gcode_sha256": job["sha"],
         "gui_sha256": job["gui_sha"],
@@ -335,6 +338,7 @@ def create(a: argparse.Namespace, job: Record, history: list[HistoryJob], checks
                     "routes",
                     "decisions",
                     "stage",
+                    "warnings", "warning_help",
                     "holds",
                     "unverified",
                 )

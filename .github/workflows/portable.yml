@@ -23,6 +23,7 @@ jobs:
         run: >-
           python -m mypy --strict --follow-imports=skip
           skills/print-send/scripts/stock_inputs.py skills/print-send/scripts/stock_plan.py
+          skills/print-send/scripts/print_hours.py skills/print-send/scripts/alert_help.py
           skills/print-send/scripts/inventory.py skills/print-send/scripts/approval.py
           skills/print-send/scripts/approval_view.py skills/print-send/scripts/fleet.py
           skills/print-send/scripts/cosmetic.py skills/print-send/scripts/finishing.py

@@ -47,3 +47,33 @@ Replace the example coordinates with actual bed XY and the top layer Z at those 
 ## Planning a batch
 
 The `allocation` in `shop quote` distributes identical plates across matching machines. It checks model, nozzle, occupied span, spool evidence and service capacity. It assumes simultaneous starts, equal plate duration and enough independently accessible filament. Handling time, individual spool availability and reprints need separate review. Approve one first article before deciding the batch size. No queue or printer is changed.
+
+## Print hours and filter changes
+
+Use the actual printer name. Ask when the filter was fitted and how much use it already has. Start a meter between jobs only when the owner wants it. The example assumes a new set.
+
+```sh
+printmax shop hours desk
+printmax shop hours desk --meter mintion --interval 700 --since 0
+printmax finish JOB_ID stopped --hours 1.5
+printmax shop hours desk --job JOB_ID --hours 1.25
+printmax shop hours desk --meter mintion --reset
+```
+
+These are separate actions. Use finish only for a confirmed outcome. Prefer actual Device printing hours in decimal hours. If omitted, the tracker estimates elapsed time from active confirmation to finish, including pauses and reporting delays. Correct it later with the job ID. Failed and stopped jobs count. Slicer predictions, active jobs and unsent reservations never increase the total. Older closed jobs without times appear as unknown until corrected. A separate shop log counts manually entered runs once. Never log a tracked run again. Unrecorded prints and fan-only operation are invisible.
+
+A new meter excludes already closed runs. Include prior filter use in --since. Reset only the named meter after the actual change. Correcting an earlier job updates the printer total without charging a new filter. General shop service is separate. Preflight compares one plate estimate with the reminder. Report due, due_during_plate or unknown before sending. No background alerts or device control.
+
+[Mintion V1 guidance](https://www.mintion.net/blogs/news/3d-printer-filtration-system-v1-guideline) suggests changing all cores together around three months at eight printing hours daily, depending on material and usage. The example rounds down to 700 hours for planning. Replace earlier if needed. The meter cannot measure filtration effectiveness or air quality.
+
+## One plate assembled from several chats
+
+Use one shared PRINTMAX_HOME on the machine that handles the print. Pick one chat to handle the final plate. Other chats can supply models and look up the result. Never send or close a job separately for each source. A chat, an STL, a preflight and a slice are not physical runs.
+
+1. Before sending or logging, run `printmax shop runs desk`. Compare the actual printer, active/reserved jobs and Device history. If another chat already sent the plate, reuse its job ID. Do not resend. A missing match alone cannot establish that the printer is idle.
+2. Slice the combined layout once and check the final plate. Enter each actual item and count in preview with repeated --item NAME=COUNT. Use one reservation, one send and one watch. Use short project labels without chat transcripts, private paths or links.
+3. After verifying the physical start, record the Device run ID or a consistent full start timestamp. For example, `printmax active JOB_ID --observed-job "Mixed plate" --device-state printing --run RUN_ID --source drawer --source coaster`. Keep the exact same run identifier across chats. Source labels require --run. Never invent a token. If unavailable, keep a single owner and share the local job ID. Cross-ID deduplication is unverified.
+4. Other chats can use `printmax shop runs desk --run RUN_ID` to find the job, labels, state and planned counts. Record finish once, including partial failures. Hours, startup, purge and material belong to the plate. Track accepted pieces separately after inspection. Never enter the same print via shop log or inventory manual. For an outside print only, shop log accepts the same --run and --source flags.
+5. A true rerun gets a new ID even if the model and slice are identical. If a duplicate is flagged after a reservation, verify Device before resolving the reservation. Never mark a sent print as unsent.
+
+Matching uses printer and run ID with case and whitespace normalized. Different machines with separate histories, missing IDs, aliases beyond those normalizations and different timestamp representations cannot be reconciled automatically. Keep the canonical record on the sending machine.

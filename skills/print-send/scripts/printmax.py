@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import alert_help
 import secrets
 import shutil
 import subprocess
@@ -29,6 +30,8 @@ import workbench
 import onboarding
 import operations
 import finishing
+import print_hours
+from stock_plan import check_runs, plate_sources
 import prepare
 import trials
 import estimates
@@ -327,6 +330,7 @@ def update(a, report=None):
             if not current:
                 raise ValueError("No known job for that printer")
             return dict(
+                print_hours=print_hours.summary(ledger, history, resolved),
                 id=current["id"],
                 job=current["name"],
                 state=current["state"],
@@ -394,6 +398,7 @@ def update(a, report=None):
             criteria.bind(a, job, report, history)
             job["brief"] = approval.brief(report)
             report["learning"] = lessons.recall(job, history)
+            report["print_hours"] = print_hours.summary(ledger, history, a.printer, gui.get("seconds"))
         else:
             job = next((j for j in reversed(history) if j["id"] == a.id), None)
             if job and a.cmd in ("preview", "reserve", "clear"):
@@ -467,7 +472,9 @@ def update(a, report=None):
                     "running",
                 ):
                     raise ValueError("No matching active job. Do not resend.")
-                job.update(state="active",observe_only=a.observe_only,run=a.run)
+                check_runs(inventory.read(), history, job["printer"], a.run)
+                job.update(state="active", active_epoch=time.time(), observe_only=a.observe_only,
+                           run=a.run, sources=plate_sources(a.source, a.run))
                 entries = printlog.read()
                 if not any(e.get("job_id") == job["id"] for e in entries):
                     entries.append(
@@ -497,10 +504,13 @@ def update(a, report=None):
                     if a.outcome not in ("failed","stopped") or not 0 <= a.through_layer <= job["metrics"]["gui"]["layers"]:
                         raise ValueError("Provide a valid last completed layer for a failed or stopped job")
                     job["through_layer"] = a.through_layer
+                if a.hours is not None:
+                    job["print_hours"] = print_hours.valid_hours(a.hours)
+                job["finish_epoch"] = time.time()
                 job["finished_at"] = printlog.now()
                 printlog.write(entries)
             elif (
-                a.cmd == "finish" and state == "reserved" and a.outcome == "never-sent" and a.verified_unsent
+                a.cmd == "finish" and state == "reserved" and a.outcome == "never-sent" and a.verified_unsent and a.hours is None
             ):
                 job["state"] = "never-sent"
             else:
@@ -523,7 +533,12 @@ def update(a, report=None):
                     response["usage"] = inventory.current(history)["jobs"][job["id"]]
                 except (ValueError, OSError, KeyError, TypeError):
                     response["inventory_warning"] = "Outcome saved. Check inventory status before reuse."
+            try:
+                response["print_hours"] = print_hours.summary(inventory.read(), history, job["printer"])
+            except (ValueError, TypeError, KeyError, OSError):
+                response["hours_warning"] = "Outcome saved. Check shop hours before relying on reminders."
             response["physical_review"] = lessons.record(job, [])
+            response["sources"] = job.get("sources", [])
             response["items"] = job.get("items", {})
             response["physical_yield"] = "unknown"
             response["estimated_material_cost"] = (job.get("approval") or {}).get("cost")
@@ -651,11 +666,13 @@ def parser():
             p.add_argument("--bed-temp", type=int, required=True)
         elif cmd == "active":
             p.add_argument("--observe-only",action="store_true")
+            p.add_argument("--source", action="append", default=[], help="Repeat for local project labels on a combined plate")
             p.add_argument("--run",help="Verified unique Device run identifier or start timestamp")
             p.add_argument("--observed-job", required=True)
             p.add_argument("--device-state", required=True)
         else:
             p.add_argument("outcome", choices=["ok", "finished", "failed", "stopped", "never-sent"])
+            p.add_argument("--hours", type=float, help="Actual run hours, otherwise estimate from active to finish")
             p.add_argument("--through-layer", type=int, help="Last fully completed layer on a stopped or failed job")
             p.add_argument("--verified-unsent", action="store_true")
     for name, help_text in DESIGN.items():
@@ -680,6 +697,10 @@ def parser():
     lessons.configure(sub)
     trials.configure(sub)
     estimates.configure(sub)
+    alert = sub.add_parser("alert", help="Explain a printer warning without controlling the device")
+    alert.add_argument("--model", required=True)
+    alert.add_argument("--warning", required=True)
+    alert.add_argument("--check-link", action="store_true", help="Check the official page title online")
     shop.configure(sub)
     inventory.configure(sub)
     operations.configure(sub)
@@ -814,6 +835,8 @@ def main():
     elif a.cmd == "inventory":
         with printlog.locked():
             result = inventory.run(a, jobs())
+    elif a.cmd == "alert":
+        result = alert_help.explain(a.model, a.warning, online=a.check_link)
     elif a.cmd == "shop":
         result = shop.run(a)
     elif a.cmd == "trial":
@@ -842,7 +865,7 @@ def main():
         ok = not result["issues"]
         if a.brief:
             result = dict(job=result["job"], fleet=result["fleet"], name=a.job, printer=a.printer, plate=a.plate,
-                          studio=metrics(result["gui"]), inventory=result["inventory"], routes=result["routes"], changes=result["changes"],
+                          studio=metrics(result["gui"]), print_hours=result["print_hours"], inventory=result["inventory"], routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
                           support_checks=support_review.brief(result["support_checks"]),
                           cosmetic=result.get("cosmetic"), in_place=result.get("in_place"),

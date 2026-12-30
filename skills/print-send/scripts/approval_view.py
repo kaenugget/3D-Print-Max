@@ -4,6 +4,7 @@ import base64
 import html
 import json
 import re
+import alert_help
 from collections.abc import Iterable
 from typing import Any
 
@@ -261,6 +262,7 @@ strong{{display:inline-block;font-size:12px;line-height:1.7;padding:0 7px;margin
 <h1>{items}</h1><b>{duration} · {esc(studio["grams"])} g · {studio["layers"]} layers{esc(price)}</b> <small>Studio estimate</small>
 <aside><b>{title}</b> · {esc(problems or "Review the Studio preview and live controls.")}<br>
 <small>Still to verify · {esc(", ".join(card["unverified"] + ["physical spools", "printer status"]))}</small></aside>
+{alert_help.section(card.get("warning_help", []))}
 <section><figure><input type="checkbox" id="zoom" {"checked" if focus["zoom"] > 1.1 else ""}><label for="zoom">Fit paths to view</label>
 <div class="map"><img alt="Depositing paths viewed from above" src="data:image/png;base64,{src}"></div><figcaption>Toolpath centres · {view["omitted"]} omitted. Purge and tower excluded. Check widths in Studio.</figcaption></figure>
 <div><h2>Settings from the plate</h2><ul>{rows(settings)}</ul>

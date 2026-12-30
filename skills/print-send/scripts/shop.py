@@ -3,14 +3,19 @@
 import json, re
 from pathlib import Path
 from datetime import datetime, timezone
-import printlog, estimates
+import printlog, estimates, print_hours
+from stock_plan import check_runs, plate_sources, printer_key, run_key
 from stock_inputs import unique_fields, validate_history
 
 
 def configure(sub):
     p = sub.add_parser("shop", help="Local spool inventory, quotes, printers and service history")
     actions = p.add_subparsers(dest="action", required=True)
+    print_hours.configure(actions)
     actions.add_parser("status")
+    p = actions.add_parser("runs", help="Find shared plates without recording more hours or stock use")
+    p.add_argument("printer")
+    p.add_argument("--run")
     s = actions.add_parser("spool", help="Register a unique spool")
     s.add_argument("id")
     for k in ("material", "colour"):
@@ -36,6 +41,8 @@ def configure(sub):
     p = actions.add_parser("log", help="Record actual usage once per unique job, including failures")
     p.add_argument("id")
     p.add_argument("--printer", required=True)
+    p.add_argument("--run", help="Verified Device run ID or full start timestamp")
+    p.add_argument("--source", action="append", default=[], help="Repeat for local project labels")
     p.add_argument("--used", action="append", required=True, metavar="SPOOL=GRAMS")
     p.add_argument("--hours", type=float, required=True)
     p.add_argument("--result", choices=("pass", "fail", "mixed"), required=True)
@@ -171,8 +178,34 @@ def run(a):
         history_path = file.with_name("jobs.json")
         history = json.loads(history_path.read_text(), object_pairs_hook=unique_fields) if history_path.exists() else []
         validate_history(history)
+        if a.action == "runs":
+            printer = inventory.resolve_printer(db, history, a.printer)
+            rows = []
+            def include(ident, row, state):
+                token = row.get("run")
+                if printer_key(row["printer"]) != printer_key(printer):
+                    return
+                if a.run is not None and (token is None or run_key(token) != run_key(a.run)):
+                    return
+                rows.append(dict(job=ident, run=token, state=state, sources=row.get("sources", []),
+                                 items=row.get("items", {})))
+            for job in history:
+                if job["state"] in ("reserved", "active", "finished", "ok", "failed", "stopped"):
+                    include(job["id"], job, job["state"])
+            for ident, event in db["jobs"].items():
+                if event["action"] == "log":
+                    include(ident, event, event["result"])
+            return dict(printer=printer, runs=rows,
+                        scope="Shared local history only. Missing run IDs cannot prove uniqueness.")
         inventory.reconcile(db, history)
         allocated = inventory.busy(history)
+        if a.action == "hours":
+            printer = inventory.resolve_printer(db, history, a.printer)
+            changed = print_hours.change(a, db, history, printer)
+            result = print_hours.summary(db, history, printer)
+            if changed:
+                inventory.save(db)
+            return result
         if a.action == "status":
             return dict(
                 printers={
@@ -227,6 +260,11 @@ def run(a):
         else:
             if key in db["jobs"] or any(j["id"]==key for j in history):
                 raise ValueError("Job ID already logged. No deduction.")
+            a.printer = inventory.resolve_printer(db, history, a.printer)
+            check_runs(db, history, a.printer, a.run)
+            if any(j["printer"] == a.printer and j["state"] in ("reserved", "active") for j in history):
+                raise ValueError("Resolve the existing send before logging a separate manual print")
+            event.update(run=a.run, sources=plate_sources(a.source, a.run))
             used = {}
             for pair in a.used:
                 k, g = pair.split("=")
@@ -239,7 +277,6 @@ def run(a):
                 if used[k] > spools[k]["remaining_g"]:
                     raise ValueError("Usage exceeds inventory. Reconcile net weight.")
                 spools[k]["remaining_g"] = round(spools[k]["remaining_g"] - used[k], 6)
-            a.printer = inventory.resolve_printer(db, history, a.printer)
             printers[a.printer]["since"] += checked(a.hours)
             event.update(used=used, hours=a.hours, printer=a.printer, result=a.result)
             db["jobs"][key] = event

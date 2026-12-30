@@ -5,6 +5,7 @@ import hashlib
 import json
 from html import escape
 import re
+import alert_help
 
 
 def render(card, png, reasons, *, example=False, model=None, layer=None, playback=None):
@@ -171,6 +172,7 @@ aside{{padding:12px 16px;background:#fff4df;color:#673610;border-radius:10px;mar
 {stability}<section>{figure}<div>{"".join(routes)}<div class="grid">{facts}</div>
 {"<b>Why these settings</b><ul>" + changes + "</ul>" if changes else ""}</div></section>
 <aside><b>{"Resolve before printing" if held else "Before sending"}</b><ul>{points}</ul></aside>
+{alert_help.section(card.get("warning_help", []))}
 <footer>{esc(footer)}. No print is sent from this card.</footer></article></html>"""
 
 

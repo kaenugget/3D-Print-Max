@@ -26,6 +26,9 @@ class Extrusion(TypedDict, total=False):
 
 
 class UsageRecord(TypedDict):
+    hours: NotRequired[float]
+    run: NotRequired[str | None]
+    sources: NotRequired[list[str]]
     id: NotRequired[str]
     action: str
     at: str

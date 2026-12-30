@@ -32,6 +32,11 @@ class StockPlan(TypedDict):
 
 
 class HistoryJob(TypedDict):
+    active_epoch: NotRequired[float]
+    finish_epoch: NotRequired[float]
+    print_hours: NotRequired[float]
+    run: NotRequired[str | None]
+    sources: NotRequired[list[str]]
     id: str
     finished_at: NotRequired[str]
     through_layer: NotRequired[int]
@@ -171,3 +176,40 @@ def plan(db: Ledger, printer: str, nozzle: float, routes: Mapping[str, Mapping[s
         holds=holds,
         notice="Reserve stays on the roll. Extra is a supplied or learned allowance. Verify actual rolls and backup settings.",
     )
+
+def run_key(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Use a verified Device run ID or full start timestamp")
+    return " ".join(value.split()).casefold()
+
+
+def check_runs(db: Ledger, history: list[HistoryJob], printer: str | None = None,
+               run: str | None = None) -> None:
+    """A physical run belongs to one printer and one job, regardless of thread."""
+    seen: dict[tuple[str, str], str] = {}
+
+    def claim(machine: str, token: str | None, job: str) -> None:
+        if token is None:
+            return
+        key = (printer_key(machine), run_key(token))
+        if key in seen:
+            raise ValueError(f"Device run already recorded as job {seen[key]}. "
+                             "Use shop runs to check the original. Do not resend or log again.")
+        seen[key] = job
+
+    for row in history:
+        claim(row["printer"], row.get("run"), row["id"])
+    for ident, event in db["jobs"].items():
+        if event["action"] == "log":
+            claim(event["printer"], event.get("run"), ident)
+    if printer is not None:
+        claim(printer, run, "new")
+
+
+def plate_sources(labels: list[str], run: str | None) -> list[str]:
+    if labels and run is None:
+        raise ValueError("For a shared plate supply --run with the verified Device run ID or full start timestamp")
+    clean = [" ".join(label.split()) for label in labels]
+    if any(not label or len(label) > 100 for label in clean):
+        raise ValueError("Use short local source labels")
+    return list(dict.fromkeys(clean))

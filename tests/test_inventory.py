@@ -38,7 +38,7 @@ class Inventory(unittest.TestCase):
     def stock(self):
         return self.call("inventory", "status")
 
-    def start(self, stale=False):
+    def start(self, stale=False, *, extra=(), active_rc=0):
         j = self.call(*self.before)["job"]["id"]
         self.call("clear", j, "clear")
         approval = self.approval(j)
@@ -68,9 +68,90 @@ class Inventory(unittest.TestCase):
                 "--observed-job",
                 fixture.PRIVATE,
                 "--device-state",
-                "printing",
+                "printing", *extra, rc=active_rc,
             )
         return j
+
+    def test_shared_plate_one_run(self):
+        self.load()
+        printer = fixture.PRIVATE
+        cmd = ["shop", "runs", printer]
+        args = ["--run", "Device-1", "--source", "lid", "--source", "stand"]
+        first = self.start(extra=args)
+        self.assertEqual(self.call(*cmd)["runs"][0]["sources"], ["lid", "stand"])
+        self.call("finish", first, "finished", "--hours", "2")
+        before = self.stock()["rolls"]["roll"]["remaining_g"]
+        self.assertAlmostEqual(before, 96.71)
+        self.assertEqual(self.call(*cmd, "--run", " device-1 ")["runs"][0]["job"], first)
+        self.call("shop", "log", "other", "--printer", printer.upper(), "--hours", "2",
+                  "--used", "roll=3", "--result", "pass", "--run", "device-1", rc=1)
+        second = self.start(extra=args, active_rc=1)
+        self.assertEqual(self.call(*cmd)["runs"][-1]["state"], "reserved")
+        self.call("active", second, "--observed-job", printer, "--device-state", "printing",
+                  "--run", "Device-2", "--source", "lid", "--source", "stand")
+        self.call("finish", second, "finished", "--hours", "2")
+        self.assertEqual(self.call("shop", "hours", printer)["logged_h"], 4)
+        self.assertAlmostEqual(self.stock()["rolls"]["roll"]["remaining_g"], 93.42)
+
+    def test_shared_plate_manual_duplicates(self):
+        self.load()
+        for printer in ("desk", "shop"):
+            self.call("shop", "printer", printer, "--model", "A1", "--bed", "256", "256", "256",
+                      "--nozzle", ".4", "--interval", "50", "--since", "0")
+        common = ["--hours", "2", "--used", "roll=1", "--result", "mixed", "--source", "tabs"]
+        self.call("shop", "log", "first", "--printer", "desk", *common, rc=1)
+        for job, machine, rc in [("one", "desk", 0), ("two", "DESK", 1), ("three", "shop", 0)]:
+            self.call("shop", "log", job, "--printer", machine, *common, "--run", "001", rc=rc)
+        self.assertEqual(self.stock()["rolls"]["roll"]["remaining_g"], 98)
+        self.assertEqual(self.call("shop", "hours", "desk")["logged_h"], 2)
+
+    def test_filter_hours(self):
+        self.load()
+        cmd = ["shop", "hours", fixture.PRIVATE]
+        meter = [*cmd, "--meter", "Mintion"]
+        self.call(*meter, "--interval", "700", "--since", "699.99")
+        self.call(*cmd, "--meter", "nozzle", "--interval", "200")
+        before = self.call(*self.before, "--brief")["print_hours"]
+        self.assertEqual(before["meters"]["mintion"]["state"], "due_during_plate")
+        job = self.start()
+        self.call(*meter, "--reset", rc=1)
+        self.call("finish", job, "failed", "--hours", "-1", rc=1)
+        result = self.call("finish", job, "failed", "--hours", "1.5")["print_hours"]
+        self.assertEqual(result["logged_h"], 1.5)
+        self.assertEqual(result["meters"]["mintion"]["state"], "due")
+        self.assertEqual(self.call(*cmd), result)
+        self.call(*meter, "--interval", "700", rc=1)
+        self.call(*meter, "--reset")
+        corrected = self.call(*cmd, "--job", job, "--hours", "2")
+        self.assertEqual(corrected["meters"]["mintion"]["remaining_h"], 700)
+        self.assertEqual(corrected["meters"]["nozzle"]["used_h"], 2)
+        self.assertEqual(corrected["logged_h"], 2)
+
+    def test_hours_estimated_and_missing(self):
+        import print_hours
+        db = dict(events=[], jobs={})
+        jobs = [dict(id="a", printer="Desk", state="stopped", active_epoch=100, finish_epoch=5500),
+                dict(id="b", printer="Desk", state="finished"),
+                dict(id="c", printer="Desk", state="never-sent"),
+                dict(id="d", printer="Other", state="finished", print_hours=10)]
+        db["events"].append(dict(action="hours-meter", printer="desk", name="filter",
+                                 excluded=[], since=0, interval=700, at="2026-01-01"))
+        result = print_hours.summary(db, jobs, " desk ")
+        self.assertEqual(result["elapsed_estimate_h"], 1.5)
+        self.assertEqual(result["estimated_jobs"], ["a"])
+        self.assertEqual(result["unknown_jobs"], ["b"])
+        self.assertIsNone(result["meters"]["filter"]["remaining_h"])
+
+    def test_manual_hours_and_service_are_independent(self):
+        self.load()
+        self.call("shop", "printer", "desk", "--model", "A1", "--bed", "256", "256", "256",
+                  "--nozzle", ".4", "--interval", "50", "--since", "10")
+        self.call("shop", "hours", "desk", "--meter", "filter", "--interval", "700")
+        self.call("shop", "log", "manual1", "--printer", "desk", "--hours", "2", "--used",
+                  "roll=5", "--result", "fail")
+        self.call("shop", "service", "desk", "--note", "routine")
+        result = self.call("shop", "hours", "DESK")
+        self.assertEqual(result["meters"]["filter"]["remaining_h"], 698)
 
     def test_alias_cannot_evade_stock_or_active_send(self):
         self.load(1)

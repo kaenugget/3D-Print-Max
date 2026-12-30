@@ -1,9 +1,14 @@
 ---
 name: print-inventory
-description: Track physical filament rolls across AMS slots and external feeds, estimate runout before sending, reconcile startup waste and partial prints, and report monthly material usage and cost.
+description: Track physical filament rolls across AMS slots and external feeds, estimate runout before sending, reconcile startup waste and partial prints, and report monthly material usage and cost, and track printer hours and filter replacements.
 ---
 
 # Will this roll finish?
+
+For [mixed plates across chats](../print-send/SHOP.md#one-plate-assembled-from-several-chats), check `printmax shop runs PRINTER` first. Only the sending chat logs the final sliced plate, with one verified --run and repeated --source labels at activation. Other chats reuse the same job ID. Count time, filament and waste once per physical run. Never resend based on a missing record alone.
+
+
+For runtime or maintenance questions use [print hours](../print-send/SHOP.md#print-hours-and-filter-changes). Run `printmax shop hours PRINTER`. Distinguish elapsed estimates, unknown jobs and reported hours. Ask when the filter was fitted before starting its counter. Never reset on a reminder alone.
 
 Use the same local Print Max home as print-send. Run `printmax inventory status` first. From this folder substitute `python3 ../print-send/scripts/printmax.py` for printmax. Never infer a balance from a slot, roll colour or nominal capacity of a used spool.
 

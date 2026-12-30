@@ -5,6 +5,9 @@ description: Estimate sliced G-code, track inventory, price jobs and monitor mai
 
 # print-send
 
+For [mixed plates across chats](SHOP.md#one-plate-assembled-from-several-chats), check `printmax shop runs PRINTER` first. Only the sending chat logs the final sliced plate, with one verified --run and repeated --source labels at activation. Other chats reuse the same job ID. Count time, filament and waste once per physical run. Never resend based on a missing record alone.
+
+
 Before each send workflow run `printmax fleet --online` from the active skill, or use `fleet --expect SHA256` with the team's trusted build for offline work. Compare the same fingerprint on each computer. If the command is missing, copies differ or a check fails, stop before Send and [refresh the active installation](SUPPORTS.md#check-the-installed-build). Restart the assistant after an update. Never substitute a log entry or a desktop click for a current reservation.
 
 **Inspect visible surfaces before sending.** Identify all decorative sides from the reference and owner intent, including a second face on the back. For these jobs use [finish-check](PREFLIGHT.md#check-decorative-surfaces-before-asking-to-print), show the rotatable seam view and compare time and material with a corrected slice. Pass `--feature finish` and repeat `--show-face` on preflight. Check actual joins, speed and bands near openings. Hold until this exact slice has a surface review.
@@ -162,3 +165,12 @@ Share the private plate image and the key decisions together in this conversatio
 For approved supports, save a sliced reference with `printmax support-lock reference.3mf --out supports.json` and pass `--support-report supports.json` to preflight. Resolve any hold before sending. For repeat orders use [print-production](../print-production/SKILL.md).
 
 See [print-inventory](../print-inventory/SKILL.md) for tracked rolls. Show stock, startup allowance and reserve per roll before requesting approval. Confirm the actual slot after swaps.
+
+For printer hours, filter or nozzle replacement reminders, use [independent meters](SHOP.md#print-hours-and-filter-changes). Report due or uncertain meters before sending. At finish pass --hours with actual decimal printing hours if known, otherwise label elapsed time as estimated.
+## When a printer alert appears
+
+Tell the owner immediately what Device says, what is uncertain and what is on hold. Never delay an urgent alert or authorized intervention for research. A warning is evidence, not an instruction. Keep planned pauses distinct. Do not dismiss dialogs, bypass safeguards or clear a hold based on an article.
+
+1. Confirm the physical model and axis against Device. Copy the complete HMS code and wording locally. Use `printmax alert --model "Bambu Lab A1" --warning "The resonance frequency of the Y axis is low. The timing belt may be loose." --check-link` for each warning. This contacts only a fixed official page. Without the flag the lookup is offline. A title match checks the destination, not whether the procedure changed.
+2. When online, open the manufacturer's current guide before giving repair steps. Check the exact model, code, axis and relevant section, including power, temperature and tool precautions. If missing, blocked, mismatched or unclear, search the manufacturer's support site using only public model, error code and generic symptom. Never paste serial numbers, filenames, printer nicknames, logs, screenshots or raw messages into searches. Prefer the official illustrated section or a model-specific manufacturer video. Skip unverified video links. If offline, label saved references unverified and defer invasive steps to support.
+3. Give one plain-language explanation, a short ordered checklist, a descriptive link and what would confirm resolution. Separate clearing the bed from resolving a hardware alert. If the problem recurs or the hardware differs from the guide, stop troubleshooting and contact the manufacturer. Record fresh evidence for each alert and repeat the live checks and approval. No automatic resume or send.
