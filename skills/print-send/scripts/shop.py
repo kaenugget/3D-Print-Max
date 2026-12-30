@@ -118,6 +118,8 @@ def quote(a, db):
     for name, g in needs.items():
         s = db["spools"][name]
         totals += g * s["per_kg"] / 1000
+        if g <= s["remaining_g"] and g+s.get("reserve_g",0)+a.runs*s.get("startup_g",0)>s["remaining_g"]:
+            warnings.append(f"{name} insufficient after startup and reserve")
         if g > s["remaining_g"]:
             warnings.append(f"{name} short by {g - s['remaining_g']:.3f} g")
     hours = receipt["seconds"] * a.runs / 3600
@@ -155,7 +157,7 @@ def quote(a, db):
         material_cost=round(totals, 2),
         machines=sorted(machines, key=lambda x: (len(x["review"]), x["estimated_cost"])),
         slice=receipt,
-        note="Read-only comparison in your chosen currency. No availability or compatibility approval. Check physical slots, keep-outs and machine-specific settings. Stock changes only via log or weigh.",
+        note="Read-only comparison in your chosen currency. No availability or compatibility approval. Check physical slots, keep-outs and machine-specific settings. Tracked jobs also update stock.",
     )
 
 
@@ -168,6 +170,11 @@ def run(a):
             else dict(spools={}, printers={}, jobs={}, events=[])
         )
         printers, spools = db["printers"], db["spools"]
+        import inventory
+        history_path = file.with_name("jobs.json")
+        history = json.loads(history_path.read_text()) if history_path.exists() else []
+        inventory.reconcile(db, history)
+        allocated = inventory.busy(history)
         if a.action == "status":
             return dict(
                 printers={
@@ -179,6 +186,8 @@ def run(a):
                 recent_events=db["events"][-10:],
             )
         if a.action == "quote":
+            if allocated.intersection(a.spools) or any(spools[k].get("confidence")=="uncertain" for k in a.spools):
+                raise ValueError("Check active or uncertain rolls before quoting")
             return quote(a, db)
         key = a.id
         if not re.fullmatch(r"[\w.-]{1,100}", key):
@@ -205,16 +214,22 @@ def run(a):
             event.update(note=a.note, hours=printers[key]["since"])
             printers[key]["since"] = 0
         elif a.action == "weigh":
+            if key in allocated:
+                raise ValueError("Roll in use")
+            spools[key].update(confidence="measured",latest=None)
             event.update(before_g=spools[key]["remaining_g"], after_g=checked(a.grams))
             spools[key]["remaining_g"] = a.grams
         else:
-            if key in db["jobs"]:
+            if key in db["jobs"] or any(j["id"]==key for j in history):
                 raise ValueError("Job ID already logged. No deduction.")
             used = {}
             for pair in a.used:
                 k, g = pair.split("=")
                 if k in used:
                     raise ValueError("Supply one total per spool")
+                if k in allocated:
+                    raise ValueError("Roll in use")
+                spools[k]["latest"]=None
                 used[k] = checked(g)
                 if used[k] > spools[k]["remaining_g"]:
                     raise ValueError("Usage exceeds inventory. Reconcile net weight.")

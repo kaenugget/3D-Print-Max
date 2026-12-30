@@ -141,6 +141,7 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
         footer += " · Still to verify: " + ", ".join(
             card["unverified"] + ["physical spools", "printer status"]
         )
+    import inventory
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'{policy}">
 <title>{esc(items)} · Print review</title>
@@ -166,6 +167,7 @@ aside{{padding:12px 16px;background:#fff4df;color:#673610;border-radius:10px;mar
 <header><small>3D PRINT MAX · {"EXAMPLE" if example else "STUDIO ESTIMATE"}</small><strong>{state}</strong></header>
 <h1>{esc(items)}</h1>{esc(device)} · {esc(setting("curr_bed_type"))}
 <div class="metrics">{metrics}</div>
+{inventory.card_html(card)}
 {stability}<section>{figure}<div>{"".join(routes)}<div class="grid">{facts}</div>
 {"<b>Why these settings</b><ul>" + changes + "</ul>" if changes else ""}</div></section>
 <aside><b>{"Resolve before printing" if held else "Before sending"}</b><ul>{points}</ul></aside>

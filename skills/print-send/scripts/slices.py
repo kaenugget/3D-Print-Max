@@ -159,6 +159,8 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     support_layers, object_rows, object_id = set(), {}, None
     footprints_seen=footprints.Paths()
     extrusion = {}
+    startup = {}
+    layer_e = {}
     unmapped = False
     ironing = set()
     ramps, ramp_z, rising = set(), None, 0
@@ -314,11 +316,16 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     continue
                 delta = args["E"] if relative_e else args["E"] - e
                 e += delta
+                if budget and not count and relative_e is not None and delta > 0:
+                    startup[str(tool)] = startup.get(str(tool), 0) + delta
                 if delta <= 0 or not ("X" in args or "Y" in args or op in ("G2", "G3")):
                     if foundations and count and ("X" in args or "Y" in args or op in ("G2", "G3")):
                         audit.travel()
                     continue
                 if budget and count and relative_e is not None:
+                    if drawing is not None:
+                        layer = layer_e.setdefault(str(tool), {})
+                        layer[str(count)] = layer.get(str(count), 0) + delta
                     by_feature = extrusion.setdefault(str(tool),{})
                     label = feature or "Unknown"
                     by_feature[label] = by_feature.get(label,0) + delta
@@ -425,6 +432,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
         bridge_layers=sorted(bridges),
         support_layers=sorted(support_layers),
         footprint=footprints_seen.report((config.get("printer_settings_id") or [""])[0]),
+        layer_e_mm=layer_e, startup_positive_e_mm=startup,
         labelled_extrusion_mm={k:{f:round(v,4) for f,v in row.items()} for k,row in extrusion.items()},
         object_layers=object_rows, unmapped_deposition=unmapped,
         ironing_layers=sorted(ironing),

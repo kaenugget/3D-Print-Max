@@ -27,6 +27,7 @@ jobs:
       - name: Test skill copies, installation, planner, recipes, privacy and file locks
         run: |
           python -B -m unittest discover -s tests -p test_beta.py -v
+          python -B -m unittest discover -s tests -p test_inventory.py -v
           python -B -m unittest discover -s tests -p test_assembly.py -v
           python -B -m unittest discover -s tests -p test_strength.py -v
           python -B -m unittest discover -s tests -p test_agent_copies.py -v

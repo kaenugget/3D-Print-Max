@@ -19,7 +19,7 @@ CLIENTS = {
 }
 NAMES = tuple(
     "print-" + word
-    for word in ["guide", "model", "edit", "fit", "send", "watch", "recover", "production", "strength", "assembly"]
+    for word in ["guide", "model", "edit", "fit", "send", "watch", "recover", "production", "strength", "assembly", "inventory"]
 )
 RECEIPT = ".3d-print-max-install.json"
 VERSION = (
@@ -32,7 +32,7 @@ VERSION = (
 def configure(sub):
     sub.add_parser("clients", help="List assistant signals and installation paths without changing them")
     for action in ("install", "uninstall"):
-        p = sub.add_parser(action, help=f"{action.capitalize()} ten skills for one or more assistants")
+        p = sub.add_parser(action, help=f"{action.capitalize()} eleven skills for one or more assistants")
         p.add_argument(
             "clients",
             nargs="*" if action == "install" else "+",

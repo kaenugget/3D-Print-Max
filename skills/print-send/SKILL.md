@@ -158,3 +158,5 @@ Share the private plate image and the key decisions together in this conversatio
 ## Related checks
 
 For approved supports, save a sliced reference with `printmax support-lock reference.3mf --out supports.json` and pass `--support-report supports.json` to preflight. Resolve any hold before sending. For repeat orders use [print-production](../print-production/SKILL.md).
+
+See [print-inventory](../print-inventory/SKILL.md) for tracked rolls. Show stock, startup allowance and reserve per roll before requesting approval. Confirm the actual slot after swaps.

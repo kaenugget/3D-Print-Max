@@ -29,3 +29,5 @@ Run `printmax recover order.json --out replacements`. Quantities are a snapshot.
 Use the named 3MF plates from the new folder for independent objects. Combined STLs are fallback geometry. Verify orientation, build area, clips, brims, colour assignment, support and object separation in Studio. These layouts assume simultaneous printing. Slice again. Check the new object list and use [print-production](../print-production/SKILL.md) to revise the schedule. Show the owner what changed.
 
 To bind the order to its original plate, add a top-level `"slice":{"file":"job.3mf","plate":1,"sha256":"…"}` using the digest returned by progress. A stale plate blocks layout. Treat `group_part_count` as the number of named model parts affected together. Check the Device selection against those names and the sliced colours. A multi-part assembly may represent only one usable product.
+
+See [print-inventory](../print-inventory/SKILL.md) for tracked rolls. Reconcile interrupted jobs before budgeting replacements.

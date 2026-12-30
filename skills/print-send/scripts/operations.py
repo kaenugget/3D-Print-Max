@@ -340,7 +340,20 @@ def production(path):
     """Compare alternative single-printer recipes, using whole repeats of each plate."""
     plan = json.loads(path.read_text())
     target = count(plan["sets"])
+    from profiles import colour
     stock = plan["spools"]
+    if plan.get("inventory") is True:
+        import inventory, printlog
+        with printlog.locked():
+            ledger = Path(printlog.HOME)/"jobs.json"
+            history = json.loads(ledger.read_text()) if ledger.exists() else []
+            db = inventory.current(history)
+            for key in stock:
+                s = db["spools"][key]
+                require(key not in inventory.busy(history) and s.get("confidence")!="uncertain", "Check roll "+key)
+                stock[key] = dict(grams=s["remaining_g"], reserve=s.get("reserve_g",20),
+                                  per_kg=s["per_kg"],material=s["material"],colour=s["colour"],
+                                  extra=s.get("startup_g",0))
     per_set = plan["per_set"]
     good = plan.get("good", {})
     pending = plan.get("pending", {})
@@ -388,7 +401,8 @@ def production(path):
                         unverified.add(spool + " " + key)
                     if key in source:
                         require(
-                            info["settings"][field][i].lower() == source[key].lower(),
+                            (colour(info["settings"][field][i]) == colour(source[key]) if key == "colour"
+                             else info["settings"][field][i].lower() == source[key].lower()),
                             "Spool mismatch " + spool,
                         )
             plates.append((row, info))
@@ -418,7 +432,7 @@ def production(path):
                 for key, qty in row["output"].items():
                     extras[key] = runs * qty - deficit[key]
                 for spool, grams in zip(row["spools"], info["filament_grams"]):
-                    needs[spool] = needs.get(spool, 0) + grams * runs
+                    needs[spool] = needs.get(spool, 0) + (grams + (amount(stock[spool].get("extra",0)) if grams else 0)) * runs
                 schedule.append(
                     dict(
                         file=row["file"],

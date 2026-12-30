@@ -33,6 +33,7 @@ import prepare
 import trials
 import estimates
 import shop
+import inventory
 import intent
 import advisor
 import owner
@@ -146,7 +147,7 @@ def preflight(a, catalog):
     gui_sha = checksum(a.gui)
     points = artwork_points(a.artwork)
     spec = json.loads(a.fit_spec.read_text()) if a.fit_spec else None
-    gui = slices.inspect(a.gui, a.plate, spec, coverage=points, foundations=True)
+    gui = slices.inspect(a.gui, a.plate, spec, coverage=points, foundations=True, budget=True)
     settings = gui["settings"]
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
@@ -294,7 +295,7 @@ def feedback(job):
         state=job["state"],
         slices=job["metrics"],
         differences=job["differences"],
-        warnings=job["issues"],
+        warnings=[w for w in job["issues"] if w not in job.get("inventory", {}).get("holds", [])],
         interventions_and_failures=job["events"],
         unassessed=job["unassessed"],
         suggestions=suggestions,
@@ -333,6 +334,9 @@ def update(a, report=None):
             prior_review = intent.previous(a, history) or {}
             intent.bind(a, report, history)
             gui = report["gui"]
+            report["inventory"] = inventory.plan(inventory.current(history), a.printer, a.nozzle,
+                report["routes"], gui, a.inventory_flow, history)
+            report["issues"].extend(report["inventory"]["holds"])
             key = profiles.fingerprint(
                 [a.printer, a.job, a.plate, gui["sha256"], report["project_sha"], report["mappings"],
                  report["routes"], report["artwork"], report["self_review"]]
@@ -347,7 +351,7 @@ def update(a, report=None):
                     id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
                 )
             job.update(
-                approval=None, items={}, nozzle=a.nozzle, checks_build=report["fleet"]["running"],
+                inventory=report["inventory"], approval=None, items={}, nozzle=a.nozzle, checks_build=report["fleet"]["running"],
                 live_warnings=prior_review.get("live_warnings", []),
                 warning_history=prior_review.get("warning_history", []),
                 joint_image=report.pop("_joint_image", None),
@@ -402,7 +406,11 @@ def update(a, report=None):
                     raise ValueError("Requires a current plate check, idle printer and explicit go")
                 if checksum(a.gui) != job["gui_sha"]:
                     raise ValueError("Slice changed. Repeat preflight and plate check.")
-                inspected = slices.inspect(a.gui, job["plate"], foundations=True)
+                inspected = slices.inspect(a.gui, job["plate"], foundations=True, budget=True)
+                stock = inventory.plan(inventory.current(history), job["printer"], job["nozzle"],
+                                       job["routes"], inspected, a.flow_cal, history)
+                if stock["holds"] or stock != job.get("inventory"):
+                    raise ValueError("Roll assignment or balance changed. Repeat preflight and review.")
                 support_review.verify(inspected["foundations"], job, require_clear=True)
                 if checksum(a.gui) != job["gui_sha"]:
                     raise ValueError("Export changed during support verification.")
@@ -462,6 +470,10 @@ def update(a, report=None):
                 entries = printlog.read()
                 entry = next(e for e in entries if e.get("job_id") == job["id"])
                 entry["outcome"] = job["state"] = a.outcome
+                if a.through_layer is not None:
+                    if a.outcome not in ("failed","stopped") or not 0 <= a.through_layer <= job["metrics"]["gui"]["layers"]:
+                        raise ValueError("Provide a valid last completed layer for a failed or stopped job")
+                    job["through_layer"] = a.through_layer
                 job["finished_at"] = printlog.now()
                 printlog.write(entries)
             elif (
@@ -483,6 +495,11 @@ def update(a, report=None):
             response["monitoring_started"] = False
             response["watch_command"]="printmax watch start --job "+job["id"]+(" --observe-only" if job["observe_only"] else "")
         if a.cmd == "finish" and job["state"] in lessons.TERMINAL:
+            if job.get("inventory", {}).get("tracked"):
+                try:
+                    response["usage"] = inventory.current(history)["jobs"][job["id"]]
+                except (ValueError, OSError, KeyError, TypeError):
+                    response["inventory_warning"] = "Outcome saved. Check inventory status before reuse."
             response["physical_review"] = lessons.record(job, [])
             response["items"] = job.get("items", {})
             response["physical_yield"] = "unknown"
@@ -559,6 +576,7 @@ def parser():
         else:
             p.add_argument("file")
         if verb == "preflight":
+            p.add_argument("--inventory-flow", choices=("auto","on","off","none"), default="auto", help="Expected calibration option for estimating learned overhead. Preview rechecks the selected option.")
             context(p)
             intent.configure(p)
             p.add_argument("--batch-size", type=int, help="Total pieces requested across the order")
@@ -612,6 +630,7 @@ def parser():
             p.add_argument("--device-state", required=True)
         else:
             p.add_argument("outcome", choices=["ok", "finished", "failed", "stopped", "never-sent"])
+            p.add_argument("--through-layer", type=int, help="Last fully completed layer on a stopped or failed job")
             p.add_argument("--verified-unsent", action="store_true")
     for name, help_text in DESIGN.items():
         sub.add_parser(name, help=help_text)
@@ -636,6 +655,7 @@ def parser():
     trials.configure(sub)
     estimates.configure(sub)
     shop.configure(sub)
+    inventory.configure(sub)
     operations.configure(sub)
     sub.add_parser("plan", help="Plan tests, design checks and a plate budget. See plan --help.")
     sub.add_parser("gauge", help="Make a dimensioned bore test strip. See gauge --help.")
@@ -761,6 +781,9 @@ def main():
     elif a.cmd == "estimate":
         result = estimates.read(a.file, a.plate, a.density, a.diameter)
         ok = result["status"] == "estimate"
+    elif a.cmd == "inventory":
+        with printlog.locked():
+            result = inventory.run(a, jobs())
     elif a.cmd == "shop":
         result = shop.run(a)
     elif a.cmd == "trial":
@@ -787,7 +810,7 @@ def main():
         ok = not result["issues"]
         if a.brief:
             result = dict(job=result["job"], fleet=result["fleet"], name=a.job, printer=a.printer, plate=a.plate,
-                          studio=metrics(result["gui"]), routes=result["routes"], changes=result["changes"],
+                          studio=metrics(result["gui"]), inventory=result["inventory"], routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
                           support_checks=support_review.brief(result["support_checks"]),
                           in_place=result.get("in_place"),

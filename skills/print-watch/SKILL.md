@@ -247,3 +247,5 @@ Keep the pending action visible through missing observations. A confirmed return
 ## Related checks
 
 For a loose or failed part, use [print-recover](../print-recover/SKILL.md) with the matching sliced export and current layer. Identify affected group members before discussing a skip. Leave that decision and action with the operator.
+
+See [print-inventory](../print-inventory/SKILL.md) for tracked rolls. Finish the tracked job once. For a stopped job ask for a scale reading before reusing the roll.

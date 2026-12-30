@@ -161,7 +161,14 @@ def create(a, job, history, checksum):
         if price is not None and grams is not None
         else None
     )
-    holds = list(job["issues"]) + gui["errors"] + reviews[0]["check"]["holds"]
+    import inventory
+    stock = inventory.plan(inventory.current(history), job["printer"], job["nozzle"],
+                           job["routes"], gui, a.flow_cal, history)
+    job["inventory"] = stock
+    if stock["tracked"]:
+        job["layer_e"] = gui["layer_e_mm"]
+        job["extrusion"] = dict(labelled_mm=gui["labelled_extrusion_mm"], startup_positive_e_mm=gui["startup_positive_e_mm"])
+    holds = list(stock["holds"]) + list(job["issues"]) + gui["errors"] + reviews[0]["check"]["holds"]
     if info.get("stability") != gui["footprint"]["stability"]:
         raise ValueError("Repeat preflight with the current stability checks")
     if not image.drawn:
@@ -223,6 +230,7 @@ def create(a, job, history, checksum):
         "plate": job["plate"],
         "items": items,
         "studio": job["metrics"]["gui"],
+        "inventory": stock,
         "filament_grams": gui.get("filament_grams"),
         "cli": job["metrics"]["cli"],
         "differences": job["differences"],
@@ -300,6 +308,7 @@ def create(a, job, history, checksum):
                     "printer",
                     "plate",
                     "items",
+                    "inventory",
                     "studio",
                     "material_cost",
                     "options",

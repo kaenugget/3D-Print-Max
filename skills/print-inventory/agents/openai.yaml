@@ -1,0 +1,4 @@
+interface:
+  display_name: "Print Inventory"
+  short_description: "Track rolls, predict shortages and reconcile waste"
+  default_prompt: "Use $print-inventory to check how much filament remains and whether my next plate fits."
