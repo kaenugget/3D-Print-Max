@@ -60,9 +60,14 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
             base = (f'X {risk["x_mm"]} × Y {risk["y_mm"]} mm' if risk["x_mm"] is not None
                     else "base unverified")
             brim_note = "Brim paths detected, check contact" if risk["brim_paths"] else "No matching brim paths verified"
-            turn = " Compare a quarter-turn to widen the base along bed travel." if risk["turn_90"] else ""
+            turn = ("A quarter-turn would clear this screen." if risk["turn_90_clears"]
+                    else "A quarter-turn would still require review.")
             ratio = f' · {risk["height_to_base"]}× the narrow span' if risk["height_to_base"] else ""
-            lines.append(f'<li>{esc(risk["height_mm"])} mm tall · {esc(base)}{esc(ratio)}. {brim_note}.{turn}</li>')
+            rules = ". ".join(risk["rules"])
+            lines.append(
+                f'<li>{esc(risk["height_mm"])} mm tall · {esc(base)}{esc(ratio)}. {esc(rules)}. '
+                f'{turn} {brim_note}. {esc(risk["brim_note"])}</li>'
+            )
         note = card.get("self_review", {}).get("stability_review")
         stability = '<aside><b>Check stability</b><ul>' + "".join(lines) + '</ul>' + esc(note or "") + '</aside>'
     routes = []

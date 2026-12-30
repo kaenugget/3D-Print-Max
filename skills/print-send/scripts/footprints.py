@@ -3,6 +3,20 @@
 import math
 
 
+def stability_rules(height, narrow, bed_span):
+    """Return every matching rule, using unrounded measurements."""
+    if narrow <= 0.001:
+        return ["Height ≥ 100 mm with no measurable base"] if height >= 100 else []
+    rules = []
+    if bed_span is not None and bed_span > 0.001 and height / bed_span >= 3:
+        rules.append(f"Height ≥ 3× bed-axis span (Y {bed_span:.2f} mm)")
+    if height >= 150 and height / narrow >= 2.5:
+        rules.append(f"Height ≥ 150 mm and ≥ 2.5× narrow span ({narrow:.2f} mm)")
+    if height / narrow >= 4:
+        rules.append(f"Height ≥ 4× narrow span ({narrow:.2f} mm)")
+    return rules
+
+
 class Paths:
     def __init__(self):
         self.groups = []
@@ -68,25 +82,26 @@ class Paths:
             spans = []
             for angle in range(0, 180, 5) if points else ():
                 c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-                projection = [x*c + y*s for x, y in points]
+                # Avoid cos(90°) rounding the Y span up at an inclusive threshold.
+                projection = [y for _, y in points] if angle == 90 else [x*c + y*s for x, y in points]
                 spans.append(max(projection) - min(projection))
             narrow = min(spans, default=0)
             ratio = height / narrow if narrow > 0.001 else None
             y = spans[18] if spans else 0
-            along = height / y if y > 0.001 else None
-            if ratio is not None and ratio < 4 and not (
-                (a1 and along and along >= 3) or (height >= 150 and ratio >= 2.5)
-            ):
+            x = spans[0] if spans else 0
+            rules = stability_rules(height, narrow, y if a1 else None)
+            if not rules:
                 continue
-            if ratio is None and height < 100:
-                continue
+            rotated = stability_rules(height, narrow, x if a1 else None)
             risks.append(dict(object_id=marker, height_mm=round(height, 2),
-                              x_mm=round(spans[0], 2) if spans else None,
+                              x_mm=round(x, 2) if spans else None,
                               y_mm=round(y, 2) if spans else None,
                               narrow_mm=round(narrow, 2) if spans else None,
                               height_to_base=round(ratio, 2) if ratio else None,
+                              rules=rules, turn_90_clears=not rotated,
+                              brim_note="Brims do not count toward the base span.",
                               brim_paths=marker in brims, moving_bed_y=a1,
-                              turn_90=bool(a1 and spans and spans[0] > y*1.2)))
+                              turn_90=bool(a1 and x > y*1.2)))
         return risks
 
     def report(self, machine=""):

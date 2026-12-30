@@ -1,7 +1,9 @@
 import argparse
 import json
+import re
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -16,6 +18,29 @@ class Samples(unittest.TestCase):
         p = argparse.ArgumentParser()
         workbench.configure(p.add_subparsers(dest="cmd"))
         return workbench.run(p.parse_args(args))
+
+    def test_release_docs(self):
+        root = Path(__file__).resolve().parents[1]
+        version = (root / "skills/print-send/VERSION").read_text().strip()
+        package = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        wheel = package["project"]["version"]
+        self.assertEqual(wheel, version.replace("-beta.", "b"))
+        install = (root / "docs/INSTALL.md").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"releases/(?:tag|download)/([^/)\s]+)", install),
+                         [f"v{version}", f"v{version}"])
+        self.assertIn(f"/download/v{version}/three_d_print_max-{wheel}-py3-none-any.whl", install)
+
+        skills = str(len(list((root / "skills").glob("*/SKILL.md"))))
+        kits = str(len(workbench.MODELS))
+        for name, skill_mentions, kit_mentions in (
+            ("README.md", 2, 2), ("docs/INSTALL.md", 3, 3), ("MODELS.md", 0, 1)
+        ):
+            with self.subTest(document=name):
+                text = (root / name).read_text(encoding="utf-8")
+                self.assertEqual(re.findall(r"(\d+) (?:print )?skills\b", text),
+                                 [skills] * skill_mentions)
+                self.assertEqual(re.findall(r"(\d+) (?:(?:test|printable) )?kits\b", text),
+                                 [kits] * kit_mentions)
 
     def test_library(self):
         models = self.cli("library")["models"]
