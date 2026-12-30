@@ -2,6 +2,8 @@
 
 Start with what you want the part to do. Each of these **39 kits** gives you and your assistant a model to inspect, a small experiment to try and something to look for after printing.
 
+The other three folders in [the workshop](examples/workshop/) show [workflows](WORKFLOWS.md) and are separate from the kit count. See [grouped placement](examples/workshop/packed/report.json), [support comparison](examples/workshop/support-comparison/report.json) and [outline tracing](examples/workshop/trace/traced.stl).
+
 [Start here](#where-should-i-start) · [Lettering](#will-the-letters-survive-slicing) · [Layer lines](#which-lines-can-you-see) · [Easy support removal](#support-release-experiment)
 
 [Clips and moving parts](#clips-and-moving-parts) · [Print in place](#print-in-place) · [Gears and locks](#choose-a-mechanism) · [Leaks](#where-is-the-water-getting-out) · [Holes and fasteners](#holes-and-fasteners) · [Colour and finish](#colour-and-finish) · [Filament and supports](#filament-and-supports)

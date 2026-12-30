@@ -8,7 +8,7 @@ Would you have known to ask about line width, colour depth and seam placement? Y
 
 **3D Print Max teaches your assistant to bring those things up before you print.** Tell it what you're making and which face needs to look good. It can inspect the model, suggest a small test, edit a copy and check the paths your slicer actually produced. You keep using your usual slicer.
 
-[Install the eleven skills](docs/INSTALL.md) · [Try it in a chat](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Browse 39 printable kits](MODELS.md)
+[Install the 11 skills](docs/INSTALL.md) · [Try it in a chat](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Browse 39 printable kits](MODELS.md)
 
 ## “How do I make this print look better?”
 
@@ -64,7 +64,7 @@ In a [small test with two local AI models](docs/BENCHMARK.md), both missed the w
 
 ## The drawer that came off the bed at layer 880
 
-Studio estimated nearly ten hours for my under-desk drawer. By layer 880 of 1,000, the drawer had come loose and the printer was laying down loops of white filament.
+Studio estimated nearly ten hours for my 200 mm tall under-desk drawer. By layer 880 of 1,000, the drawer had come loose and the printer was laying down loops of white filament.
 
 <img src="docs/drawer-watch.png" width="600" alt="Loose white filament across the empty build plate and the assistant’s report that it pressed Pause">
 
@@ -99,7 +99,7 @@ We don’t know what knocked the drawer loose. [Preflight](skills/print-send/PRE
 python3 printmax install auto --dry-run
 ```
 
-Review the detected assistants, remove `--dry-run` to install and start a fresh session. The eleven skills share the reference kits and can [look up the same local notes](docs/ASSISTANTS.md#switch-assistants).
+Review the detected assistants, remove `--dry-run` to install and start a fresh session. The 11 skills share the reference kits and can [look up the same local notes](docs/ASSISTANTS.md#switch-assistants).
 
 [Installation options](docs/INSTALL.md) · [Read-only MCP tools](docs/ASSISTANTS.md#connect-a-local-mcp-client) · [All workflows](WORKFLOWS.md)
 
