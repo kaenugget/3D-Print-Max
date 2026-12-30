@@ -1,11 +1,20 @@
 import json
 import unittest
+from unittest import mock
 
 import test_printmax as fixture
+import inventory
+import stock_inputs
 
 
 class Inventory(unittest.TestCase):
-    setUp = fixture.Max.setUp
+    def setUp(self):
+        fixture.Max.setUp(self)
+        # In-process reads and saves must never reach the owner's real ledger.
+        home = mock.patch.object(inventory.printlog, "HOME", str(self.root))
+        home.start()
+        self.addCleanup(home.stop)
+
     call = fixture.Max.call
     store = fixture.Max.store
     approval = fixture.Max.approval
@@ -115,6 +124,156 @@ class Inventory(unittest.TestCase):
         self.call("shop", "printer", "My Printer", *options)
         self.assertIn("already registered", self.call("shop", "printer", "my   PRINTER", *options, rc=1))
         self.call("shop", "service", " MY printer ", "--note", "checked")
+
+    def test_padded_slot_cannot_replace_active_mapping(self):
+        self.load()
+        self.load(key="other", slot="A2")
+        self.start()
+        path = self.root / "shop.json"
+        before = path.read_bytes()
+        self.call("inventory", "load", fixture.PRIVATE, " a1 ", "other", rc=1)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_invalid_roll_records_hold_without_mutation(self):
+        self.load()
+        path = self.root / "shop.json"
+        baseline = path.read_text()
+        for field, value in (("remaining_g", True), ("reserve_g", -10), ("startup_g", float("inf")),
+                             ("confidence", "<script>"), ("colour", None)):
+            with self.subTest(field=field):
+                db = json.loads(baseline)
+                db["spools"]["roll"][field] = value
+                path.write_text(json.dumps(db))
+                before = path.read_bytes()
+                self.assertIn("Invalid roll data", self.call(*self.before, rc=1))
+                self.assertEqual(path.read_bytes(), before)
+        path.write_text('{"slots":{},' + baseline.lstrip()[1:])
+        self.assertIn("Duplicate JSON field", self.call("shop", "status", rc=1))
+        db = json.loads(baseline)
+        db["slots"][fixture.PRIVATE]["A2"] = "roll"
+        path.write_text(json.dumps(db))
+        self.assertIn("duplicate roll", self.call("inventory", "status", rc=1))
+
+    def test_weights_require_exact_positive_tools(self):
+        self.assertTrue(stock_inputs.valid_weights([0, 1.5], {"1"}))
+        for invalid in (True, -1, float("inf"), float("nan"), "1", None, 0):
+            self.assertFalse(stock_inputs.valid_weights([invalid], {"0"}))
+        self.assertFalse(stock_inputs.valid_weights([1, 2], {"0"}))
+        self.assertFalse(stock_inputs.valid_weights([1], {"0", "-1"}))
+
+    def test_only_ten_latest_matching_samples_count(self):
+        self.load()
+        args = self.before.copy()
+        args[-1] = "0: a1 :PLA:black"
+        row = self.call(*args)["inventory"]["rolls"][0]
+        self.assertEqual(row["slot"], "A1")
+        path = self.root / "shop.json"
+        db = json.loads(path.read_text())
+        for i in range(25):
+            db["jobs"][str(i)] = dict(context=row["context"], result="finished",
+                                      actual={"roll": 10 if i < 15 else 3}, slice={"roll": 1})
+        plan = inventory.plan(db, fixture.PRIVATE, .4,
+                              {"0": dict(slot="A1", material="PLA", colour="black")},
+                              {"filament_grams": [1]}, row["context"][-1], [])
+        self.assertEqual(plan["rolls"][0]["samples"], 10)
+        self.assertEqual(plan["rolls"][0]["extra_g"], 2)
+
+    def test_invalid_history_cannot_release_busy_roll(self):
+        self.load()
+        self.start()
+        path = self.root / "jobs.json"
+        records = json.loads(path.read_text())
+        for bad in (records + records, [dict(records[0], state="actve")]):
+            path.write_text(json.dumps(bad))
+            before = path.read_bytes()
+            self.assertIn("Invalid job", self.call(*self.before, rc=1))
+            self.assertIn("Invalid job", self.call("inventory", "manual", "other", "roll", "1", rc=1))
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_damaged_rows_hold_with_index_and_no_mutation(self):
+        self.load()
+        job = self.start()
+        self.call("finish", job, "stopped", "--through-layer", "1")
+        history = json.loads((self.root / "jobs.json").read_text())
+        db = inventory.read()
+        db["jobs"].clear()
+        baseline = json.dumps(db)
+        row = history[0]["inventory"]["rolls"][0]
+        damaged = [("slice_g", -1), ("extra_g", float("nan")), ("remaining_g", True), ("reserve_g", None),
+                   ("after_g", float("inf")), ("tool", "-1"), ("slot", " "), ("roll", 3)]
+        cases = [(k, dict(inventory=dict(tracked=True, rolls=[dict(row, **{k: v})]))) for k, v in damaged]
+        cases += [("duplicate", dict(inventory=dict(tracked=True, rolls=[row, dict(row, tool="1")]))),
+                  ("inventory", dict(inventory=None)), ("finished_at", dict(finished_at="soon")),
+                  ("through_layer", dict(through_layer=-1)),
+                  ("layer_e", dict(layer_e={"0": {"1": -5, "2": 10}})),
+                  ("Unknown roll", dict(inventory=dict(tracked=True, rolls=[dict(row, roll="gone")])))]
+        earlier = dict(id="earlier", printer="Other", state="ready")
+        for word, change in cases:
+            with self.subTest(word=word, change=change):
+                with self.assertRaisesRegex(ValueError, f"{word}.*index 1"):
+                    inventory.reconcile(db, [earlier, dict(history[0], **change)])
+                self.assertEqual(json.dumps(db), baseline)
+        unfinished = {k: v for k, v in history[0].items() if k != "finished_at"}
+        with self.assertRaisesRegex(ValueError, "finished_at.*index 0"):
+            inventory.reconcile(db, [unfinished])
+
+    def test_missing_active_inventory_cannot_free_rolls(self):
+        self.load()
+        db = inventory.read()
+        for state in ("reserved", "active"):
+            job = dict(id="job", printer=fixture.PRIVATE.upper(), state=state)
+            for change in ({}, dict(inventory={}), dict(inventory=dict(tracked=True, rolls=[]))):
+                with self.subTest(state=state, change=change):
+                    with self.assertRaisesRegex(ValueError, "index 0"):
+                        inventory.reconcile(db, [dict(job, **change)])
+            inventory.reconcile(db, [dict(job, inventory=dict(tracked=False, rolls=[], holds=[]))])
+            inventory.reconcile(db, [dict(job, printer="Untracked")])
+        inventory.reconcile(db, [dict(id="old", printer=fixture.PRIVATE, state="finished")])
+
+    def test_held_conflict_does_not_block_history(self):
+        self.load()
+        row = self.call(*self.before)["inventory"]["rolls"][0]
+        rows = [row, dict(row, tool="1")]
+        job = dict(id="job", printer=fixture.PRIVATE, state="hold", inventory=dict(tracked=True, rolls=rows))
+        stock_inputs.validate_history([job])
+        with self.assertRaisesRegex(ValueError, "duplicate slot"):
+            stock_inputs.validate_history([dict(job, state="active")])
+
+    def test_invalid_ledger_is_never_saved(self):
+        self.load()
+        path = self.root / "shop.json"
+        before = path.read_bytes()
+        db = json.loads(before)
+        db["spools"]["roll"]["remaining_g"] = -1
+        with self.assertRaisesRegex(ValueError, "Invalid roll data"):
+            inventory.save(db)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_legacy_padded_slots(self):
+        self.load()
+        self.load(key="other", slot="A2")
+        path = self.root / "shop.json"
+        db = json.loads(path.read_text())
+        db["slots"][fixture.PRIVATE] = {" a1 ": "roll"}
+        path.write_text(json.dumps(db))
+        self.assertEqual(self.stock()["slots"][fixture.PRIVATE], {"A1": "roll"})
+        self.call(*self.before)
+        db["slots"][fixture.PRIVATE]["A1"] = "other"
+        path.write_text(json.dumps(db))
+        before = path.read_bytes()
+        with self.assertRaises(ValueError) as caught:
+            stock_inputs.read_ledger(path)
+        self.assertIn("Ambiguous slot 'A1'", str(caught.exception))
+        self.assertIn(repr(fixture.PRIVATE), str(caught.exception))
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_production_rejects_duplicate_history_fields(self):
+        self.load()
+        (self.root / "jobs.json").write_text(
+            '[{"id":"x","printer":"P","state":"active","state":"finished"}]')
+        spec = self.root / "plan.json"
+        spec.write_text(json.dumps(dict(sets=1, inventory=True, spools={"roll": {}})))
+        self.assertIn("Duplicate JSON field", self.call("production", spec, rc=1))
 
     def test_short_and_stale(self):
         self.load(23)

@@ -9,6 +9,8 @@ from statistics import median
 import printlog
 import profiles
 import shop
+from stock_inputs import (ENDED, LIVE, Ledger, read_ledger, slot_key, valid_weights,
+                          validate_history, validate_ledger)
 
 
 def configure(sub):
@@ -40,20 +42,16 @@ def configure(sub):
         p.add_argument("grams", type=float)
 
 
-def save(db):
+def save(db: Ledger) -> None:
+    validate_ledger(db)
     printlog.atomic(
         Path(printlog.HOME) / "shop.json",
         json.dumps(db, allow_nan=False, indent=2) + "\n",
     )
 
 
-def read():
-    path = Path(printlog.HOME) / "shop.json"
-    return (
-        json.loads(path.read_text())
-        if path.exists()
-        else dict(spools={}, printers={}, jobs={}, events=[])
-    )
+def read() -> Ledger:
+    return read_ledger(Path(printlog.HOME) / "shop.json")
 
 
 def printer_key(name: str) -> str:
@@ -63,7 +61,7 @@ def printer_key(name: str) -> str:
     return key
 
 
-def resolve_printer(db, history, name: str) -> str:
+def resolve_printer(db: Ledger, history: list[dict], name: str) -> str:
     """Keep the unique stored spelling, never merge conflicting device records."""
     key = printer_key(name)
     labels = set(db.get("printers", {})) | set(db.get("slots", {}))
@@ -75,7 +73,7 @@ def resolve_printer(db, history, name: str) -> str:
     return matches[0] if matches else " ".join(name.split())
 
 
-def busy(history):
+def busy(history: list[dict]) -> set[str]:
     return {
         row["roll"]
         for job in history
@@ -91,12 +89,7 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
         return dict(tracked=False, rolls=[], holds=[])
     holds, rows = [], []
     weights = gui.get("filament_grams") or []
-    if (
-        not routes
-        or not weights
-        or any(g and str(i) not in routes for i, g in enumerate(weights))
-        or any(int(t) >= len(weights) or not weights[int(t)] > 0 for t in routes)
-    ):
+    if not valid_weights(weights, set(routes)):
         return dict(
             tracked=True, rolls=[], holds=["Unresolved per-tool sliced weights"]
         )
@@ -107,9 +100,9 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
         else:
             holds.append("Unknown starting tool")
     allocated = busy(history)
-    routed = {slots.get(r['slot'].upper()) for r in routes.values()}
+    routed = {slots.get(slot_key(r["slot"])) for r in routes.values()}
     for t, route in routes.items():
-        slot = route["slot"].upper()
+        slot = slot_key(route["slot"])
         key = slots.get(slot)
         if not key:
             holds.append(f"{slot} has no assigned roll")
@@ -131,16 +124,18 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
             s["colour"].casefold(),
             flow,
         ]
-        samples = [
-            j["actual"][key] - j["slice"][key]
-            for j in db["jobs"].values()
-            if j.get("context") == context
-            and key in j.get("actual", {})
-            and j["result"] in ("ok", "finished")
-        ]
-        learned = max(0, median(samples[-10:])) if len(samples) >= 3 else 0
+        # Only single-tool receipts identify how much extra that first roll used.
+        samples = []
+        if len(routes) == 1:
+            for event in reversed(db["jobs"].values()):
+                if (event.get("context") == context and key in event.get("actual", {})
+                        and event["result"] in ("ok", "finished")):
+                    samples.append(event["actual"][key] - event["slice"][key])
+                    if len(samples) == 10:
+                        break
+        learned = max(0, median(samples)) if len(samples) >= 3 else 0
         extra = max(
-            s["startup_g"] if t == first else 0, learned if len(routes) == 1 else 0
+            s["startup_g"] if t == first else 0, learned
         )
         left = round(s["remaining_g"] - grams - extra, 6)
         margin = round(left - s["reserve_g"], 6)
@@ -183,7 +178,26 @@ def plan(db, printer, nozzle, routes, gui, flow, history):
     )
 
 
+def check_rolls(db: Ledger, history: list[dict]) -> None:
+    """Every sent job must account for its rolls before any balance changes or roll is offered."""
+    validate_history(history)
+    tracked = {printer_key(name) for name in db.get("slots", {})}
+    for index, job in enumerate(history):
+        stock, live = job.get("inventory", {}), job["state"] in LIVE
+        rows = stock.get("rolls", [])
+        if live and not rows and stock.get("tracked") is not False and printer_key(job["printer"]) in tracked:
+            raise ValueError(f"Missing inventory for the {job['state']} job at history index {index}. "
+                             "Verify the printer and finish that job before using its rolls.")
+        if not live and (job["state"] not in ENDED or job["id"] in db["jobs"]):
+            continue
+        if any(row["roll"] not in db["spools"] for row in rows):
+            raise ValueError(f"Unknown roll for the job at history index {index}. Recover its stock record.")
+        if rows and not live and "finished_at" not in job:
+            raise ValueError(f"Missing finished_at for the job at history index {index}.")
+
+
 def reconcile(db, history):
+    check_rolls(db, history)
     changed = False
     for job in history:
         rows = job.get("inventory", {}).get("rolls", [])
@@ -320,7 +334,8 @@ def run(a, history):
         )
     k = a.roll
     s = db["spools"][k]
-    if k in busy(history):
+    allocated = busy(history)
+    if k in allocated:
         raise ValueError(
             "Roll in use. Resolve the active job before adjusting inventory."
         )
@@ -328,16 +343,14 @@ def run(a, history):
     if a.action == "load":
         slots = db.setdefault("slots", {})
         dest = slots.setdefault(resolve_printer(db, history, a.printer), {})
-        if (
-            dest.get(a.slot.upper()) in busy(history)
-            or not a.slot.strip()
-        ):
+        target = slot_key(a.slot)
+        if dest.get(target) in allocated:
             raise ValueError("Check printer and slot availability")
         for mapping in slots.values():
             for slot in list(mapping):
                 if mapping[slot] == k:
                     del mapping[slot]
-        dest[a.slot.upper()] = k
+        dest[target] = k
         s.update(
             reserve_g=shop.checked(s.get("reserve_g", 20) if a.reserve is None else a.reserve),
             startup_g=shop.checked(s.get("startup_g", 0) if a.startup is None else a.startup),
@@ -399,7 +412,7 @@ def card_html(card):
         colour = "#953e0e" if r["margin_g"] < 0 else "#11685c"
         label = "short of target" if r["margin_g"] < 0 else "above reserve"
         lines.append(
-            f'<div style="margin-top:6px">{escape(r["slot"])} · {escape(r["roll"])} · {r["remaining_g"]:g} g {r["confidence"]}</div>'
+            f'<div style="margin-top:6px">{escape(r["slot"])} · {escape(r["roll"])} · {r["remaining_g"]:g} g {escape(r["confidence"])}</div>'
             f'<div style="display:flex;overflow:hidden;background:#d6e8e4;height:8px;border-radius:8px;margin:7px 0">'
             f'<div style="background:#167c74;width:{need * 100 / total}%"></div>'
             f'<div style="background:#e7b05f;width:{r["reserve_g"] * 100 / total}%"></div></div>'

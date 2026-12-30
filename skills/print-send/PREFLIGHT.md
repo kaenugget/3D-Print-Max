@@ -165,3 +165,19 @@ Read `settings_review.footprint.stability` from preflight. For each flagged obje
 - A brim or quarter-turn alone does not clear the hold. After reviewing the final slice, repeat preflight with its current `--review-key`, `--geometry`, `--function` and `--stability-review` describing the evidence and mitigation. Leave it held if evidence is missing. These notes record human or agent judgment. They cannot measure adhesion or guarantee success. Watch for late lifting and sway as height increases.
 
 After a confirmed detachment, record `printmax review JOB_ID --check adhesion=fail --note "Detached late in the print"` on the closed job. Use the same `--case` for revisions on that printer. The latest explicit mixed or failed adhesion review triggers the hold even if the new slice is wider. A later explicit adhesion pass supersedes that history. A Finished status alone cannot clear it. Start a linked watch to carry the risk into monitoring.
+
+## Check decorative surfaces before asking to print
+
+Run this on the **actual Studio export** for decorative parts, customer-facing work and any requested finish. Preserve the original and compare a separate trial with the same plate contents and hardware. Omit `--standard` if no baseline exists.
+
+```sh
+printmax finish-check --file trial.gcode --standard original.gcode --show-face front --show-face back --out seam.html
+```
+
+Show the offline rotatable view and the time and grams difference. Describe both settings and observed paths. Front means minimum plate Y. Inspect each printed copy, opening and vertical band in Studio's seam and speed views. Starts include short restarted contours. They cannot identify every actual seam, prove extrusion pressure or predict a blemish. An opening can change wall speed, cooling and layer duration. Inspect the mesh first, then compare one change at a time.
+
+For a two-faced vase avoid placing the join through either face. Try painting the side seam or rotating the part 90 degrees. Check the actual starts after slicing. Recheck support direction, small bridges, footprint and eye walls. For smooth PLA compare a contour scarf with a conventional seam and inspect the ramp. On A1 0.4 PLA a 60 mm/s outer-wall ceiling is a trial. Keep calibrated limits on other setups. Avoid forcing scarf on texture, flexible materials and functional fits.
+
+Add `--feature finish` and repeat `--show-face` for each visible side on preflight. Preserve other review arguments. Use the returned key with `--review-key KEY --geometry "..." --function "..." --surface-review "..."` only after inspecting the exact paths. State where seams actually land, speed changes near openings, mitigating edits and remaining risk. If a seam crosses a decorative face, propose a corrected copy or obtain explicit owner acceptance of the tradeoff. Missing wall evidence stays on hold. Never treat a bridge review as cosmetic approval.
+
+After cooling, use `printmax review JOB_ID --check finish=pass --note "…"` only for an owner-confirmed pass. Record fail or unknown otherwise. Use a stable case and a specific setup including filament lot and orientation. Matching recorded settings are advice. Reinspect every slice.

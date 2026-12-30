@@ -183,7 +183,7 @@ def regions(report):
     for r in report.get("proof", {}).get("checks", []):
         route = report["routes"].get(str(r["tool"]), {})
         correct = (
-            r["slot"] == route.get("slot")
+            r["slot"].strip().upper() == route.get("slot", "").strip().upper()
             and r["colour"] == route.get("colour")
             and route.get("slice_colour")
             and profiles.colour(route["slice_colour"]) == r["colour"]

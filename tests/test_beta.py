@@ -58,8 +58,10 @@ class FirstUse(unittest.TestCase):
 
     def test_fleet_detects_guide_data_drift(self):
         self.cli("install", "claude")
-        for name in ("materials.csv", "setting-keys.txt", "community.json"):
-            path = self.root / ".claude/skills/print-guide/data" / name
+        for name in ("print-guide/data/materials.csv", "print-guide/data/setting-keys.txt",
+                     "print-guide/data/community.json", "print-edit/scripts/story_template.html",
+                     "print-send/agents/openai.yaml", "print-fit/examples/slider.json"):
+            path = self.root / ".claude/skills" / name
             original = path.read_bytes()
             path.write_bytes(b"")
             self.cli("fleet", rc=2)

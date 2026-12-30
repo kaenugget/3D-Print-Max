@@ -92,7 +92,7 @@ def verify_design(a, gui, routes, issues):
     issues.extend(proof["holds"])
     for region in proof["checks"]:
         route = routes.get(str(region["tool"]), {})
-        if route.get("slot") != region["slot"] or route.get("colour") != region["colour"]:
+        if route.get("slot", "").strip().upper() != region["slot"].strip().upper() or route.get("colour") != region["colour"]:
             issues.append("design-mapping")
     return {
         k: proof[k] for k in ("design_sha256", "gcode_sha256", "checks", "holds", "tools", "thin_cells")
@@ -326,7 +326,7 @@ def bind(a, report, history):
     report["settings_review"]["previous_adhesion_issue"] = previous_issue
     key = profiles.fingerprint(
         [
-            report["gui"]["foundations"]["schema"],
+            report["gui"]["foundations"]["schema"], report.get("cosmetic"),
             previous_issue,
             a.printer,
             a.job,
@@ -344,6 +344,16 @@ def bind(a, report, history):
             a.plain,
         ]
     )
+    surface = report.get("cosmetic")
+    if surface:
+        if not surface["show_faces"]:
+            issues.append("show-faces-required")
+        if not surface["starts"] or surface["path_errors"]:
+            issues.append("outer-wall-paths-unverified")
+        if a.review_key != key or not (a.surface_review or "").strip():
+            issues.append("surface-review-required")
+        else:
+            surface["review"] = a.surface_review.strip()
     bridge = report["gui"]["foundations"]["finish_review"]
     note = (a.bridge_review or "").strip()
     if bridge and (not note or a.review_key != key):
@@ -358,7 +368,7 @@ def bind(a, report, history):
     report["self_review"] = dict(
         key=key,
         measured_parts=len(report["geometry_evidence"] or []),
-        required=needed or bool(risks) or bridge,
+        required=needed or bool(risks) or bridge or bool(surface),
         bridge_review=note if bridge and a.review_key == key else None,
         stability_review=stability if risks and a.review_key == key else None,
         geometry=a.geometry if reviewed else None,

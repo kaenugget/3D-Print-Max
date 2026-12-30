@@ -4,6 +4,7 @@ import json, re
 from pathlib import Path
 from datetime import datetime, timezone
 import printlog, estimates
+from stock_inputs import unique_fields, validate_history
 
 
 def configure(sub):
@@ -164,15 +165,12 @@ def quote(a, db):
 def run(a):
     file = Path(printlog.HOME) / "shop.json"
     with printlog.locked():
-        db = (
-            json.loads(file.read_text())
-            if file.exists()
-            else dict(spools={}, printers={}, jobs={}, events=[])
-        )
-        printers, spools = db["printers"], db["spools"]
         import inventory
+        db = inventory.read()
+        printers, spools = db["printers"], db["spools"]
         history_path = file.with_name("jobs.json")
-        history = json.loads(history_path.read_text()) if history_path.exists() else []
+        history = json.loads(history_path.read_text(), object_pairs_hook=unique_fields) if history_path.exists() else []
+        validate_history(history)
         inventory.reconcile(db, history)
         allocated = inventory.busy(history)
         if a.action == "status":
@@ -201,6 +199,8 @@ def run(a):
         if a.action == "spool":
             if key in spools:
                 raise ValueError("Spool exists. Use weigh to reconcile.")
+            if not a.material.strip() or not a.colour.strip():
+                raise ValueError("Provide both material and colour")
             spools[key] = dict(
                 material=a.material, colour=a.colour, remaining_g=checked(a.grams), per_kg=checked(a.per_kg)
             )
@@ -244,5 +244,5 @@ def run(a):
             event.update(used=used, hours=a.hours, printer=a.printer, result=a.result)
             db["jobs"][key] = event
         db["events"].append(event)
-        printlog.atomic(file, json.dumps(db, indent=2, allow_nan=False) + "\n")
+        inventory.save(db)
         return event

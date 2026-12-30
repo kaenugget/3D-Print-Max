@@ -386,7 +386,10 @@ class Max(unittest.TestCase):
             emitted = dict(trial["settings"], outer_wall_speed=speed)
             for path in (self.gui, self.cli):
                 path.write_text(plate() + "".join(f"; {k} = {v}\n" for k,v in emitted.items()))
-            result = self.call(*self.before, "--finish-report", report, "--brief", rc=0 if speed == "60" else 2)
+            result = self.call(*self.before, "--finish-report", report, "--brief", rc=2)
+            self.assertIn("surface-review-required", result["issues"])
+            if speed == "60":
+                self.assertNotIn("finish-mismatch-outer_wall_speed", result["issues"])
             self.assertEqual(result["settings_review"]["finish"], trial)
             if speed == "200":
                 self.assertIn("finish-mismatch-outer_wall_speed", result["issues"])

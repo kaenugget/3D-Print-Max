@@ -19,11 +19,9 @@ def digest(root):
         for p in installs.files(folder):
             if p == folder / installs.RECEIPT or "kits" in p.relative_to(folder).parts:
                 continue
-            if p.name == "VERSION" or p.suffix in {".py", ".md", ".swift", ".csv", ".txt"} or (
-                name == "print-guide" and p.parent == folder / "data"
-            ) or (
-                name in ("print-strength", "print-assembly") and p.suffix in {".html", ".json", ".yaml"}
-            ):
+            if p.name == "VERSION" or p.suffix in {
+                ".py", ".md", ".swift", ".csv", ".txt", ".html", ".json", ".yaml"
+            }:
                 content = p.read_bytes().replace(b"\r\n", b"\n")
                 rows[name + "/" + p.relative_to(folder).as_posix()] = hashlib.sha256(content).hexdigest()
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()

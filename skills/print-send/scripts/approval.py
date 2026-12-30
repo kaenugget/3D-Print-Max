@@ -106,7 +106,7 @@ def options(a):
     return {"leveling": a.leveling, "flow_cal": a.flow_cal, "bed_temp": a.bed_temp}
 
 
-def create(a, job, history, checksum):
+def create(a, job, history, checksum, ledger):
     if job["state"] not in ("ready", "hold") or not job.get("brief"):
         raise ValueError("Run a fresh preflight before generating an approval")
     reviews = job.get("support_checks")
@@ -162,7 +162,7 @@ def create(a, job, history, checksum):
         else None
     )
     import inventory
-    stock = inventory.plan(inventory.current(history), job["printer"], job["nozzle"],
+    stock = inventory.plan(inventory.reconcile(ledger, history), job["printer"], job["nozzle"],
                            job["routes"], gui, a.flow_cal, history)
     job["inventory"] = stock
     if stock["tracked"]:
@@ -230,6 +230,7 @@ def create(a, job, history, checksum):
         "plate": job["plate"],
         "items": items,
         "studio": job["metrics"]["gui"],
+        "cosmetic": job.get("cosmetic"),
         "inventory": stock,
         "filament_grams": gui.get("filament_grams"),
         "cli": job["metrics"]["cli"],
@@ -308,6 +309,7 @@ def create(a, job, history, checksum):
                     "printer",
                     "plate",
                     "items",
+                    "cosmetic",
                     "inventory",
                     "studio",
                     "material_cost",
@@ -419,6 +421,9 @@ def problems_for(card):
         **MOTION_HOLDS,
         "skill-version-mismatch": "Run printmax fleet and refresh stale skills before sending.",
         "bridge-finish-review-required": "Inspect short bridges and partially backed walls. Compare orientation and local support before accepting finish risk.",
+        "surface-review-required": "Inspect wall starts and speed transitions with finish-check. Record the surface review against this slice.",
+        "show-faces-required": "Specify each visible side using --show-face in plate coordinates.",
+        "outer-wall-paths-unverified": "Export a labelled slice with outer walls before approval.",
         "stability-review-required": "Review adhesion risk. Compare orientation and adhesion aids. Verify first-layer paths and joint clearance before approval.",
         "self-review-required": "Complete the model and function review.",
         "design-required": "Compare the artwork with the intended design.",
@@ -607,6 +612,7 @@ strong{{display:inline-block;font-size:12px;line-height:1.7;padding:0 7px;margin
 <h2>AI choices and reasons</h2><ul>{rows(decisions) or "<li>No AI choices recorded.</li>"}</ul>
 <h2>At the printer</h2><ul>{rows([("Levelling", opts["leveling"] + " · flow calibration " + opts["flow_cal"]), ("Pause layers", card["pause_layers"] or "None"), ("Watch", card["monitoring"])])}</ul></div></section>
 {motion_section(card["evidence"].get("in_place"), joint_image)}
+{("<h2>Visible surfaces</h2><pre>" + esc(json.dumps(card["cosmetic"], indent=2)) + "</pre>") if card.get("cosmetic") else ""}
 {support_review.section(reviews)}
 <h2>Filament routes · nozzle targets</h2><ul class="spools">{"".join(colours)}</ul>
 <h2>Colour checks</h2><ul>{"".join(regions) or "<li>No artwork measurements supplied.</li>"}</ul>

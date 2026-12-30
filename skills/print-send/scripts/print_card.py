@@ -69,7 +69,7 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
         shade = r.get("slice_colour") or ""
         fill = shade if re.fullmatch(r"#[0-9a-fA-F]{6}", shade) else "transparent"
         preset = next(
-            (p["name"] for p in card["presets"] if p["slot"] == r["slot"]),
+            (p["name"] for p in card["presets"] if p["slot"].strip().upper() == r["slot"].strip().upper()),
             r["material"],
         )
         routes.append(

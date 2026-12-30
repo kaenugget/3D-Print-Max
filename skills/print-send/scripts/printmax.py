@@ -34,6 +34,8 @@ import trials
 import estimates
 import shop
 import inventory
+import cosmetic
+from stock_inputs import slot_key, unique_fields, validate_history
 import intent
 import advisor
 import owner
@@ -105,7 +107,7 @@ def artwork_points(entries):
         if not (role and slot and re.fullmatch(r"#[0-9A-Fa-f]{6}|black|white", shade.lower())
                 and all(math.isfinite(n) for n in xy) and 0 < top <= 5000):
             raise ValueError("Use Role:Slot:#RRGGBB:X:Y:TopZ with finite bed coordinates")
-        points.append(dict(role=role, expected_slot=slot, expected_colour=profiles.colour(shade),
+        points.append(dict(role=role, expected_slot=slot_key(slot), expected_colour=profiles.colour(shade),
                            xy=xy, top=top, min_mm=minimum, samples=[]))
     return points
 
@@ -125,7 +127,7 @@ def check_artwork(points, gui, routes, issues):
             route = routes.get(tool)
             point.update(tool=tool, observed=route)
             if route and route["slice_colour"]:
-                match = (point["expected_slot"] == route["slot"]
+                match = (point["expected_slot"] == slot_key(route["slot"])
                          and point["expected_colour"] == route["colour"]
                          and point["expected_colour"] == profiles.colour(route["slice_colour"]))
                 point["status"] = "match" if match else "mismatch"
@@ -212,6 +214,7 @@ def preflight(a, catalog):
     mappings = {}
     for arg in a.mapping:
         tool, slot, material, shade, *preset = arg.split(":", 4)
+        slot = slot.strip()
         if (
             not tool.isdecimal()
             or tool in mappings
@@ -303,16 +306,19 @@ def feedback(job):
 
 
 def jobs():
-    return json.loads(STATE.read_text()) if STATE.exists() else []
+    return json.loads(STATE.read_text(), object_pairs_hook=unique_fields) if STATE.exists() else []
 
 
 def update(a, report=None):
     with printlog.locked():
         history = jobs()
+        if a.cmd in ("preflight", "preview", "reserve", "clear", "active", "finish", "status"):
+            validate_history(history)
         if a.cmd in ("review", "learn"):
             return lessons.run(a, history)
         if report is not None or a.cmd == "status":
-            resolved = inventory.resolve_printer(inventory.read(), history, a.printer)
+            ledger = inventory.read()
+            resolved = inventory.resolve_printer(ledger, history, a.printer)
             if report is not None and resolved != a.printer:
                 raise ValueError("Printer records changed during preflight. Repeat preflight.")
             a.printer = resolved
@@ -337,9 +343,15 @@ def update(a, report=None):
                 sample=a.sample, pilot=a.pilot,
             )
             prior_review = intent.previous(a, history) or {}
+            report["cosmetic"] = cosmetic.assess(a, report, prior_review, history)
+            if report["cosmetic"]:
+                if checksum(a.gui) != report["gui_sha"]:
+                    raise ValueError("Export changed during surface inspection")
+                a.feature = list(dict.fromkeys([*(a.feature or []), "finish"]))
+                report["requirements"]["features"] = a.feature
             intent.bind(a, report, history)
             gui = report["gui"]
-            report["inventory"] = inventory.plan(inventory.current(history), a.printer, a.nozzle,
+            report["inventory"] = inventory.plan(inventory.reconcile(ledger, history), a.printer, a.nozzle,
                 report["routes"], gui, a.inventory_flow, history)
             report["issues"].extend(report["inventory"]["holds"])
             key = profiles.fingerprint(
@@ -356,7 +368,7 @@ def update(a, report=None):
                     id=secrets.token_hex(8), printer=a.printer, name=a.job, key=key, events=[], clear_until=0
                 )
             job.update(
-                inventory=report["inventory"], approval=None, items={}, nozzle=a.nozzle, checks_build=report["fleet"]["running"],
+                cosmetic=report["cosmetic"], inventory=report["inventory"], approval=None, items={}, nozzle=a.nozzle, checks_build=report["fleet"]["running"],
                 live_warnings=prior_review.get("live_warnings", []),
                 warning_history=prior_review.get("warning_history", []),
                 joint_image=report.pop("_joint_image", None),
@@ -385,7 +397,8 @@ def update(a, report=None):
         else:
             job = next((j for j in reversed(history) if j["id"] == a.id), None)
             if job and a.cmd in ("preview", "reserve", "clear"):
-                inventory.resolve_printer(inventory.read(), history, job["printer"])
+                ledger = inventory.read()
+                inventory.resolve_printer(ledger, history, job["printer"])
                 if any(j["printer"] == job["printer"] and j["state"] in ("reserved", "active")
                        and j is not job for j in history):
                     raise ValueError("Existing send unresolved. Verify Device and finish that job first.")
@@ -394,7 +407,7 @@ def update(a, report=None):
             history.remove(job)
             state = job["state"]
             if a.cmd == "preview":
-                result = approval.create(a, job, history, checksum)
+                result = approval.create(a, job, history, checksum, ledger)
                 history.append(job)
                 printlog.atomic(STATE, json.dumps(history))
                 return result
@@ -417,7 +430,7 @@ def update(a, report=None):
                 if checksum(a.gui) != job["gui_sha"]:
                     raise ValueError("Slice changed. Repeat preflight and plate check.")
                 inspected = slices.inspect(a.gui, job["plate"], foundations=True, budget=True)
-                stock = inventory.plan(inventory.current(history), job["printer"], job["nozzle"],
+                stock = inventory.plan(inventory.reconcile(ledger, history), job["printer"], job["nozzle"],
                                        job["routes"], inspected, a.flow_cal, history)
                 if stock["holds"] or stock != job.get("inventory"):
                     raise ValueError("Roll assignment or balance changed. Repeat preflight and review.")
@@ -543,6 +556,7 @@ def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--version", action="version", version=skill_install.VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    cosmetic.configure(sub)
 
     sub.add_parser("assembly", help="Review assembly paths and generate an interactive build sequence")
     sub.add_parser("strength", help="Compare planar clip and bracket stress under load")
@@ -595,6 +609,8 @@ def parser():
             stage.add_argument("--sample", help="Owner-reviewed first piece or representative plate job ID")
             p.add_argument("--confirm-native-swap", action="store_true", help="Owner confirmed the observed Studio external/AMS transition")
             p.add_argument("--support-report", help="Approved support-lock JSON from a reference plate")
+            p.add_argument("--show-face", choices=cosmetic.SIDES, action="append")
+            p.add_argument("--surface-review", help="Record seam location, speed transitions and mitigation after inspecting the slice")
             p.add_argument("--finish-report", help="Require the finish settings from a prepared mesh review.json")
             p.add_argument("--seam", choices=slices.SEAMS, help="Require the same explicit seam policy as prepare")
             p.add_argument("--wall-generator", choices=("arachne", "classic"), help="Required project and slice wall generator")
@@ -713,6 +729,10 @@ def main():
     if a.cmd == "sync":
         fleet.sync(a.expect, a.dry_run)
         return 0
+    if a.cmd == "finish-check":
+        result = cosmetic.run(a)
+        print(json.dumps(result, indent=2))
+        return 2 if result["errors"] or not result["starts"] else 0
     if a.cmd == "fleet":
         result = fleet.check(a.online, a.expect)
         print(json.dumps(result, indent=2))
@@ -800,7 +820,7 @@ def main():
         result = trials.run(a)
     elif a.cmd == "presets":
         a.printer = inventory.resolve_printer(inventory.read(), jobs(), a.printer)
-        result = hardware.catalog_for(machine(a)).choose(a.printer, machine(a), a.material, a.colour, a.slot, a.confirm, setup=a.setup)
+        result = hardware.catalog_for(machine(a)).choose(a.printer, machine(a), a.material, a.colour, slot_key(a.slot), a.confirm, setup=a.setup)
         ok = bool(result["selected"])
     elif a.cmd == "audit":
         result = profiles.Catalog().audit(a.project)
@@ -825,7 +845,7 @@ def main():
                           studio=metrics(result["gui"]), inventory=result["inventory"], routes=result["routes"], changes=result["changes"],
                           settings_review=result["settings_review"], audit=result["audit"],
                           support_checks=support_review.brief(result["support_checks"]),
-                          in_place=result.get("in_place"),
+                          cosmetic=result.get("cosmetic"), in_place=result.get("in_place"),
                           regions=result["regions"], bed_targets=result["gui"]["bed_targets"],
                           targets=result["gui"]["targets"], constraints=result["constraints"],
                           batch=result["batch"], test_plan=result["test_plan"],

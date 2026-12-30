@@ -344,9 +344,10 @@ def production(path):
     stock = plan["spools"]
     if plan.get("inventory") is True:
         import inventory, printlog
+        from stock_inputs import unique_fields
         with printlog.locked():
             ledger = Path(printlog.HOME)/"jobs.json"
-            history = json.loads(ledger.read_text()) if ledger.exists() else []
+            history = json.loads(ledger.read_text(), object_pairs_hook=unique_fields) if ledger.exists() else []
             db = inventory.current(history)
             for key in stock:
                 s = db["spools"][key]
