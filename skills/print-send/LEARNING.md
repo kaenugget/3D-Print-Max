@@ -30,7 +30,7 @@ Add these options to the normal [preflight](PREFLIGHT.md) command. Choose a reus
 --case "magnetic sleeve" --setup "upright, lot B, grip 6, same connector"
 ```
 
-Optional repeated `--feature` flags replace the suggested questions. Specify each check you want. For example, use `--feature snap --feature supports` for a clip with breakaway supports. Without a list, the job and case names suggest questions. An unrecognised job gets a general function question.
+Optional repeated `--feature` flags replace the suggested questions. Supported plates retain a removal check and moving assemblies retain travel and play checks. Specify each check you want. For example, use `--feature snap --feature supports` for a clip with breakaway supports. Without a list, the job and case names suggest questions. An unrecognised job gets a general function question.
 
 The preflight `learning` section groups results by feature. A repeat requires the same printer, case, nonempty declared setup, mapped preset fingerprints, observed process fields and exact GUI G-code. Two different completed jobs with passes and no contrary results suggest a repeat trial. Any failure or mixed result in that group takes priority. A re-slice can change the hash even with the same design. Other setups and relevant observations from other designs on this printer appear separately. Use `prior_issues` to read those jobs locally. History never clears a hold or changes a profile.
 

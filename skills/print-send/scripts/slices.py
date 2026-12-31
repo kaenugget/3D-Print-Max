@@ -20,6 +20,7 @@ SUPPORT = ("enable_support", "bridge_no_support", "support_type", "support_style
            "support_interface_spacing", "support_bottom_interface_spacing", "support_base_pattern",
            "support_base_pattern_spacing")
 SETTINGS = SUPPORT + (
+    "support_filament", "support_interface_filament",
     "bridge_speed", "thick_bridges",
     "print_sequence",
     "outer_wall_speed", "ironing_type", "fuzzy_skin", "fuzzy_skin_thickness",
@@ -372,7 +373,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                 if foundations or probes or coverage or drawing is not None:
                     chords = segments(prev, (x, y), op, args, width)
                     if foundations:
-                        audit.move(feature, chords, width, object_id)
+                        audit.move(feature, chords, width, object_id, tool)
                     if drawing is not None:
                         drawing.move(feature, tool, chords, width, z)
                     for p in [*probes, *layer_probes]:

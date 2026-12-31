@@ -278,7 +278,7 @@ def recall(job, history):
     )
 
 
-def previous_adhesion_issue(printer, case, history):
+def previous_feature_issue(printer, case, history, feature="adhesion"):
     """Only explicit owner outcomes count. A failed job alone has no known cause."""
     _, book = notebook()
     for prior in reversed(history):
@@ -286,7 +286,7 @@ def previous_adhesion_issue(printer, case, history):
             continue
         if prior.get("case", prior.get("name", "").strip().casefold()) != case:
             continue
-        result = latest(book.get(prior["id"], [])).get("adhesion", {}).get("result")
+        result = latest(book.get(prior["id"], [])).get(feature, {}).get("result")
         if result in ("pass", "mixed", "fail"):
             return prior["id"] if result != "pass" else None
     return None

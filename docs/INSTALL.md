@@ -1,4 +1,4 @@
-# Give an assistant the 11 print skills
+# Give an assistant the 12 print skills
 
 ## First run
 
@@ -21,7 +21,7 @@ python3 printmax install auto --dry-run
 
 Use `python3 printmax install auto` to accept the detected list, or `python3 printmax install codex claude` to choose. If nothing is detected, choose explicitly. No client settings or shell startup files change.
 
-The current source includes 11 skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.4) includes the same 11 skills and 39 kits. Start a fresh assistant session after installation.
+The current source includes 12 skills, a local CLI and 39 test kits. The [pinned beta](https://github.com/kaenugget/3D-Print-Max/releases/tag/v0.8.0-beta.4) includes 11 earlier skills and 39 kits. Use the source ZIP for the new $print-max entry point. Start a fresh assistant session after installation.
 
 | Client | Command | Discovery location |
 | --- | --- | --- |

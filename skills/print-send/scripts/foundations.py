@@ -8,7 +8,9 @@ from collections import Counter, deque
 
 from plate_image import chunk
 
-VERSION = "foundation-v2"
+import removal
+
+VERSION = "foundation-v3"
 BRIDGE_REVIEW_MM = 10.0  # Review policy, never a material or printer capability.
 ORIGIN = 1024  # pixels of margin for negative X
 EXCLUDED = {"brim", "skirt", "skirt/brim"}
@@ -116,6 +118,7 @@ def thumbnail(model, prior, backing, scale, xy):
 class Audit:
     def __init__(self):
         self.number = self.checked = self.model_layers = self.n_support = self.steps = 0
+        self.access = removal.Screen()
         self.stroke = 0
         self.z = self.last_z = self.previous_z = None
         self.prior = {}
@@ -167,7 +170,7 @@ class Audit:
             return
         self.z = self.last_z = z
 
-    def move(self, feature, chords, width, object_id):
+    def move(self, feature, chords, width, object_id, tool=0):
         feature = feature.lower()
         if feature in EXCLUDED:
             return
@@ -194,6 +197,9 @@ class Audit:
             if critical:
                 self.paths.append((feature, a, b, width, object_id, self.stroke))
 
+        role = "interface" if support and "interface" in feature else "support" if support else "model"
+        self.access.move(role, tool, chords)
+
     def record(self, kind, xy, *, masks=None, **details):
         self.counts[kind] += 1
         entries = self.examples.setdefault(kind, [])
@@ -216,6 +222,7 @@ class Audit:
         if self.z is None:
             self.unknown("missing-z")
             return
+        self.access.layer(self.number, self.z, self.model, self.scale, ORIGIN, self.nozzle)
         self.checked += 1
         if self.support and self.number == 1 and self.z > self.nozzle + 0.001:
             self.unknown("support-above-bed")
@@ -421,6 +428,11 @@ class Audit:
         if not self.model_layers or self.number != self.checked or errors:
             self.unknown("incomplete-plate")
         holds = sorted(set(self.counts) - {"on-support", "anchored-span", "edge-contact"})
+        access = self.access.report(config, self.scale, ORIGIN) if self.n_support else {}
+        if access.get("partial"):
+            self.unknown("removal-budget")
+        if access.get("conflicts"):
+            holds.append("support-tool-mismatch")
         if self.reasons:
             holds.append("support-unassessed")
         return {
@@ -429,6 +441,7 @@ class Audit:
             "layers_checked": self.checked,
             "model_layers": self.model_layers,
             "support_layers": self.n_support,
+            "removal": access,
             "grid_mm": round(1 / self.scale, 5),
             "finish_review": bool(self.counts["anchored-span"] or self.counts["edge-contact"]),
             "bridge_review_mm": BRIDGE_REVIEW_MM,

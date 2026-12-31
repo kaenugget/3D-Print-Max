@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Print Max"
+  short_description: "Plan, design and check a 3D print before sending"
+  default_prompt: "Use $print-max to help me design and prepare a 3D print. Show the plate and wait for my approval."

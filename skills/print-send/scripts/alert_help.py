@@ -77,6 +77,11 @@ def explain(model: str, warning: str, *, online: bool = False) -> Help:
         topic, title = "level", "Homing or bed leveling"
         steps = ["Note which motion or leveling step failed.",
                  "With the printer stopped and cool, look for scraps or a misaligned plate. Follow the matching section below."]
+    elif bambu and re.search(r"\b(?:ams|ptfe|buffer|filament (?:switch|track)|failed to (?:pull back|retract))\b", text):
+        title = "Trace the filament path"
+        steps = ["Identify the printer, AMS variant, slot and exact Device code. Note whether loading or retraction failed.",
+                 "Look for a crossed spool, tight bend or broken filament. A switch or sensor alert alone cannot prove the tube is stuck.",
+                 "Do not force the tube or bypass the sensor. Use the matching model and code in the Bambu Wiki before disconnecting anything. Keep the job held."]
     elif machine and ("clog" in text or "extrusion abnormal" in text):
         topic, title = "feed", "Find where filament stopped"
         steps = ["Note whether the problem started during loading or extrusion.",

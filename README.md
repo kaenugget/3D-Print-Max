@@ -8,7 +8,9 @@ Would you have known to ask about line width, colour depth and seam placement? Y
 
 **3D Print Max teaches your assistant to bring those things up before you print.** Tell it what you're making and which face needs to look good. It can inspect the model, suggest a small test, edit a copy and check the paths your slicer actually produced. You keep using your usual slicer.
 
-[Install the 11 skills](docs/INSTALL.md) · [Try it in a chat](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Browse 39 printable kits](MODELS.md)
+[Install the 12 skills](docs/INSTALL.md) · [Try it in a chat](docs/ASSISTANTS.md#try-it-in-an-ordinary-chat) · [Browse 39 printable kits](MODELS.md)
+
+Start with **3D Print Max**. In Codex, try `$print-max Design and print this figurine. Can I get the supports out of its mouth?` You can also describe your 3D print in ordinary language. The assistant chooses the relevant checks and waits for approval before sending.
 
 ## “How do I make this print look better?”
 
@@ -99,7 +101,7 @@ We don’t know what knocked the drawer loose. [Preflight](skills/print-send/PRE
 python3 printmax install auto --dry-run
 ```
 
-Review the detected assistants, remove `--dry-run` to install and start a fresh session. The 11 skills share the reference kits and can [look up the same local notes](docs/ASSISTANTS.md#switch-assistants).
+Review the detected assistants, remove `--dry-run` to install and start a fresh session. The 12 skills share the reference kits and can [look up the same local notes](docs/ASSISTANTS.md#switch-assistants).
 
 [Installation options](docs/INSTALL.md) · [Read-only MCP tools](docs/ASSISTANTS.md#connect-a-local-mcp-client) · [All workflows](WORKFLOWS.md)
 

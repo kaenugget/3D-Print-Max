@@ -29,6 +29,7 @@ def configure(parser):
         "--generated", action="store_true", help="New or edited geometry requires a bound review"
     )
     parser.add_argument("--review-key", help="Current self-review key after inspecting the listed evidence")
+    parser.add_argument("--removal-review", help="Verify support material, tool approach, fragment exit and fragile features on this slice")
     parser.add_argument("--bridge-review", help="Record underside evidence, finish requirement and mitigation for anchored spans")
     parser.add_argument("--stability-review", help="Describe verified base, adhesion mitigation and moving clearances for this slice")
     parser.add_argument("--geometry", help="What you checked on the saved model")
@@ -201,6 +202,7 @@ def requirements(a, gui, names, points, report, issues, routes):
             and not a.plain
         ),
         design_sha=report.get("proof", {}).get("design_sha256"),
+        removal_risk=bool(re.search(r"mouth|teeth|horn|spike|figurine|dragon|recess|socket|cavity|hole|fragile|support.channel", text, re.I)),
         generated=a.generated,
         enclosed=enclosed,
         fit=bool(a.fit_spec),
@@ -241,8 +243,8 @@ def bind(a, report, history):
         if old.get("design_criteria") and current.get("case") != old.get("case"):
             issues.append("design-case-changed")
             current.update(case=old["case"], design_criteria=old["design_criteria"])
-        for key in ("generated", "enclosed", "fit", "pockets", "design_needed", "in_place"):
-            current[key] |= old.get(key, False)
+        for key in ("generated", "enclosed", "fit", "pockets", "design_needed", "in_place", "removal_risk"):
+            current[key] = current.get(key, False) or old.get(key, False)
         current["goals"] = sorted(set(current["goals"]).union(old.get("goals", [])))
         if "requirements" not in prior and prior.get("artwork"):
             old = dict(
@@ -322,10 +324,16 @@ def bind(a, report, history):
     )
     if needed and not report["geometry_evidence"]:
         issues.append("saved-geometry-unverified")
-    previous_issue = lessons.previous_adhesion_issue(a.printer, current["case"], history)
+    previous_issue = lessons.previous_feature_issue(a.printer, current["case"], history)
     report["settings_review"]["previous_adhesion_issue"] = previous_issue
+    access = report["gui"]["foundations"].get("removal") or {}
+    previous_release = lessons.previous_feature_issue(a.printer, current["case"], history, "supports")
+    removal_needed = bool(access and (access.get("review") or previous_release or current.get("removal_risk") or
+        re.search(r"mouth|teeth|horn|spike|figurine|dragon|recess|socket|cavity|hole|fragile|support.channel",
+                  " ".join([a.job, a.intent or "", current["case"], *current["goals"]]), re.I)))
     key = profiles.fingerprint(
         [
+            previous_release,
             report["gui"]["foundations"]["schema"], report.get("cosmetic"),
             previous_issue,
             a.printer,
@@ -354,6 +362,9 @@ def bind(a, report, history):
             issues.append("surface-review-required")
         else:
             surface["review"] = a.surface_review.strip()
+    removal = (a.removal_review or "").strip()
+    if removal_needed and (not removal or a.review_key != key):
+        issues.append("support-removal-review-required")
     bridge = report["gui"]["foundations"]["finish_review"]
     note = (a.bridge_review or "").strip()
     if bridge and (not note or a.review_key != key):
@@ -368,7 +379,10 @@ def bind(a, report, history):
     report["self_review"] = dict(
         key=key,
         measured_parts=len(report["geometry_evidence"] or []),
-        required=needed or bool(risks) or bridge or bool(surface),
+        removal_required=removal_needed,
+        removal_review=removal if removal_needed and a.review_key == key else None,
+        previous_support_issue=previous_release,
+        required=removal_needed or needed or bool(risks) or bridge or bool(surface),
         bridge_review=note if bridge and a.review_key == key else None,
         stability_review=stability if risks and a.review_key == key else None,
         geometry=a.geometry if reviewed else None,

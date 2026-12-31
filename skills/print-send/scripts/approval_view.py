@@ -77,6 +77,8 @@ def problems_for(card: Record) -> list[str]:
     explanations = {
         **MOTION_HOLDS,
         "skill-version-mismatch": "Run printmax fleet and refresh stale skills before sending.",
+        "support-removal-review-required": "Check the support material, cutter access, fragment exit and risk to delicate details before sending.",
+        "support-tool-mismatch": "Support tool selection differs from the declared assignment. Verify the interface in Studio and re-slice.",
         "bridge-finish-review-required": "Inspect short bridges and partially backed walls. Compare orientation and local support before accepting finish risk.",
         "surface-review-required": "Inspect wall starts and speed transitions with finish-check. Record the surface review against this slice.",
         "show-faces-required": "Specify each visible side using --show-face in plate coordinates.",

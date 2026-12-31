@@ -33,7 +33,7 @@ class Samples(unittest.TestCase):
         skills = str(len(list((root / "skills").glob("*/SKILL.md"))))
         kits = str(len(workbench.MODELS))
         for name, skill_mentions, kit_mentions in (
-            ("README.md", 2, 2), ("docs/INSTALL.md", 3, 3), ("MODELS.md", 0, 1)
+            ("README.md", 2, 2), ("docs/INSTALL.md", 2, 3), ("MODELS.md", 0, 1)
         ):
             with self.subTest(document=name):
                 text = (root / name).read_text(encoding="utf-8")

@@ -172,6 +172,10 @@ def verify(check, job, *, require_clear=False):
         or check.get("gcode_sha256") != job["sha"]
         or profiles.fingerprint(check) != job.get("support_digest")
         or (
+            require_clear and (check.get("removal", {}).get("review") or (job.get("self_review") or {}).get("removal_required"))
+            and not (job.get("self_review") or {}).get("removal_review")
+        )
+        or (
             require_clear and check.get("finish_review")
             and not (job.get("self_review") or {}).get("bridge_review")
         )
@@ -210,6 +214,7 @@ def brief(rows):
                 "layers_checked": check["layers_checked"],
                 "holds": check["holds"],
                 "counts": check["counts"],
+                "removal": check.get("removal"),
                 "unassessed": check["unassessed"],
                 "first_locations": locations,
             }
@@ -258,10 +263,24 @@ def run(a, headless, checksum):
             rows.append(dict(name=name, unavailable="Check slice errors and match hardware, process and filament."))
             continue
         rows.append(entry(name, candidate, project_sha256=before))
+    comparisons = []
+    for row in rows:
+        if "check" not in row:
+            continue
+        check = row["check"]
+        access = check.get("removal") or {}
+        comparisons.append(dict(name=row["name"], support_layers=check["support_layers"],
+            longest_span_mm=check["longest_span_mm"], backing_holds=check["holds"],
+            underside_review=check["finish_review"], removal_review=access.get("review", False),
+            blocked=access.get("blocked", 0), tight=access.get("tight", 0),
+            grams=row.get("grams"), seconds=row.get("seconds")))
     result = {
+        "comparison": comparisons,
         "plate": a.plate,
         "slices": compact(rows),
-        "holds": info["foundations"]["holds"] + (["bridge-finish-review-required"] if info["foundations"]["finish_review"] else []),
+        "holds": info["foundations"]["holds"] + (
+            ["support-removal-review-required"] if info["foundations"]["removal"].get("review") else []
+        ) + (["bridge-finish-review-required"] if info["foundations"]["finish_review"] else []),
         "next_step": "Inspect each location in Studio. Resolve holds on the actual plate and repeat preflight.",
     }
     if a.out:
@@ -272,6 +291,34 @@ def run(a, headless, checksum):
         (a.out / "review.html").write_text(document(rows, a.plate), encoding="utf-8")
         result["report"] = str(a.out / "review.html")
     return result
+
+
+REMOVAL = {
+    "thin-neighbor": "Thin material near support. Check teeth, fins and spikes before pulling.",
+    "blocked-access": "No straight 2 mm tool path. Inspect the opening and nearby delicate features.",
+    "tight-extraction": "Tool approach found but no straight 4 mm exit. Check fragment size and fragile edges.",
+}
+
+
+def removal_html(check):
+    access = check.get("removal")
+    if not access:
+        return ""
+    tools = " · ".join(f"{role} T{tool} {material or 'unknown'}"
+                       for role, values in access["tools"].items() for tool, material in values.items())
+    lines = [f'{REMOVAL[k]} Layer {e["layer"]} · XY {e["xy_mm"]}'
+             for k, samples in access["examples"].items() for e in samples[:1]]
+    if access["tool_changes"]:
+        lines.append(f'{access["tool_changes"]} tool changes between model/support deposits. Verify swaps, purge and actual spools.')
+    if access["partial"]:
+        lines.append("Incomplete support access scan. Hold this slice.")
+    if access["conflicts"]:
+        lines.append("Check assigned support and interface filaments against actual tools.")
+    if access["review"]:
+        lines.append("Review removal before sending. Compare rotation or a local blocker and verify the bridge anchors.")
+    return (f'<p><b>Support removal · {access["samples"]} probes</b><br>{html.escape(tools)}</p>'
+            + "".join("<p>" + html.escape(line) + "</p>" for line in lines)
+            + "<small>" + html.escape(access["limits"]) + "</small>")
 
 
 TITLES = {
@@ -331,7 +378,7 @@ def section(rows):
             )
             continue
         status = ("Hold" if check["holds"] else "Finish review required" if check.get("finish_review")
-                  else "Layer support checks passed")
+                  else "Removal review required" if check.get("removal", {}).get("review") else "Layer support checks passed")
         cards = []
         for kind, title in TITLES.items():
             samples = check["examples"].get(kind, [])
@@ -364,6 +411,7 @@ def section(rows):
         blocks.append(
             f'<div class="review"><h3>{name} · {status}</h3><small>{check["layers_checked"]} layers checked · {check["support_layers"]} with support · {mode} (global) · {check["grid_mm"]:g} mm grid · {check["gcode_sha256"][:12]}</small>'
             + (f"<p>Unassessed · {esc(reason)}</p>" if reason else "")
+            + removal_html(check)
             + "".join(cards)
             + "</div>"
         )

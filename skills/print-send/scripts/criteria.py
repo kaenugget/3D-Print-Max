@@ -364,6 +364,8 @@ def bind(a, job, report, history):
             issues.append("sample-shape-unverified")
     job["stage"] = stage
     tests = list(lessons.prompts(job))
+    if report["gui"].get("support_layers"):
+        tests.append("supports")
     if not a.feature:
         inferred = test_plan(case, tests, saved)
         tests = [t["feature"] for t in inferred["tests"]]

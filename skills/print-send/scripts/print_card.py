@@ -156,6 +156,12 @@ def render(card, png, reasons, *, example=False, model=None, layer=None, playbac
     elif png:
         figure += "<small>Playback unavailable for this slice.</small>"
     checks = card.get("support_checks") or []
+    if checks and checks[0]["check"].get("removal"):
+        from support_review import removal_html
+        review = card.get("self_review", {})
+        note = esc(review.get("removal_review") or "")
+        retry = "Earlier removal problem on this printer and design. " if review.get("previous_support_issue") else ""
+        figure = removal_html(checks[0]["check"]) + f"<p>{retry}{note}</p>" + figure
     if checks and checks[0]["check"].get("finish_review"):
         review = card["self_review"].get("bridge_review")
         figure += "<aside><b>Underside finish</b> " + esc(review or "Inspect bridge sag and marginal wall contact before sending.") + "</aside>"
@@ -467,10 +473,12 @@ _PLAYER = """
 
 
 def player(playback, selected, checks=None):
-    from support_review import TITLES
-    examples = checks[0]["check"]["examples"] if checks else {}
+    from support_review import TITLES, REMOVAL
+    check = checks[0]["check"] if checks else {}
+    examples = {**check.get("removal", {}).get("examples", {}), **check.get("examples", {})}
     spots, options = [], []
     advice = {
+        **REMOVAL,
         "anchored-span": "Both ends touch, but the middle can sag. For a visible lip, try printing on its side or test a short section.",
         "long-bridge": "This span may sag. Try turning the part on its side or adding removable support under the span.",
         "floating-support": "The support itself starts in air. Check its route down to the plate or model.",
@@ -485,7 +493,7 @@ def player(playback, selected, checks=None):
             if not 1 <= layer <= len(playback[0]):
                 continue
             x, y = item["xy_mm"]
-            options.append(f"L{layer} · {escape(TITLES[kind])} · X{x:g} Y{y:g}")
+            options.append(f"L{layer} · {escape(TITLES.get(kind, kind.replace('-', ' ').capitalize()))} · X{x:g} Y{y:g}")
             spots.append(dict(layer=layer, xy_mm=[x,y], segment_mm=item.get("segment_mm"),
                               span_mm=item.get("span_mm"), advice=advice.get(kind,
                               "Check for backing below the red mark. Reorient the part or add local support. Keep moving gaps clear.")))

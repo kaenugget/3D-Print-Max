@@ -99,8 +99,8 @@ class FirstUse(unittest.TestCase):
                 self.cli("install", name, "--dry-run")
                 self.assertFalse(base.exists())
                 self.cli("install", name)
-                self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 11)
-                self.assertEqual(self.cli("install", name).count("unchanged"), 11)
+                self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 12)
+                self.assertEqual(self.cli("install", name).count("unchanged"), 12)
                 entry = base / "print-send/scripts/printmax.py"
                 assembly = self.root / ("assembly-" + name)
                 self.cli("assembly", "--demo", "--out", assembly, rc=2, path=entry)
@@ -138,7 +138,7 @@ class FirstUse(unittest.TestCase):
         self.cli("install", "claude", "--update", rc=1)
         self.cli("uninstall", "claude", rc=1)
         self.assertEqual(marker.read_text(), "Private notes")
-        self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 11)
+        self.assertEqual(len(list(base.glob("print-*/SKILL.md"))), 12)
 
     def test_upgrade(self):
         pkg = self.root / "local copy"

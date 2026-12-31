@@ -10,7 +10,7 @@ Run these commands from the checkout. Use a fresh folder for each output. For in
 ./printmax choose "flexible phone bumper" --grams 38 --feed external --printer Desk --nozzle 0.4 --colour black --orientation=+Z
 ```
 
-Doctor checks the eleven skill folders, Python, owner storage and optional capabilities. Require only what the job needs. Workshop probes the local uv cache offline. Run `./printmax orient --help` to fetch missing workshop dependencies when online. Slicing needs Bambu Studio. Watch checks macOS permissions for the current host process without requesting them. Movie, repair and library have separate checks. Detection alone cannot verify a camera, printer or installed profile.
+Doctor checks the twelve skill folders, Python, owner storage and optional capabilities. Require only what the job needs. Workshop probes the local uv cache offline. Run `./printmax orient --help` to fetch missing workshop dependencies when online. Slicing needs Bambu Studio. Watch checks macOS permissions for the current host process without requesting them. Movie, repair and library have separate checks. Detection alone cannot verify a camera, printer or installed profile.
 
 Give [inventory](../print-send/SHOP.md) and filament onboarding the same spool ID. Compare the material shortlist against stock, colour, feed path, printer, nozzle and prior tests. Resolve conflicting or missing records. A family match alone cannot establish suitability. The ranking changes no presets. Use measured consumption including waste and reserve when specifying grams.
 
