@@ -5,6 +5,8 @@ description: Build or revise printable models from measurements or references, c
 
 # Model and compare
 
+For rails, retainers and any handed part, [verify direction against the original mate](../print-fit/HANDEDNESS.md). Preserve the fixed frame, use rotations and translations only and check every feature against the final Studio slice with `--mate` and `--handed-spec`. Hold before requesting a go if you cannot prove the intended side.
+
 For print-bound models [check for inaccessible supports and compare six orientations](../print-edit/DESIGN_CHECKS.md#compare-six-ways-to-place-one-part). Preserve the owner's intended artwork separately from the design you generate. Use it for [whole-face review](../print-send/PROOF.md) after slicing.
 
 Carry `--generated --intent "GOAL"` and the relevant probes into [preflight](../print-send/PREFLIGHT.md#review-the-saved-design). Reopen the saved copy, compare protected geometry and inspect the actual sliced layers before claiming readiness. Keep missing evidence explicit.

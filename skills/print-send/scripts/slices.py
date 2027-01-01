@@ -135,7 +135,7 @@ def segments(prev, end, op, args, width):
     return list(zip(points,points[1:]+[end]))
 
 
-def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=None, foundations=False):
+def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=None, foundations=False, landmarks=None):
     if foundations:
         from foundations import Audit
         audit = Audit()
@@ -169,6 +169,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
     heights = []
     part_layers = set()
     layer_probes = []
+    layer_marks = []
     obj = None
     stats = dict(layers=None, seconds=None, grams=None)
     with ExitStack() as stack:
@@ -192,6 +193,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     object_id = None
                     ramp_z, rising = None, 0
                     z = None
+                    layer_marks = []
                 elif text.startswith("OBJECT_ID:"):
                     raw_id = text.split(":", 1)[1].strip()
                     object_id = raw_id if raw_id.isdecimal() else None
@@ -203,6 +205,7 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     if foundations:
                         audit.height(z)
                     heights.append(z)
+                    layer_marks = [m for m in landmarks or () if math.isclose(m["z"], z, abs_tol=1e-5)]
                     if drawing is not None:
                         drawing.layer(z)
                     if coverage:
@@ -370,12 +373,25 @@ def inspect(path, plate=1, spec=None, *, budget=False, coverage=None, drawing=No
                     errors.add("unknown-deposition-state")
                 else:
                     active[int(count > 1)].add(target)
-                if foundations or probes or coverage or drawing is not None:
+                if foundations or probes or coverage or drawing is not None or layer_marks:
                     chords = segments(prev, (x, y), op, args, width)
                     if foundations:
                         audit.move(feature, chords, width, object_id, tool)
                     if drawing is not None:
                         drawing.move(feature, tool, chords, width, z)
+                    if layer_marks and feature.lower() in (
+                        "outer wall", "inner wall", "overhang wall", "top surface", "bottom surface",
+                        "internal solid infill", "sparse infill", "bridge", "gap infill",
+                    ):
+                        for mark in layer_marks:
+                            mark["layer_seen"] = True
+                            if not chords:
+                                mark["unknown"] = True
+                            for start, end in chords:
+                                segment_hit(start, end, width / 2, mark)
+                    elif layer_marks and "support" not in feature.lower() and feature.lower() not in ("skirt", "brim", "skirt/brim"):
+                        for mark in layer_marks:
+                            mark["unknown"] = True
                     for p in [*probes, *layer_probes]:
                         if z is None or not math.isclose(p["z"], z, abs_tol=1e-5):
                             continue

@@ -23,6 +23,7 @@ import profiles
 import settings as slicer_settings
 import hardware
 import slices
+import handedness
 import support_review
 import lessons
 import studio_files
@@ -146,13 +147,24 @@ def check_artwork(points, gui, routes, issues):
 
 def preflight(a, catalog):
     evidence={str(Path(path).absolute()): checksum(path) for path in
-              (a.design,a.fit_spec,a.pocket_spec,a.support_report,a.finish_report,a.in_place_spec) if path}
+              (a.mate,a.handed_spec,a.design,a.fit_spec,a.pocket_spec,a.support_report,a.finish_report,a.in_place_spec) if path}
     project_sha = checksum(a.project)
     audit = catalog.audit(a.project)
     gui_sha = checksum(a.gui)
     points = artwork_points(a.artwork)
     spec = json.loads(a.fit_spec.read_text()) if a.fit_spec else None
-    gui = slices.inspect(a.gui, a.plate, spec, coverage=points, foundations=True, budget=True)
+    landmarks = []
+    hand_error = None
+    if a.mate and a.handed_spec:
+        try:
+            hand_spec = json.loads(a.handed_spec.read_text())
+            if not isinstance(hand_spec, dict):
+                raise ValueError("Expected a directional assembly specification")
+            landmarks = handedness.prepare(hand_spec, evidence[str(a.mate.absolute())])
+        except (ValueError, OverflowError) as exc:
+            hand_error = str(exc)
+    gui = slices.inspect(a.gui, a.plate, spec, coverage=points, foundations=True, budget=True,
+                         landmarks=landmarks)
     settings = gui["settings"]
     cli = slices.inspect(a.cli, a.plate) if a.cli else headless(a.project, a.plate)
     report = slices.compare(cli, gui)
@@ -162,6 +174,18 @@ def preflight(a, catalog):
     report["audit"] = audit
     report["fleet"] = fleet.check()
     issues = list(gui["errors"])
+    if hand_error:
+        report["handedness_error"] = hand_error
+        issues.append("handedness-invalid")
+    if landmarks:
+        report["handedness"] = handedness.check(landmarks)
+        report["mate_targets"] = {
+            part["name"]: profiles.fingerprint([hand_spec["reference_sha256"], part["anchors"],
+                                                part["wanted"], part["forbidden"]])
+            for part in hand_spec["parts"]
+        }
+        if any(not result["passed"] for result in report["handedness"]):
+            issues.append("handedness-unverified")
     if not report["fleet"]["matches"]:
         issues.append("skill-version-mismatch")
     issues.extend(gui["foundations"]["holds"])

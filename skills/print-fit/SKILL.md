@@ -5,6 +5,8 @@ description: Check print-in-place hinges, sliders and articulated models for fus
 
 # Verify mechanical intent
 
+For rails, retainers and any handed part, [verify direction against the original mate](../print-fit/HANDEDNESS.md). Preserve the fixed frame, use rotations and translations only and check every feature against the final Studio slice with `--mate` and `--handed-spec`. Hold before requesting a go if you cannot prove the intended side.
+
 For an existing project, use `printmax memory --hardware LABEL` to recover the owner's measured dimensions or `printmax memory --case NAME` for prior results. Verify a matching setup before reusing either.
 
 Run `printmax test-plan "magnetic grip cap"` with the real case name and any extra `--feature` flags. Test insertion, play, release, grip and slow and quick pulls separately when relevant. For a load-bearing part include `--feature load` and record the load, duration and sag. Preserve [the owner's criteria and measurements](../print-send/LEARNING.md#keep-design-decisions-across-revisions). A clear path in a mesh alone cannot establish retention or safe working load.

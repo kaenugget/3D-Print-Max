@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import geometry
+import handedness
 import lessons
 import operations
 import owner
@@ -34,6 +35,8 @@ def configure(parser):
     parser.add_argument("--stability-review", help="Describe verified base, adhesion mitigation and moving clearances for this slice")
     parser.add_argument("--geometry", help="What you checked on the saved model")
     parser.add_argument("--function", help="What you checked against the intended purpose in Preview")
+    parser.add_argument("--mate", type=Path, help="Original retained mating geometry")
+    parser.add_argument("--handed-spec", type=Path, help="Directional assembly landmarks in the original reference frame")
     parser.add_argument("--fit-spec", type=Path, help="Run fit probes on the final slice")
     parser.add_argument("--in-place-spec", type=Path, help="Check aligned shells and the final Studio slice against joint JSON")
     parser.add_argument("--pocket-spec", type=Path, help="Run pocket and pause checks on the final slice")
@@ -205,6 +208,8 @@ def requirements(a, gui, names, points, report, issues, routes):
         removal_risk=bool(re.search(r"mouth|teeth|horn|spike|figurine|dragon|recess|socket|cavity|hole|fragile|support.channel", text, re.I)),
         generated=a.generated,
         enclosed=enclosed,
+        mate_targets=report.get("mate_targets", {}),
+        directional=bool(a.mate or a.handed_spec or handedness.required(text + " " + (a.case or ""))),
         fit=bool(a.fit_spec),
         in_place=motion,
         pockets=bool(a.pocket_spec),
@@ -235,6 +240,10 @@ def bind(a, report, history):
     if prior:
         old = prior.get("requirements", {})
         current["colour_words"] = sorted(set(current["colour_words"]) | set(old.get("colour_words", [])))
+        for name, digest in old.get("mate_targets", {}).items():
+            if current["mate_targets"].get(name) != digest:
+                issues.append("handedness-target-changed")
+                current["mate_targets"][name] = digest
         if old.get("design_sha") and current["design_sha"] != old["design_sha"]:
             current["generated"] = True
         if old.get("batch_size") and not current.get("batch_size"):
@@ -243,7 +252,7 @@ def bind(a, report, history):
         if old.get("design_criteria") and current.get("case") != old.get("case"):
             issues.append("design-case-changed")
             current.update(case=old["case"], design_criteria=old["design_criteria"])
-        for key in ("generated", "enclosed", "fit", "pockets", "design_needed", "in_place", "removal_risk"):
+        for key in ("generated", "enclosed", "fit", "directional", "pockets", "design_needed", "in_place", "removal_risk"):
             current[key] = current.get(key, False) or old.get(key, False)
         current["goals"] = sorted(set(current["goals"]).union(old.get("goals", [])))
         if "requirements" not in prior and prior.get("artwork"):
@@ -303,6 +312,8 @@ def bind(a, report, history):
             issues.append("missing-intended-colour")
     if "art" in goals and not report["artwork"] and not a.plain and not a.design:
         issues.append("artwork-required")
+    if current["directional"] and not report.get("handedness"):
+        issues.append("handedness-required")
     if current["fit"] and not a.fit_spec:
         issues.append("fit-spec-required")
     if current["in_place"] and not a.in_place_spec:
@@ -318,6 +329,7 @@ def bind(a, report, history):
         or bool(current.get("design_criteria"))
         or current["generated"]
         or bool(goals - {"art", "batch"})
+        or current["directional"]
         or current["fit"]
         or current["in_place"]
         or current["pockets"]
@@ -346,6 +358,7 @@ def bind(a, report, history):
             a.relocate,
             current,
             report["routes"],
+            report.get("handedness"),
             report.get("fit_probes"),
             report.get("in_place"),
             report.get("pockets"),

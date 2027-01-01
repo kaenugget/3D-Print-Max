@@ -77,6 +77,10 @@ def problems_for(card: Record) -> list[str]:
     explanations = {
         **MOTION_HOLDS,
         "skill-version-mismatch": "Run printmax fleet and refresh stale skills before sending.",
+        "handedness-required": "Supply the retained mate and directional probes for every replacement part.",
+        "handedness-target-changed": "Restore the original mate, part names and feature targets. Review a changed design as a new job.",
+        "handedness-invalid": "Check the original reference hash and use rotations and translations only.",
+        "handedness-unverified": "Check the sliced anchor, intended feature and opposite side before printing.",
         "support-removal-review-required": "Check the support material, cutter access, fragment exit and risk to delicate details before sending.",
         "support-tool-mismatch": "Support tool selection differs from the declared assignment. Verify the interface in Studio and re-slice.",
         "bridge-finish-review-required": "Inspect short bridges and partially backed walls. Compare orientation and local support before accepting finish risk.",

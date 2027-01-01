@@ -5,6 +5,8 @@ description: Coordinate an FDM 3D print from an idea, photo, STL or 3MF through 
 
 # 3D Print Max
 
+For rails, retainers and any handed part, [verify direction against the original mate](../print-fit/HANDEDNESS.md). Preserve the fixed frame, use rotations and translations only and check every feature against the final Studio slice with `--mate` and `--handed-spec`. Hold before requesting a go if you cannot prove the intended side.
+
 Start with the owner's goal. Stop at the requested stage. A design request never authorizes sending a job. For a single specialised question use only the relevant skill. Read each linked skill before using it. If the needed skill or evidence is unavailable, explain what remains unchecked.
 
 1. Use [print-guide](../print-guide/SKILL.md) to recall the case, setup and physical results. Ask only for missing constraints that affect the decision. Preserve the source, required faces, dimensions, moving gaps and material intent across stages.
